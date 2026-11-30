@@ -216,6 +216,17 @@ namespace EPPlusImageRenderer.Svg
         {
             TextBox = new DrawingTextBox(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
             TextBox.TextBody.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+
+            TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing()
+            {
+                Bold = defaultFont.Style.HasFlag(MeasurementFontStyles.Bold),
+                Italic = defaultFont.Style.HasFlag(MeasurementFontStyles.Italic),
+                UnderlineType = defaultFont.Style.HasFlag(MeasurementFontStyles.Underline) == true ? eDrawingUnderLineType.Dash : eDrawingUnderLineType.None,
+                StrikeType = defaultFont.Style.HasFlag(MeasurementFontStyles.Strikeout) == true ? eDrawingStrikeType.Single : eDrawingStrikeType.No,
+                Size = defaultFont.Size,
+                Family = defaultFont.FontFamily,
+            };
+
             if (_title.TextBody.Rotation.HasValue && _title.TextBody.Rotation != 0)
             {
                 TextBox.Rotation = _title.TextBody.Rotation.Value;
