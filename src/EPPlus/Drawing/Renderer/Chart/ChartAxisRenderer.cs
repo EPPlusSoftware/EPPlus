@@ -420,10 +420,12 @@ namespace EPPlusImageRenderer.Svg
 
         private double GetTextWidest(ExcelChartAxisStandard ax, bool isMulti)
         {
+            //The shaper is obtained through the render context so the family is substituted
+            //for the render target, matching the font the axis labels are measured with.
             var mf = ax.Font.GetMeasureFont(DefaultFonts2007Style.Axis);
-            var shaper = RenderContext.FontEngine.GetShaperForFont(mf);
+            var shaper = ChartRenderer.RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
             var tm = new OpenTypeFontTextMeasurer(shaper);
-            
+
             var widest = 0f;
             if (isMulti)
             {
@@ -599,7 +601,7 @@ namespace EPPlusImageRenderer.Svg
                         }
                         else if (ChartRenderer.HorizontalAxis == this || ChartRenderer.HorizontalAxis.Axis.AxisTextboxPosition != Axis.AxisTextboxPosition)
                         {
-                            Rectangle.Top -= Rectangle.Height;
+                            //Rectangle.Top -= Rectangle.Height;
                         }
                         else if (Axis.AxisTextboxPosition == eActualAxisPosition.Top)
                         {
@@ -686,6 +688,10 @@ namespace EPPlusImageRenderer.Svg
                 }
             }
 
+            if(Axis.AxisType==eAxisType.Val)
+            {
+                maxWidth = Rectangle.Width; //We dont want to wrap value axis labels as they are numeric.
+            }
             List<DrawingTextContainer> ret;
             if (AxisValues==null)
             {
@@ -865,7 +871,7 @@ namespace EPPlusImageRenderer.Svg
                     else
                     {
                         //There is only one axisValue as we are somehow both the first and last value
-                        majorTickMarkWidth = 0;
+                        majorTickMarkWidth = maxWidth;
                     }
                 }
 
@@ -886,7 +892,7 @@ namespace EPPlusImageRenderer.Svg
                 double x, y;
 
                 double availableTextLength;
-                if (Axis.IsVertical)
+                if (Axis.IsVertical || AutoAxisType==eAxisType.Val)
                 {
                     availableTextLength = maxWidth;
                 }
@@ -908,7 +914,8 @@ namespace EPPlusImageRenderer.Svg
                         if (Axis.IsVertical)
                         {
                             x = ticMarkX;
-                            if (ChartRenderer.Chart.IsTypeBar())
+                            var ct = ChartRenderer.Chart.PlotArea.ChartTypes.First(x => x.XAxis?.Id == Axis.Id || x.YAxis?.Id == Axis.Id);                            
+                            if ((ct??ChartRenderer.Chart).IsTypeBar())
                             {
                                 y = ticMarkY;
                             }
@@ -938,9 +945,16 @@ namespace EPPlusImageRenderer.Svg
 
                     if (rot == 90 || rot == -90 || LabelOrientation == eTextOrientation.Vertical)
                     {
-                        if(Axis.IsVertical == false)
+                        if (Axis.IsVertical == false)
                         {
-                            x = xPosToMiddle - (width/2);
+                            if (Axis.AxisType == eAxisType.Cat)
+                            {
+                                x = xPosToMiddle - (width / 2);
+                            }
+                            else
+                            {
+                                x = ticMarkX - (width / 2);
+                            }
                             y = ticMarkY + descent;
                         }
                         else
@@ -2185,7 +2199,16 @@ namespace EPPlusImageRenderer.Svg
             {
                 if (Axis.AxisType == eAxisType.Cat && IsDateAutoAxis == false)
                 {
-                    var majorWidth  = ChartRenderer.Plotarea.Rectangle.Width / Max;
+                    double majorWidth = ChartRenderer.Plotarea.Rectangle.Width / Max;
+                    if (Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.Between)
+                    {
+                        majorWidth = ChartRenderer.Plotarea.Rectangle.Width / Max;
+                    }
+                    else
+                    {
+                        majorWidth = ChartRenderer.Plotarea.Rectangle.Width / (Max-1);
+
+                    }
                     if (startValue)
                     {
                         return majorWidth * val;
@@ -2630,6 +2653,41 @@ namespace EPPlusImageRenderer.Svg
                 return eTimeUnit.Months;
             }
             return eTimeUnit.Days;
+        }
+
+        internal double GetAxisPosition(double cv)
+        {
+            if(cv <= Min)
+            {
+                if (Axis.CrossingAxis.ActualAxisPosition == eAxisPosition.Bottom)
+                {
+                    return ChartRenderer.Plotarea.Rectangle.Height;
+                }
+                else if (Axis.CrossingAxis.ActualAxisPosition == eAxisPosition.Right)
+                {
+                    return ChartRenderer.Plotarea.Rectangle.Width;
+                }
+                else
+                {
+                    return 0;
+                }
+            }
+            else if (cv >= Max)
+            {
+                if (Axis.ActualAxisPosition == eAxisPosition.Top)
+                {
+                    return ChartRenderer.Plotarea.Rectangle.Height;
+                }
+                else if (Axis.ActualAxisPosition == eAxisPosition.Left)
+                {
+                    return ChartRenderer.Plotarea.Rectangle.Width;
+                }
+                else
+                {
+                    return 0;
+                }
+            }
+            return GetPositionInPlotarea(cv);
         }
     }
 }

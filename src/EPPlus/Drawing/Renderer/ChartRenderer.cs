@@ -14,6 +14,7 @@
 using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.DrawingRenderer.Svg;
+using OfficeOpenXml.Interfaces.Fonts;
 using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlusImageRenderer.RenderItems;
 using EPPlusImageRenderer.Svg;
@@ -66,7 +67,8 @@ namespace EPPlusImageRenderer
         // From the docs: 'The default font color is the same as the Axis & Major Gridlines Line Color'
         internal Color? InbuiltStyleFontColor => GetDefaultFontColor();
 
-        public ChartRenderer(ExcelChart chart, SvgRenderOptions options) : base(chart, options.FontTarget) 
+        public ChartRenderer(ExcelChart chart, SvgRenderOptions options)
+            : base(chart, options.FontTarget, options.FontTarget == FontRenderTarget.Web && !options.EmbedFonts)
         {
             SetChartArea(options);
 
@@ -216,11 +218,11 @@ namespace EPPlusImageRenderer
                         var cv = ax.CrossesAt.Value;
                         if (isSecondary)
                         {
-                            axisY = SecondVerticalAxis.GetPositionInPlotarea(Math.Max(Math.Min(cv, SecondHorizontalAxis.Min), SecondVerticalAxis.Max));
+                            axisY = SecondVerticalAxis.GetAxisPosition(cv);
                         }
                         else
                         {
-                            axisY = VerticalAxis.GetPositionInPlotarea(Math.Min(Math.Max(cv, VerticalAxis.Min), VerticalAxis.Max));
+                            axisY = VerticalAxis.GetAxisPosition(cv);
                         }
                         horizontalAxis.Line.Y1 = horizontalAxis.Line.Y2 = axisY;
                     }
@@ -231,7 +233,7 @@ namespace EPPlusImageRenderer
                         {
                             if(VerticalAxis.Min < 0)
                             {
-                                pos = VerticalAxis.GetPositionInPlotarea(0);
+                                pos = VerticalAxis.GetAxisPosition(0);
                             }
                             else
                             {
@@ -348,7 +350,6 @@ namespace EPPlusImageRenderer
                 verticalAxis.Line?.Y2 = (float)verticalAxis.Rectangle.Height;
                 var axisPos = verticalAxis.Axis.ActualAxisPosition;
                 var ax = verticalAxis.Axis;
-
                 if (ax.CrossesAt.HasValue)
                 {
                     double axisX;
@@ -734,6 +735,20 @@ namespace EPPlusImageRenderer
                 return margin;
             }
 
+        }
+
+        internal int GetMaxSerieCount()
+        {
+            var count = 0;
+            foreach(var s in Chart.Series)
+            {
+                var c = s.SeriesCount(true);
+                if(c > count)
+                {
+                    count = c;
+                }
+            }
+            return count;
         }
     }
 }
