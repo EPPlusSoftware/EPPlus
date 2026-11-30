@@ -41,8 +41,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             _yValues = new List<List<object>>();
             foreach (ExcelLineChartSerie serie in chartType.Series)
             {
-                var yValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY);
-                var xValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX);
+                var yValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY, false);
+                var xValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, true);
                 if(xValue==null)
                 {
                     //No x-axis. Create serie from 1..y-items.

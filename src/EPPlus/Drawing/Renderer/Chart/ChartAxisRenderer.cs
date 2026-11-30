@@ -13,6 +13,7 @@
 using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
+using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Export.ImageRenderer.Svg.Chart.Util;
 using EPPlus.Export.Renderer;
 using EPPlus.Fonts.OpenType.Integration;
@@ -38,6 +39,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using static OfficeOpenXml.ExcelErrorValue;
 
 namespace EPPlusImageRenderer.Svg
 {
@@ -78,6 +80,13 @@ namespace EPPlusImageRenderer.Svg
             DefaultFillColor = Color.Transparent;
 
             _values = ax.GetAxisValues(out bool isCount, out bool isNumeric, out bool isDate, out bool isMulti);
+
+            if (IsCatAx() && ChartRenderer.TrendLineForward > 0)
+            {
+                ChartTypeDrawer.AddTrendlineForwarding(ChartRenderer, _values);
+            }
+
+
             IsCount = isCount;
             IsNumeric = isNumeric;
             IsDateAutoAxis = isDate;
@@ -103,12 +112,14 @@ namespace EPPlusImageRenderer.Svg
                     GetUnitDefaultText(), this, true);
             }
         }
+
         List<object> _values;
         bool _isMulti;
 
         internal void UpdateValueScale()
         {
             Values = GetAxisValue(Axis, ChartRenderer.Plotarea.Rectangle, out double? min, out double? max, out double? majorUnit, out eTimeUnit? dateUnit, out eTextOrientation orientation);
+            
             if (_isMulti)
             {
                 AxisValues = null;
@@ -2255,6 +2266,7 @@ namespace EPPlusImageRenderer.Svg
                 ChartSize = rect,
                 IsMulti = _isMulti
             };
+
             if(_values.Count==0)
             {
                 min = null;
