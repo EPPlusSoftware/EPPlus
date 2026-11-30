@@ -281,10 +281,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 ExcelChartColorsManager colorsManager = styleManager?.ColorsManager;
                 if ((colorsManager == null || baseColorIndex >= colorsManager.Colors.Count))
                 {
-                    if (styleManager != null && styleManager.Style != null)
+                    if (styleManager != null)
                     {
-                        //TODO: Check Chart.Style here. Only when THAT is set to None should the below line happen
-                        baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        if(styleManager.Style != null)
+                        {
+                            //TODO: Check Chart.Style here. Only when THAT is set to None should the below line happen
+                            baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        }
+                        else
+                        {
+                            baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        }
                     }
                     else
                     {
@@ -297,7 +304,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
 
                 var variationIndex = index / 6;
-                if (variationIndex == 0 && styleManager != null && styleManager.Style != null && isSingleSeries == false)
+                if (variationIndex == 0 && styleManager != null && isSingleSeries == false)
                 {
                     return baseColor;
                 }
