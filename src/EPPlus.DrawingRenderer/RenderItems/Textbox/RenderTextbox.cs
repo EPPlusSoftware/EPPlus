@@ -162,6 +162,18 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             }
         }
 
+        public double TextRotation
+        {
+            get
+            {
+                return TextBody.Rotation;
+            }
+            set
+            {
+                TextBody.Rotation = value;
+            }
+        }
+
         public void CenterRotationPoint()
         {
             _group.Width = Width;

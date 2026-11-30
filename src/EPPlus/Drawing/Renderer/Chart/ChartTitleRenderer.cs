@@ -12,9 +12,11 @@
  *************************************************************************************************/
 using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
+using EPPlus.DrawingRenderer.RenderItems.Textbox;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
 using EPPlus.Export.ImageRenderer.RenderItems.SvgItem;
 using EPPlus.Export.Pdf.Helpers;
+using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer.RenderItems;
@@ -218,6 +220,10 @@ namespace EPPlusImageRenderer.Svg
             {
                 TextBox.Rotation = _title.TextBody.Rotation.Value;
             }
+            else if(_title.Rotation != 0)
+            {
+                TextBox.Rotation = _title.Rotation;
+            }
             if (_title.TextBody.Paragraphs.Count > 0)
             {
                 TextBox.ImportTextBodyAndParagraphs(_title.TextBody, true, ExcelHorizontalAlignment.Center);
@@ -227,7 +233,22 @@ namespace EPPlusImageRenderer.Svg
                 var p = _title.DefaultTextBody.Paragraphs.FirstOrDefault();                
                 if(p==null)
                 {
-                    TextBox.AddText(_titleText);
+                    //Default font size for an item within a drawing is 10pt if unspecified
+                    var rtItem = new RichTextFormatSimple(_titleText, "Aptos Narrow", 10f);
+                    rtItem.Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold;
+                    rtItem.Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size;
+                    rtItem.FontColor = Color.Black;
+                    TextBox.TextBody.AddParagraph(rtItem);
+                    TextBox.TextBody.Paragraphs[0].HorizontalAlignment = TextAlignment.Center;
+                   //if(TextBox.TextBody.GroupDefaultFont == null)
+                   //{
+                   //    TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing();
+                   //    TextBox.TextBody.GroupDefaultFont.Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold;
+                   //    TextBox.TextBody.GroupDefaultFont.Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size;
+                   //}
+                   //TextBox.AddText(_titleText);
+                   //TextBox.TextBody.Paragraphs.Last().DefaultParagraphFont = new RichTextFormatDrawing() { Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold, Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size};
+                   TextBox.TextBody.RecalculateParagraphs();
                 }
                 else
                 {

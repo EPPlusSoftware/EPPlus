@@ -457,6 +457,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
 
             AddRichTextBase(richText);
             WrapTextFragmentsAndGenerateTextRuns();
+            ImportStyles();
         }
 
         public void AddRichText(IRichTextFormatDrawing richText)
