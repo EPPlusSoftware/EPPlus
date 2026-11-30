@@ -23,6 +23,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
         {
             var plotAreaWidth = options.ChartSize.Width;
             var uniqueValues = GetUniqueValues(values, options.IsMulti);
+
+            double widestEntry = fontSize;
+
             List<object> displayValues;
             if (options.IsMulti)
             {
@@ -31,6 +34,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             else
             {
                 displayValues = uniqueValues.Select(x => (object)x.ToString()).ToList();
+                foreach(var value in displayValues)
+                {
+                    if(value is string)
+                    {
+                        var entryWidth = shaper.ExtractCharWidths((string)value, fontSize, new ShapingOptions()).Sum();
+                        if(entryWidth > widestEntry)
+                        {
+                            widestEntry = entryWidth;
+                        }
+                    }
+                }
             }
             var uniqueItems = displayValues.Count;
 
@@ -91,6 +105,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             {
                 var width = fontSize * Math.Sqrt(2);
                 var margin = fontSize * 0.2;
+
+                //if(width < (widestEntry * Math.Sqrt(2)))
+                //{
+                //    width = widestEntry;
+                //}
+
                 if (options.IsMulti || FitAsVerticalDiagonalText(displayValues.Count, interval, width, margin, plotAreaWidth)) //Check diagonal
                 {
                     if (FitAsHorizontalText(displayValues, interval, shaper, fontSize, plotAreaWidth, options.IsMulti)) //Check horizontal
