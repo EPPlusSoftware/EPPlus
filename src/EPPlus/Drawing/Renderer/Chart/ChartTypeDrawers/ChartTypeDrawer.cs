@@ -319,6 +319,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
             else
             {
+                legacyVariationCount = 0;
                 var color = GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
                 style.SetDrawingPropertiesFill(theme, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
             }
@@ -337,10 +338,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 ExcelChartColorsManager colorsManager = styleManager?.ColorsManager;
                 if ((colorsManager == null || baseColorIndex >= colorsManager.Colors.Count))
                 {
-                    if (styleManager != null && styleManager.Style != null)
+                    if (styleManager != null)
                     {
-                        //TODO: Check Chart.Style here. Only when THAT is set to None should the below line happen
-                        baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        if(styleManager.Style != null)
+                        {
+                            //TODO: Check Chart.Style here. Only when THAT is set to None should the below line happen
+                            baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        }
+                        else
+                        {
+                            baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        }
                     }
                     else
                     {
@@ -353,7 +361,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
 
                 var variationIndex = index / 6;
-                if (variationIndex == 0 && styleManager != null && styleManager.Style != null && isSingleSeries == false)
+                if ((variationIndex == 0 || legacyVariationCount == 0) && styleManager != null)
                 {
                     return baseColor;
                 }
@@ -362,7 +370,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     ExcelColorTransformCollection variation;
                     if (colorsManager == null)
                     {
-                        if (styleManager == null || styleManager.Style == null)
+                        if (styleManager == null /*|| styleManager.Style == null*/)
                         {
                             var variations = ExcelColorTransformCollection.GetLegacyDefaultPattern2(legacyVariationCount);
                             variation = variations[variationIndex % variations.Count];

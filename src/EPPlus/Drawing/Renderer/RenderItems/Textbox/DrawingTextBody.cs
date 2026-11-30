@@ -221,8 +221,8 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
 
         protected override ParagraphRenderItem CreateParagraph(BoundingBox parent, IRichTextFormatSimple richText)
         {
-            var paragraph = new SvgParagraphRenderItem(RenderContext, this, parent, "");
-            paragraph.AddRichText(richText);
+            var paragraph = new SvgParagraphRenderItem(RenderContext, this, parent, richText);
+            //paragraph.AddRichText(richText);
             return paragraph;
         }
         internal ParagraphRenderItem AddParagraph(double value, ExcelFormatTranslator nf, double maxWidth,

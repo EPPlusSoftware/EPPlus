@@ -67,6 +67,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             }
             else
             {
+                var measureFont = p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont);
                 DefaultParagraphFont = new FontFormatBase(p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont));
             }
 
