@@ -20,6 +20,7 @@ using OfficeOpenXml.ExternalReferences;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Drawing;
 using System.Linq;
 
@@ -49,7 +50,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
 
 
-        protected List<object> LoadSeriesValues(string serieAddressInput, double[] numLiterals, string[] strLiterals)
+        protected List<object> LoadSeriesValues(string serieAddressInput, double[] numLiterals, string[] strLiterals, bool addTrendlineForward)
         {
             string serieAddress = serieAddressInput;
 
@@ -88,7 +89,59 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     FillValuesFromAddress(address, ref values);
                 }
             }
+
+            //Make room for forward on trendlines.
+            if(addTrendlineForward)
+            {
+                AddTrendlineForwarding(ChartRenderer, values);
+            }
+
             return values;
+        }
+
+        private ChartAxisRenderer GetAxis(string id)
+        {
+            if(ChartRenderer.HorizontalAxis?.Axis.Id==id)
+            {
+                return ChartRenderer.HorizontalAxis;
+            }
+            if(ChartRenderer.VerticalAxis?.Axis.Id == id)
+            {
+                return ChartRenderer.VerticalAxis;
+            }
+            if (ChartRenderer.SecondHorizontalAxis?.Axis.Id == id)
+            {
+                return ChartRenderer.SecondHorizontalAxis;
+            }
+            if (ChartRenderer.SecondVerticalAxis?.Axis.Id == id)
+            {
+                return ChartRenderer.SecondVerticalAxis;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Add items for trendline forwarding.
+        /// </summary>
+        /// <param name="axisRenderer"></param>
+        /// <param name="list"></param>
+        internal static void AddTrendlineForwarding(ChartRenderer chartRenderer, List<object> list)
+        {
+            if (chartRenderer.TrendLineForward > 0)
+            {
+                for (double i = 0; i < chartRenderer.TrendLineForward; i += 1)
+                {
+                    if (ConvertUtil.IsExcelNumeric(list[list.Count - 1]))
+                    {
+                        var d = ConvertUtil.GetValueDouble(list[list.Count - 1]);
+                        list.Add(d + 1);
+                    }
+                    else
+                    {
+                        list.Add("");
+                    }
+                }
+            }
         }
 
         protected void FillValuesFromAddress(ExcelAddressBase address, ref List<object> values)
@@ -200,15 +253,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
             }
         }
+
         protected void CreateTrendlines(ExcelChart chartType, List<List<object>> xValues, List<List<object>> yValues)
         {
             var serieIndex = 0;
+            var pa = ChartRenderer.Plotarea;
             foreach (ExcelChartSerie serie in chartType.Series)
             {
                 if (serie.TrendLines.Count > 0)
                 {
                     var xSerie = xValues[serieIndex];
                     var ySerie = yValues[serieIndex];
+                    
                     foreach (var trendline in serie.TrendLines)
                     {
                         var tr = new ChartTrendlineRenderer(ChartRenderer, trendline, xSerie, ySerie, _chartType, serieIndex);

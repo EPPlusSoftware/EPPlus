@@ -32,14 +32,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             _valValues = new List<List<object>>();
             _origValValues = new List<List<object>>();
 
-            int serCounter = 0;
-
             foreach (ExcelBarChartSerie serie in chartType.Series)
             {
                 List<object> valValue, catValue;
-                valValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY);
-                catValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX);
-
+                valValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY, false);
+                catValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, true);
+                
                 _catValues.Add(catValue);
                 _valValues.Add(valValue);
 
@@ -301,11 +299,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         var slot = ToBaseIndex(x, baseUnit.Value) - baseMin;
                         var slotLeft = slot * slotWidth;
                         xPos = slotLeft;
-
                     }
                     else
                     {
-                        if(catAx.Axis.Orientation==eAxisOrientation.MaxMin)
+                        if(catAx.Axis.Orientation == eAxisOrientation.MaxMin)
                         {
                             x++;
                         }

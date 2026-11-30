@@ -55,7 +55,6 @@ namespace OfficeOpenXml.Drawing.Chart
                 _numberLiterals = value;
             }
         }
-
         private string[] _stringLiterals;
         internal string[] StringLiterals
         {

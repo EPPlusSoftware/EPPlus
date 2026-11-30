@@ -36,7 +36,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
     {
         private ExcelChartTrendline _trendline;
         private double[] _ySerie;
-        private List<double> _xSerie;
+        private List<double> _xSerieNumeric;
         private ExcelChart _chartType;
         private bool _useSecondaryAxis;
         private int _serieCount, _seriePos;
@@ -44,7 +44,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         {
             _chartType = chartType;
             _trendline = trendline;
-            _xSerie = GetXSerie(xSerie);
+            _xSerieNumeric = GetXSerie(xSerie);
             _ySerie = ySerie.Select(y => ConvertUtil.GetValueDouble(y)).ToArray();
             _useSecondaryAxis = chartType.UseSecondaryAxis;
             _serieCount = _chartType.Series.Count;
@@ -54,8 +54,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 case eTrendLine.Linear:
                     CalculateLinear();
-                    Coordinates.Add(new Coordinate(0, GetLinearValueAtPosition(_xSerie[0])));
-                    Coordinates.Add(new Coordinate(_xSerie.Count - 1, GetLinearValueAtPosition(xSerie.Count)));
+                    //Coordinates.Add(new Coordinate(0, GetLinearValueAtPosition(_xSerie[0])));
+                    //Coordinates.Add(new Coordinate(_xSerie.Count-1, GetLinearValueAtPosition(xSerie.Count-1)));
+                    m = Coefficients[0];
+                    b = Coefficients[1];
+                    Coordinates.Add(new Coordinate(0, m * _xSerieNumeric[0] + b));
+                    Coordinates.Add(new Coordinate(_xSerieNumeric.Count-1, m * ConvertUtil.GetValueDouble(_xSerieNumeric[_xSerieNumeric.Count-1]) + b));
                     break;
                 case eTrendLine.Exponential:
                     CalculateExponential();
@@ -78,12 +82,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
                     m = Coefficients[0];
                     b = Coefficients[1];
-                    CreateCoordinates(x => b * Math.Pow(x, m));
+                    CreateCoordinates(x => Math.Exp(_powerLnB + m * Math.Log(x)));
+                    //CreateCoordinates(x => b * Math.Pow(x, m));
                     break;
                 case eTrendLine.MovingAverage:
                     CalculateMoveingAverage();
 
-                    for (int i = ((int)_trendline.Period) - 1; i < _xSerie.Count; i++)
+                    for (int i = ((int)_trendline.Period) - 1; i < _xSerieNumeric.Count; i++)
                     {
                         var x = i;
                         var y = GetMonthlyAverageAtPosition(i);
@@ -247,51 +252,98 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             lbl.TextBody.Top = lbl.TextBody.GetAlignmentVertical();
         }
 
+        //private void CalculateLinear()
+        //{
+        //    var n = _xSerie.Count-ChartRenderer.TrendLineForward;
+        //    //var sumX = (double)n * (n + 1) / 2;
+        //    var sumY = _ySerie.Sum(y => y);
+        //    //var sumX2 = (double)n * (n + 1) * (2 * n + 1) / 6;
+        //    var sumXY = 0D;
+
+        //    double slope, intercept;
+        //    if (double.IsNaN(_trendline.Intercept))
+        //    {
+        //        var sumX = (double)n * (n + 1) / 2;
+        //        var sumX2 = (double)n * (n + 1) * (2 * n + 1) / 6;
+        //        for (int i = 0; i < _ySerie.Length; i++)
+        //        {
+        //            double x = _xSerie[i];
+        //            sumXY += _ySerie[i] * (i + 1);
+        //        }
+        //        //Slope
+        //        slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+        //        //Intercept 
+        //        intercept = (sumY - slope * sumX) / n;
+        //    }
+        //    else
+        //    {
+        //        var sumX = _xSerie.Sum(x => x);
+        //        var sumX2 = _xSerie.Sum(x => x * x);
+        //        intercept = _trendline.Intercept;
+        //        for (int i = 0; i < _ySerie.Length; i++)
+        //        {
+        //            double x = _xSerie[i];
+        //            sumXY += x * (_ySerie[i] - intercept);  // x = i+1
+        //        }
+
+        //        slope = sumXY / sumX2;
+        //    }
+
+        //    //var r2 = Math.Pow(Pearson.PearsonImpl(_ySerie.Cast<double>(), GetLinearSerie(slope, intercept)), 2);
+        //    var r2 = CalculateRSquared(x => slope * x + intercept, _ySerie, _trendline.Intercept);
+        //    Coefficients = [slope, intercept];
+        //    Formula = $"y={slope:N4}x{(GetValueAndSignSuppressZero(intercept))}";
+        //    RSquare = $"R²={r2:N4}";
+        //}
         private void CalculateLinear()
         {
-            var n = _xSerie.Count;
-            //var sumX = (double)n * (n + 1) / 2;
-            var sumY = _ySerie.Sum(y => y);
-            //var sumX2 = (double)n * (n + 1) * (2 * n + 1) / 6;
-            var sumXY = 0D;
+            // Fit only on points that have a y value. Forward x values are only for drawing.
+            bool isCount = _xSerieNumeric.Count > 0 && _xSerieNumeric.First() is string;
+
+            var n = _ySerie.Length;
 
             double slope, intercept;
             if (double.IsNaN(_trendline.Intercept))
             {
-                var sumX = (double)n * (n + 1) / 2;
-                var sumX2 = (double)n * (n + 1) * (2 * n + 1) / 6;
-                for (int i = 0; i < _ySerie.Length; i++)
+                // Centered least squares: stays exact with large x values such as date serials (~46 000)
+                double meanX = 0, meanY = 0;
+                for (int i = 0; i < n; i++)
                 {
-                    double x = _xSerie[i];
-                    sumXY += _ySerie[i] * (i + 1);
+                    meanX += isCount ? i : _xSerieNumeric[i];
+                    meanY += _ySerie[i];
                 }
+                meanX /= n;
+                meanY /= n;
 
-                //Slope
-                slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
-                //Intercept 
-                intercept = (sumY - slope * sumX) / n;
+                double sxy = 0, sxx = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    var dx = (isCount ? i : _xSerieNumeric[i]) - meanX;
+                    sxy += dx * (_ySerie[i] - meanY);
+                    sxx += dx * dx;
+                }
+                slope = sxy / sxx;
+                intercept = meanY - slope * meanX;
             }
             else
             {
-                var sumX = _xSerie.Sum(x => x);
-                var sumX2 = _xSerie.Sum(x => x * x);
+                // Fixed intercept: minimise Σ(y - b - m·x)²  =>  m = Σx(y - b) / Σx²
                 intercept = _trendline.Intercept;
-                for (int i = 0; i < _ySerie.Length; i++)
+                double sxy = 0, sxx = 0;
+                for (int i = 0; i < n; i++)
                 {
-                    double x = _xSerie[i];
-                    sumXY += x * (_ySerie[i] - intercept);  // x = i+1
+                    var x = isCount ? i : _xSerieNumeric[i];
+                    sxy += x * (_ySerie[i] - intercept);
+                    sxx += x * x;
                 }
-
-                slope = sumXY / sumX2;
+                slope = sxy / sxx;
             }
 
-            //var r2 = Math.Pow(Pearson.PearsonImpl(_ySerie.Cast<double>(), GetLinearSerie(slope, intercept)), 2);
             var r2 = CalculateRSquared(x => slope * x + intercept, _ySerie, _trendline.Intercept);
             Coefficients = [slope, intercept];
-            Formula = $"y={slope:N4}x{(GetValueAndSignSuppressZero(intercept))}";
+            Formula = $"y={slope:N4}x{GetValueAndSignSuppressZero(intercept)}";
             RSquare = $"R²={r2:N4}";
         }
-
         private string GetValueAndSignSuppressZero(double value)
         {
             if (value > 0)
@@ -307,219 +359,388 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         private void CalculateExponential()
         {
-            var n = _xSerie.Count;
-            var sumX = n * (n + 1) / 2;
-            var sumLnY = _ySerie.Sum(y => Math.Log(y));
-            var sumX2 = n * (n + 1) * (2 * n + 1) / 6;
+            // y = b·e^(m·x)  =>  ln(y) = ln(b) + m·x, a linear fit on (x, ln y)
+            var n = _ySerie.Length;
+            var lnY = new double[n];
+            for (int i = 0; i < n; i++) lnY[i] = Math.Log(_ySerie[i]);   // Excel requires y > 0
 
-            var sumXLnY = 0D;
-
-            //Slope
-            double slope, intercept;
+            double slope, lnIntercept;
             if (double.IsNaN(_trendline.Intercept))
             {
-                for (var i = 0; i < _ySerie.Length; i++)
+                double meanX = 0, meanLnY = 0;
+                for (int i = 0; i < n; i++)
                 {
-                    sumXLnY += Math.Log(_ySerie[i]) * (i + 1);
+                    meanX += _xSerieNumeric[i];
+                    meanLnY += lnY[i];
                 }
+                meanX /= n;
+                meanLnY /= n;
 
-                slope = (n * sumXLnY - sumX * sumLnY) / (n * sumX2 - sumX * sumX);
-                //Intercept 
-                intercept = Math.Pow(Math.E, (sumLnY - slope * sumX) / n);
+                double sxy = 0, sxx = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    var dx = _xSerieNumeric[i] - meanX;
+                    sxy += dx * (lnY[i] - meanLnY);
+                    sxx += dx * dx;
+                }
+                slope = sxy / sxx;
+                lnIntercept = meanLnY - slope * meanX;
             }
             else
             {
-                intercept = _trendline.Intercept;
-                var logIntercept = Math.Log(intercept);
-                for (var i = 0; i < _ySerie.Length; i++)
+                lnIntercept = Math.Log(_trendline.Intercept);
+                double sxy = 0, sxx = 0;
+                for (int i = 0; i < n; i++)
                 {
-                    sumXLnY += (Math.Log(_ySerie[i]) - logIntercept) * (i + 1);
+                    var x = _xSerieNumeric[i];
+                    sxy += x * (lnY[i] - lnIntercept);
+                    sxx += x * x;
                 }
-
-                slope = sumXLnY / sumX2;
+                slope = sxy / sxx;
             }
 
+            var intercept = Math.Exp(lnIntercept);
 
             var r2 = Math.Pow(Pearson.PearsonImpl(_ySerie.Cast<double>(), GetExponentialSerie(slope, intercept)), 2);
             Coefficients = [slope, intercept];
             Formula = $"y = {intercept:G5}e|ss:{slope:G3}x| ";
             RSquare = $"R² = {r2:N4} ";
         }
+        //private void CalculateLogarithmic()
+        //{
+        //    var n = _xSerieNumeric.Count;
+        //    var logSerie = _xSerieNumeric.Select(x => Math.Log(_xSerieNumeric.IndexOf(x) + 1)).ToList();
+        //    var sumLnX = logSerie.Sum(x => x);
+        //    var sumLnX2 = logSerie.Sum(x => x * x);
+        //    var sumY = _ySerie.Sum(x => ConvertUtil.GetValueDouble(x));
+
+        //    var sumLnXY = 0D;// _ySerie.Sum(x => ConvertUtil.GetValueDouble(x) * Math.Log(_ySerie.IndexOf(x) + 1));
+        //    for (int i = 0; i < _ySerie.Length; i++)
+        //    {
+        //        sumLnXY += _ySerie[i] * logSerie[i];
+        //    }
+
+        //    //Slope
+        //    var slope = (n * sumLnXY - sumLnX * sumY) / (n * sumLnX2 - sumLnX * sumLnX);
+        //    //Intercept 
+        //    var intercept = (sumY - slope * sumLnX) / n;
+
+        //    Coefficients = [slope, intercept];
+
+        //    var r2 = CalculateRSquared(x => slope * Math.Log(x) + intercept, _ySerie, _trendline.Intercept);
+        //    Formula = $"y = {slope:G5}ln(x) + {intercept:G5}";
+        //    RSquare = $"R² = {r2:N4}";
+        //}
         private void CalculateLogarithmic()
         {
-            var n = _xSerie.Count;
-            var logSerie = _xSerie.Select(x => Math.Log(_xSerie.IndexOf(x) + 1)).ToList();
-            var sumLnX = logSerie.Sum(x => x);
-            var sumLnX2 = logSerie.Sum(x => x * x);
-            var sumY = _ySerie.Sum(x => ConvertUtil.GetValueDouble(x));
+            // y = m·ln(x) + b, a linear fit on (ln x, y). Excel requires x > 0.
+            var n = _ySerie.Length;
+            var lnX = new double[n];
+            for (int i = 0; i < n; i++) lnX[i] = Math.Log(_xSerieNumeric[i]);
 
-            var sumLnXY = 0D;// _ySerie.Sum(x => ConvertUtil.GetValueDouble(x) * Math.Log(_ySerie.IndexOf(x) + 1));
-            for (int i = 0; i < _ySerie.Length; i++)
+            double meanLnX = 0, meanY = 0;
+            for (int i = 0; i < n; i++)
             {
-                sumLnXY += _ySerie[i] * logSerie[i];
+                meanLnX += lnX[i];
+                meanY += _ySerie[i];
+            }
+            meanLnX /= n;
+            meanY /= n;
+
+            double sxy = 0, sxx = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var dx = lnX[i] - meanLnX;
+                sxy += dx * (_ySerie[i] - meanY);
+                sxx += dx * dx;
             }
 
-
-
-            //Slope
-            var slope = (n * sumLnXY - sumLnX * sumY) / (n * sumLnX2 - sumLnX * sumLnX);
-            ////Intercept 
-            var intercept = (sumY - slope * sumLnX) / n;
+            var slope = sxy / sxx;
+            var intercept = meanY - slope * meanLnX;
 
             Coefficients = [slope, intercept];
 
-            var r2 = CalculateRSquared(x => slope * Math.Log(x) + intercept, _ySerie, _trendline.Intercept);
-            Formula = $"y = {slope:G5}ln(x) + {intercept:G5}";
+            var r2 = CalculateRSquared(x => slope * Math.Log(x) + intercept, _ySerie, double.NaN);
+            Formula = $"y = {slope:G5}ln(x){GetValueAndSignSuppressZero(intercept)}";
             RSquare = $"R² = {r2:N4}";
         }
+        private double _polyMu, _polyScale = 1;
+        private double[] _polyT;   // coefficients in t = (x - mu) / scale
+
         public void CalculatePolynomial()
         {
-
-            /*
-              Σy    = c·n   + b·Σx  + a·Σx²
-              Σxy   = c·Σx  + b·Σx² + a·Σx³
-              Σx²y  = c·Σx² + b·Σx³ + a·Σx⁴
-              Σx³y  = c·Σx³ + b·Σx⁴ + a·Σx⁵
-              ...
-            */
-
-            var isForced = double.IsNaN(_trendline.Intercept) == false;
+            var isForced = !double.IsNaN(_trendline.Intercept);
             int n = _ySerie.Length;
-            var order = Math.Min((int)_trendline.Order, n - 1);
+            int order = Math.Min((int)_trendline.Order, n - 1);
             int coeffCount = order + (isForced ? 0 : 1);
 
-            // Step 1: Build sums
-            double[] sumX = new double[2 * order + 1];
-            double[] sumXY = new double[order + 1];
-
-            if (isForced)
+            // Step 0: center (unless forced) and scale x
+            double mu = 0;
+            if (!isForced)
             {
-                //Todo:Add intercept to the formula and adjust the y values accordingly
-                var intercept = _trendline.Intercept;
-                double[] yAdj = new double[n];
-                for (int i = 0; i < n; i++)
-                {
-                    yAdj[i] = _ySerie[i] - intercept;
-                }
-
-                for (int i = 0; i < n; i++)
-                {
-                    double xPow = 1.0;
-                    for (int k = 0; k <= 2 * order; k++)
-                    {
-                        sumX[k] += xPow;
-                        if (k <= order)
-                            sumXY[k] += xPow * yAdj[i];
-                        xPow *= i + 1;
-                    }
-                }
+                for (int i = 0; i < n; i++) mu += _xSerieNumeric[i];
+                mu /= n;
             }
-            else
+            double s = 0;
+            for (int i = 0; i < n; i++) s = Math.Max(s, Math.Abs(_xSerieNumeric[i] - mu));
+            if (s == 0) s = 1;
+
+            double c0 = isForced ? _trendline.Intercept : 0;
+
+            // Step 1: build sums in t
+            var sumT = new double[2 * order + 1];
+            var sumTY = new double[order + 1];
+            for (int i = 0; i < n; i++)
             {
-                for (int i = 0; i < n; i++)
+                double t = (_xSerieNumeric[i] - mu) / s;
+                double y = _ySerie[i] - c0;
+                double tPow = 1.0;
+                for (int k = 0; k <= 2 * order; k++)
                 {
-                    double xPow = 1.0;
-                    for (int k = 0; k <= 2 * order; k++)
-                    {
-                        sumX[k] += xPow;
-                        if (k <= order)
-                            sumXY[k] += xPow * _ySerie[i];
-                        xPow *= i + 1;
-                    }
+                    sumT[k] += tPow;
+                    if (k <= order) sumTY[k] += tPow * y;
+                    tPow *= t;
                 }
             }
 
-            // Step 2: Build augmented matrix
-            double[,] matrix = new double[coeffCount, coeffCount + 1];
-
+            // Step 2: augmented matrix (unchanged)
+            var matrix = new double[coeffCount, coeffCount + 1];
             int offset = isForced ? 2 : 0;
             for (int row = 0; row < coeffCount; row++)
             {
                 for (int col = 0; col < coeffCount; col++)
-                    matrix[row, col] = sumX[row + col + offset];
-                matrix[row, coeffCount] = sumXY[row + (offset / 2)];
+                    matrix[row, col] = sumT[row + col + offset];
+                matrix[row, coeffCount] = sumTY[row + offset / 2];
             }
 
-            // Step 3: Gaussian elimination with partial pivoting
+            // Step 3: Gauss-Jordan with partial pivoting
             for (int i = 0; i < coeffCount; i++)
             {
-                // Find best pivot
                 int maxRow = i;
                 for (int k = i + 1; k < coeffCount; k++)
-                {
-                    if (Math.Abs(matrix[k, i]) > Math.Abs(matrix[maxRow, i]))
-                        maxRow = k;
-                }
+                    if (Math.Abs(matrix[k, i]) > Math.Abs(matrix[maxRow, i])) maxRow = k;
 
-                // Swap rows
                 for (int k = 0; k <= coeffCount; k++)
-                {
-                    double temp = matrix[i, k];
-                    matrix[i, k] = matrix[maxRow, k];
-                    matrix[maxRow, k] = temp;
-                }
+                    (matrix[i, k], matrix[maxRow, k]) = (matrix[maxRow, k], matrix[i, k]);
 
-                // Divide pivot row
                 double pivot = matrix[i, i];
-                for (int k = 0; k <= coeffCount; k++)
-                    matrix[i, k] /= pivot;
+                if (Math.Abs(pivot) < 1e-12)
+                    throw new InvalidOperationException("Polynomial trendline: singular system (too few distinct x values for the order).");
 
-                // Eliminate column from other rows
+                for (int k = 0; k <= coeffCount; k++) matrix[i, k] /= pivot;
+
                 for (int j = 0; j < coeffCount; j++)
                 {
-                    if (j != i)
-                    {
-                        double factor = matrix[j, i];
-                        for (int k = 0; k <= coeffCount; k++)
-                            matrix[j, k] -= factor * matrix[i, k];
-                    }
+                    if (j == i) continue;
+                    double factor = matrix[j, i];
+                    for (int k = 0; k <= coeffCount; k++) matrix[j, k] -= factor * matrix[i, k];
                 }
             }
 
-            // Step 4: Extract coefficients
-            Coefficients = new double[order + 1];
+            // Step 4: coefficients in t
+            _polyMu = mu;
+            _polyScale = s;
+            _polyT = new double[order + 1];
             if (isForced)
             {
-                Coefficients[0] = _trendline.Intercept;
-                for (int i = 0; i < coeffCount; i++)
-                {
-                    Coefficients[i + 1] = matrix[i, coeffCount];
-                }
+                _polyT[0] = c0;
+                for (int i = 0; i < coeffCount; i++) _polyT[i + 1] = matrix[i, coeffCount];
             }
             else
             {
-                for (int i = 0; i < coeffCount; i++)
+                for (int i = 0; i < coeffCount; i++) _polyT[i] = matrix[i, coeffCount];
+            }
+
+            // Step 5: convert to raw x for display: Σ c_k·((x-μ)/s)^k  =>  Σ a_j·x^j
+            Coefficients = new double[order + 1];
+            for (int k = 0; k <= order; k++)
+            {
+                double ck = _polyT[k] / Math.Pow(s, k);
+                double binom = 1;                       // C(k, j)
+                for (int j = k; j >= 0; j--)
                 {
-                    Coefficients[i] = matrix[i, coeffCount];
+                    Coefficients[j] += ck * binom * Math.Pow(-mu, k - j);
+                    binom = binom * j / (k - j + 1);    // C(k, j-1)
                 }
             }
+
             Formula = "y = " + GetPolynormFormula();
-            var r2 = CalculateRSquared(x => PredictLinear(x), _ySerie, _trendline.Intercept);
+            var r2 = CalculateRSquared(PredictPolynomial, _ySerie, _trendline.Intercept);
             RSquare = $"R² = {r2:N4}";
         }
 
+        private double PredictPolynomial(double x)
+        {
+            double t = (x - _polyMu) / _polyScale;
+            double y = 0;
+            for (int k = _polyT.Length - 1; k >= 0; k--) y = y * t + _polyT[k];   // Horner
+            return y;
+        }
+        //public void CalculatePolynomial()
+        //{
+
+        //    /*
+        //      Σy    = c·n   + b·Σx  + a·Σx²
+        //      Σxy   = c·Σx  + b·Σx² + a·Σx³
+        //      Σx²y  = c·Σx² + b·Σx³ + a·Σx⁴
+        //      Σx³y  = c·Σx³ + b·Σx⁴ + a·Σx⁵
+        //      ...
+        //    */
+
+        //    var isForced = double.IsNaN(_trendline.Intercept) == false;
+        //    int n = _ySerie.Length;
+        //    var order = Math.Min((int)_trendline.Order, n - 1);
+        //    int coeffCount = order + (isForced ? 0 : 1);
+
+        //    // Step 1: Build sums
+        //    double[] sumX = new double[2 * order + 1];
+        //    double[] sumXY = new double[order + 1];
+
+        //    if (isForced)
+        //    {
+        //        //Todo:Add intercept to the formula and adjust the y values accordingly
+        //        var intercept = _trendline.Intercept;
+        //        double[] yAdj = new double[n];
+        //        for (int i = 0; i < n; i++)
+        //        {
+        //            yAdj[i] = _ySerie[i] - intercept;
+        //        }
+
+        //        for (int i = 0; i < n; i++)
+        //        {
+        //            double xPow = 1.0;
+        //            for (int k = 0; k <= 2 * order; k++)
+        //            {
+        //                sumX[k] += xPow;
+        //                if (k <= order)
+        //                    sumXY[k] += xPow * yAdj[i];
+        //                xPow *= i + 1;
+        //            }
+        //        }
+        //    }
+        //    else
+        //    {
+        //        for (int i = 0; i < n; i++)
+        //        {
+        //            double xPow = 1.0;
+        //            for (int k = 0; k <= 2 * order; k++)
+        //            {
+        //                sumX[k] += xPow;
+        //                if (k <= order)
+        //                    sumXY[k] += xPow * _ySerie[i];
+        //                xPow *= i + 1;
+        //            }
+        //        }
+        //    }
+
+        //    // Step 2: Build augmented matrix
+        //    double[,] matrix = new double[coeffCount, coeffCount + 1];
+
+        //    int offset = isForced ? 2 : 0;
+        //    for (int row = 0; row < coeffCount; row++)
+        //    {
+        //        for (int col = 0; col < coeffCount; col++)
+        //            matrix[row, col] = sumX[row + col + offset];
+        //        matrix[row, coeffCount] = sumXY[row + (offset / 2)];
+        //    }
+
+        //    // Step 3: Gaussian elimination with partial pivoting
+        //    for (int i = 0; i < coeffCount; i++)
+        //    {
+        //        // Find best pivot
+        //        int maxRow = i;
+        //        for (int k = i + 1; k < coeffCount; k++)
+        //        {
+        //            if (Math.Abs(matrix[k, i]) > Math.Abs(matrix[maxRow, i]))
+        //                maxRow = k;
+        //        }
+
+        //        // Swap rows
+        //        for (int k = 0; k <= coeffCount; k++)
+        //        {
+        //            double temp = matrix[i, k];
+        //            matrix[i, k] = matrix[maxRow, k];
+        //            matrix[maxRow, k] = temp;
+        //        }
+
+        //        // Divide pivot row
+        //        double pivot = matrix[i, i];
+        //        for (int k = 0; k <= coeffCount; k++)
+        //            matrix[i, k] /= pivot;
+
+        //        // Eliminate column from other rows
+        //        for (int j = 0; j < coeffCount; j++)
+        //        {
+        //            if (j != i)
+        //            {
+        //                double factor = matrix[j, i];
+        //                for (int k = 0; k <= coeffCount; k++)
+        //                    matrix[j, k] -= factor * matrix[i, k];
+        //            }
+        //        }
+        //    }
+
+        //    // Step 4: Extract coefficients
+        //    Coefficients = new double[order + 1];
+        //    if (isForced)
+        //    {
+        //        Coefficients[0] = _trendline.Intercept;
+        //        for (int i = 0; i < coeffCount; i++)
+        //        {
+        //            Coefficients[i + 1] = matrix[i, coeffCount];
+        //        }
+        //    }
+        //    else
+        //    {
+        //        for (int i = 0; i < coeffCount; i++)
+        //        {
+        //            Coefficients[i] = matrix[i, coeffCount];
+        //        }
+        //    }
+        //    Formula = "y = " + GetPolynormFormula();
+        //    var r2 = CalculateRSquared(x => PredictLinear(x), _ySerie, _trendline.Intercept);
+        //    RSquare = $"R² = {r2:N4}";
+        //}
+
+        private double _powerLnB;
+
         private void CalculatePower()
         {
-            var n = _xSerie.Count;
-            var lnSerie = _xSerie.Select((x, i) => Math.Log(i + 1));
-            var sumLnX = lnSerie.Sum(x => x);
-            var sumLnX2 = lnSerie.Sum(x => x * x);
-            var sumLnY = _ySerie.Sum(y => Math.Log(y));
-            //double sumLnXLnY = _ySerie.Sum(y => Math.Log(ConvertUtil.GetValueDouble(y)) * Math.Log(_ySerie.IndexOf(y) + 1));
-            double sumLnXLnY = 0;
-            for (int i = 0; i < _ySerie.Length; i++)
+            // y = b·x^m  =>  ln y = ln b + m·ln x. Excel requires x > 0 and y > 0.
+            var n = _ySerie.Length;
+            var lnX = new double[n];
+            var lnY = new double[n];
+            double meanLnX = 0, meanLnY = 0;
+            for (int i = 0; i < n; i++)
             {
-                sumLnXLnY += Math.Log(_ySerie[i]) * Math.Log(i + 1);
+                lnX[i] = Math.Log(_xSerieNumeric[i]);
+                lnY[i] = Math.Log(_ySerie[i]);
+                meanLnX += lnX[i];
+                meanLnY += lnY[i];
+            }
+            meanLnX /= n;
+            meanLnY /= n;
+
+            double sxy = 0, sxx = 0, syy = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var dx = lnX[i] - meanLnX;
+                var dy = lnY[i] - meanLnY;
+                sxy += dx * dy;
+                sxx += dx * dx;
+                syy += dy * dy;
             }
 
-            var slope = (n * sumLnXLnY - sumLnX * sumLnY) / (n * sumLnX2 - sumLnX * sumLnX);
-            var intercept = Math.Pow(Math.E, (sumLnY - slope * sumLnX) / n);
+            var slope = sxy / sxx;
+            _powerLnB = meanLnY - slope * meanLnX;
+            var intercept = Math.Exp(_powerLnB);
             Coefficients = [slope, intercept];
 
-            Formula = $"y = {intercept:G5} x |ss:{slope:G5}|";
-            var ylogSerie = _ySerie.Select(y => Math.Log(y)).ToArray();
-            var r2 = CalculateRSquaredPearson(x => intercept * Math.Pow(x, slope), _ySerie);
-            RSquare = $"R² = {r2:N4} ";
+            // R² of the linearized fit (ln x, ln y)
+            var r2 = syy == 0 ? 1 : (sxy * sxy) / (sxx * syy);
+
+            Formula = $"y = {intercept:G5}x|ss:{slope:G5}|";
+            RSquare = $"R² = {r2:N4}";
         }
 
         private void CalculateMoveingAverage()
@@ -585,21 +806,21 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             return y;
         }
         // Predict a y value for a given x
-        public double PredictPolynomial(double x)
-        {
-            double y = 0;
-            double xPow = 1.0;
-            for (int i = 0; i < Coefficients.Length; i++)
-            {
-                y += Coefficients[i] * xPow;
-                xPow *= x;
-            }
-            return y;
-        }
+        //public double PredictPolynomial(double x)
+        //{
+        //    double y = 0;
+        //    double xPow = 1.0;
+        //    for (int i = 0; i < Coefficients.Length; i++)
+        //    {
+        //        y += Coefficients[i] * xPow;
+        //        xPow *= x;
+        //    }
+        //    return y;
+        //}
         private IEnumerable<double> GetExponentialSerie(double m, double b)
         {
             var l = new List<double>() { b };
-            for (var i = 1; i < _xSerie.Count; i++)
+            for (var i = 1; i < _xSerieNumeric.Count; i++)
             {
                 l.Add(b * Math.Pow(Math.E, m * i));
             }
@@ -693,8 +914,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         private void CreateCoordinates(Func<double, double> predictPoint)
         {
-            var x1 = 0;
-            var x2 = _xSerie.Count - 1;
+            var x1 = -ChartRenderer.TrendLineBackward;
+            var x2 = (_xSerieNumeric.Count - 1) + ChartRenderer.TrendLineForward % 1D;
 
             //We aim for 1 line per point for the trendline.
             var diff = (x2 - x1);
@@ -738,7 +959,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
                 else
                 {
-                    var count = (_xSerie.Count > _ySerie.Length ? _xSerie.Count : _ySerie.Length);
+                    var count = (_xSerieNumeric.Count > _ySerie.Length ? _xSerieNumeric.Count : _ySerie.Length);
                     var ct = (ExcelBarChart)_chartType;
                     var yWidth = (isBar ? ChartRenderer.Plotarea.Rectangle.Height : ChartRenderer.Plotarea.Rectangle.Width);
                     var slotSize = valAxis.Values.Count;
@@ -753,7 +974,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     {
 
                         coordinates.Add(valAxis.GetPositionInPlotarea(Coordinates[i].Y));
-                        coordinates.Add(catAxis.GetPositionInPlotarea(Coordinates[Coordinates.Count - 1].X - Coordinates[i].X)); // + halfGap + (_serieCount - _seriePos - 1) * barWidth * step
+                        coordinates.Add(catAxis.GetPositionInPlotarea(Coordinates[Coordinates.Count - 1].X - Coordinates[i].X));
                     }
                     else
                     {

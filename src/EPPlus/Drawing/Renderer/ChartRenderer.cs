@@ -86,7 +86,7 @@ namespace EPPlusImageRenderer
             {
                 ChartTypeDrawers = ChartTypeDrawer.Create(this)
             };
-
+            
             if (chart.HasLegend)
             {
                 Legend = new ChartLegendRenderer(this);
@@ -750,6 +750,50 @@ namespace EPPlusImageRenderer
                 }
             }
             return count;
+        }
+        internal double _trendLineBackwardMax = double.NaN;
+        internal double _trendLineForwardMax = double.NaN;
+        public double TrendLineBackward
+        {
+            get
+            {
+                if (double.IsNaN(_trendLineBackwardMax))
+                { 
+                    UpdateTrendlineForwardBackwardMax();
+                }
+                return _trendLineBackwardMax;
+            }
+        }
+        public double TrendLineForward
+        {
+            get
+            {
+                if (double.IsNaN(_trendLineForwardMax))
+                {
+                    UpdateTrendlineForwardBackwardMax();
+                }
+                return _trendLineForwardMax;
+            }
+        }
+
+        private void UpdateTrendlineForwardBackwardMax()
+        {
+            _trendLineBackwardMax = 0;
+            _trendLineForwardMax = 0;
+            foreach (var ct in Chart.PlotArea.ChartTypes)
+            {
+                if (ct is ExcelChartStandard cts)
+                {
+                    foreach (var s in (cts.Series))
+                    {
+                        foreach (var tl in s.TrendLines)
+                        {
+                            if(!double.IsNaN(tl.Backward)) _trendLineBackwardMax = Math.Max(_trendLineBackwardMax, tl.Backward);
+                            if (!double.IsNaN(tl.Forward))  _trendLineForwardMax = Math.Max(_trendLineForwardMax, tl.Forward);
+                        }
+                    }
+                }
+            }
         }
     }
 }

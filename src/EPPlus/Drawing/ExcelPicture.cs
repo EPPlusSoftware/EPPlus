@@ -151,9 +151,9 @@ namespace OfficeOpenXml.Drawing
                             {
                                 adjustedPath = adjustedPath.Substring("file:///".Length);
                             }
-                            FileInfo ImageFile = new FileInfo(adjustedPath);
+                            //FileInfo ImageFile = new FileInfo(adjustedPath);
                         
-                            LoadImageLinked(ImageFile);
+                            //LoadImageLinked(ImageFile);
                         }
                     }
                 }
