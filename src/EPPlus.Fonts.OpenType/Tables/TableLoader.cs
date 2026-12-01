@@ -13,6 +13,7 @@
  *************************************************************************************************/
 using System.Collections.Generic;
 using System;
+using System.IO;
 using System.Threading;
 
 namespace EPPlus.Fonts.OpenType.Tables
@@ -51,9 +52,10 @@ namespace EPPlus.Fonts.OpenType.Tables
         internal uint TableLength => _length;
 
         /// <summary>
-        /// Read budget for layout tables (GSUB/GPOS): at most this many times the table length.
-        /// Shared offsets make real fonts read parts of these tables more than once; the highest
-        /// ratio measured on 785 real GSUB/GPOS tables was 10.4.
+        /// Read budget for tables parsed with <see cref="LoadWithReadBudget"/> (GSUB, GPOS, cmap, kern
+        /// and name): at most this many times the table length. Shared offsets make real fonts read
+        /// parts of these tables more than once; the highest ratios measured on real fonts were
+        /// 10.4 for GSUB/GPOS (785 tables), 1.03 for cmap, 1.97 for name (598 each) and 1.0 for kern (242).
         /// </summary>
         internal const int LayoutReadBudgetFactor = 16;
 
@@ -65,8 +67,10 @@ namespace EPPlus.Fonts.OpenType.Tables
         /// max(<see cref="LayoutReadBudgetMinimum"/>, <see cref="LayoutReadBudgetFactor"/> × table length).
         /// If the budget is exceeded the table is treated as missing (null) and a load warning is
         /// recorded on the font, so a malformed table cannot make parsing read the same data over and over.
+        /// If <paramref name="tableIsRequired"/> is true the font cannot be used without the table, so
+        /// an <see cref="InvalidDataException"/> is thrown instead.
         /// </summary>
-        protected T LoadWithReadBudget(Func<T> load, TableLoaderSettings settings)
+        protected T LoadWithReadBudget(Func<T> load, TableLoaderSettings settings, bool tableIsRequired = false)
         {
             long budget = Math.Max(LayoutReadBudgetMinimum, LayoutReadBudgetFactor * (long)_length);
             _reader.SetReadBudget(budget);
@@ -74,8 +78,14 @@ namespace EPPlus.Fonts.OpenType.Tables
             {
                 return load();
             }
-            catch (FontReadBudgetExceededException)
+            catch (FontReadBudgetExceededException ex)
             {
+                // A font cannot be used without this table (cmap, name): reject the font instead of ignoring the table.
+                if (tableIsRequired)
+                    throw new InvalidDataException(string.Format(
+                        "The font is malformed: parsing the {0} table exceeded the read budget of {1} bytes ({2} x table length {3}).",
+                        _tableName, budget, LayoutReadBudgetFactor, _length), ex);
+
                 settings.AddLoadWarning(string.Format(
                     "The {0} table was ignored: parsing it exceeded the read budget of {1} bytes ({2} x table length {3}). " +
                     "The font may be malformed; it is used without {0}.",
@@ -137,7 +147,22 @@ namespace EPPlus.Fonts.OpenType.Tables
                 // Now safe to read - no other thread can access this font's reader
                 _reader.BaseStream.Position = _offset;
                 long bytesBefore = _reader.TotalBytesRead;
-                t = LoadInternal();
+                try
+                {
+                    t = LoadInternal();
+                }
+                catch
+                {
+                    // Loading failed. Clear the in-progress flag and wake waiting threads, otherwise every
+                    // later Load() on this loader would wait in Monitor.Wait forever. They will retry the
+                    // load (and get the same exception) instead.
+                    lock (_instanceLock)
+                    {
+                        _isLoading = false;
+                        Monitor.PulseAll(_instanceLock);
+                    }
+                    throw;
+                }
                 LastLoadBytesRead = _reader.TotalBytesRead - bytesBefore;
             }
 

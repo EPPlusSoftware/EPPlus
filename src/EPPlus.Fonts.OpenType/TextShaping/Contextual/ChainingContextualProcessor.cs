@@ -83,6 +83,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
 
             var activeIndices = ScriptFeatureResolver.GetActiveFeatureIndices(gsub.ScriptList, script, language);
             var featureRecords = gsub.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -103,6 +104,15 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                     if (lookupIndex < gsub.LookupList.Lookups.Count)
                     {
                         var lookup = gsub.LookupList.Lookups[lookupIndex];
+
+                        // The subtables of Type 6 and 7 lookups are examined here or when the
+                        // lookup is applied, so count them.
+                        if (lookup.LookupType == 6 || lookup.LookupType == 7)
+                        {
+                            references += System.Math.Max(1, lookup.SubTables?.Count ?? 0);
+                            if (references > ShapingLimits.MaxSubtableReferences)
+                                return lookups; // Malformed font: see ShapingLimits.
+                        }
 
                         // Only Type 6 (Chaining Contextual) or Type 7 (Extension wrapping Type 6)
                         if (lookup.LookupType == 6)

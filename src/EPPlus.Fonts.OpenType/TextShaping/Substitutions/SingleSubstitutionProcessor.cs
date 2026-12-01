@@ -211,6 +211,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
                 return;
 
             var featureRecords = _gsubTable.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -235,6 +236,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
                         {
                             foreach (var subtableObj in lookup.SubTables)
                             {
+                                if (++references > ShapingLimits.MaxSubtableReferences)
+                                    return; // Malformed font: see ShapingLimits.
+
                                 var singleSubst = UnwrapSingleSubstSubtable(subtableObj);
                                 if (singleSubst == null) continue;
 

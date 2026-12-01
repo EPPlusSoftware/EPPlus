@@ -161,6 +161,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                 return;
 
             var featureRecords = gpos.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -183,6 +184,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                     {
                         foreach (var subtable in lookup.SubTables)
                         {
+                            if (++references > ShapingLimits.MaxSubtableReferences)
+                                return; // Malformed font: see ShapingLimits.
+
                             if (subtable is SinglePosSubTableFormat1 || subtable is SinglePosSubTableFormat2)
                             {
                                 if (!_subtablesByFeature.TryGetValue(featureTag, out var list))

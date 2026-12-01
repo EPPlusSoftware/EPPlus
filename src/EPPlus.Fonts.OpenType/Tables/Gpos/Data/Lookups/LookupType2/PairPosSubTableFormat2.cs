@@ -104,20 +104,21 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
         {
             long subtableStart = writer.BaseStream.Position;
 
-            // Header
+            // Header, in the order the OpenType specification (and PairPosSubTableFormat2Deserializer)
+            // defines: format, coverage offset, value formats, class definition offsets, class counts.
             writer.WriteUInt16BigEndian(SubtableFormat); // 2
 
             long coverageOffsetPos = writer.BaseStream.Position;
             writer.WriteUInt16BigEndian(0); // Coverage offset placeholder
+
+            writer.WriteUInt16BigEndian(ValueFormat1);
+            writer.WriteUInt16BigEndian(ValueFormat2);
 
             long classDef1OffsetPos = writer.BaseStream.Position;
             writer.WriteUInt16BigEndian(0); // ClassDef1 offset placeholder
 
             long classDef2OffsetPos = writer.BaseStream.Position;
             writer.WriteUInt16BigEndian(0); // ClassDef2 offset placeholder
-
-            writer.WriteUInt16BigEndian(ValueFormat1);
-            writer.WriteUInt16BigEndian(ValueFormat2);
 
             writer.WriteUInt16BigEndian(Class1Count);
             writer.WriteUInt16BigEndian(Class2Count);

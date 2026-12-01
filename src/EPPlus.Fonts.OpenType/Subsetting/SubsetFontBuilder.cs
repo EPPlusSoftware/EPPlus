@@ -92,13 +92,19 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         // Creates a deterministic mapping between old and new Glyph IDs.
         private void BuildGlyphMapping(FontSubsettingContext context)
         {
+            // Glyph IDs referenced by GSUB, GPOS or composite glyphs that do not exist in the font
+            // cannot be part of the subset. Removing them also keeps the count at most 65535, so every
+            // new glyph ID fits in a ushort. Glyph 0 (.notdef) is always kept.
+            int numGlyphs = context.OriginalFont.MaxpTable.numGlyphs;
+            context.IncludedGlyphs.RemoveWhere(g => g != 0 && g >= numGlyphs);
+
             var sortedGlyphs = new List<ushort>(context.IncludedGlyphs);
             sortedGlyphs.Sort();
 
-            for (ushort newId = 0; newId < sortedGlyphs.Count; newId++)
+            for (int newId = 0; newId < sortedGlyphs.Count; newId++)
             {
                 ushort oldId = sortedGlyphs[newId];
-                context.OldToNewGlyphId[oldId] = newId;
+                context.OldToNewGlyphId[oldId] = (ushort)newId;
                 context.NewToOldGlyphId.Add(oldId);
             }
         }

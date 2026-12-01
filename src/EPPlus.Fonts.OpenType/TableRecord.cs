@@ -21,5 +21,11 @@ namespace EPPlus.Fonts.OpenType
         public uint Offset { get; set; }
 
         public uint Length { get; set; }
+
+        /// <summary>True if the table lies entirely within data of the given length.</summary>
+        internal bool FitsWithin(long dataLength)
+        {
+            return (long)Offset + Length <= dataLength;
+        }
     }
 }

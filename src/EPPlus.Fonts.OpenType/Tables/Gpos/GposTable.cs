@@ -100,6 +100,7 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos
             // 3. LookupList
             if (this.LookupList != null)
             {
+                this.LookupList.ExtensionLookupType = 9; // GPOS Extension Positioning, used if 16-bit offsets do not fit
                 LayoutTableSerializationHelper.UpdateOffsetAndSerialize(writer, tableStartOffset, lookupListOffPos, this.LookupList);
             }
         }
