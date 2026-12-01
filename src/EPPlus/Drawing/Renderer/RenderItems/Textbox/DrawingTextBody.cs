@@ -232,6 +232,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         ExcelFormatTranslator _nf = null;
         /// <summary>
         /// Adds a numeric value that will be formatted according to the number format of the cell and rounded to fit the max width.
+        /// A textbox containing a value can be a single paragraph-textrun only. 
         /// </summary>
         /// <param name="value"></param>
         /// <param name="nf"></param>
