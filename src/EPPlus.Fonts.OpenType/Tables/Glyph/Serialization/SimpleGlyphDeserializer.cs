@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 
@@ -7,7 +8,7 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph.Serialization
 {
     internal static class SimpleGlyphDeserializer
     {
-        public static SimpleGlyph Deserialize(FontsBinaryReader reader, int numberOfContours)
+        public static SimpleGlyph Deserialize(FontsBinaryReader reader, int numberOfContours, long glyphEnd)
         {
             var glyph = new SimpleGlyph();
 
@@ -31,6 +32,11 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph.Serialization
 
             while (expandedFlags.Count < pointCount)
             {
+                // Checked inside the loop: repeat flags let a few bytes expand to many points,
+                // so the limit must stop the expansion, not just be verified afterwards.
+                if (reader.BaseStream.Position >= glyphEnd)
+                    throw new InvalidDataException("Glyph flags extend beyond the glyph's loca range.");
+
                 byte flag = reader.ReadByte();
                 byte repeatCount = 0;
 

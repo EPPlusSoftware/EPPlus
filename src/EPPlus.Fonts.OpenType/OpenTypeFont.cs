@@ -232,6 +232,15 @@ namespace EPPlus.Fonts.OpenType
             return new FontSerializationContext(this);
         }
 
+        /// <summary>
+        /// Problems found while loading tables, e.g. a GSUB/GPOS table that was ignored because
+        /// parsing it exceeded its read budget. Empty for fonts built in memory.
+        /// </summary>
+        internal string[] LoadWarnings
+        {
+            get { return _tblSettings != null ? _tblSettings.GetLoadWarnings() : new string[0]; }
+        }
+
         public FontValidationReport ValidateFont(FontValidationSeverity severity)
         {
             var validator = new FontValidator();

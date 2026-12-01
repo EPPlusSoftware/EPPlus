@@ -10,19 +10,23 @@
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
  *************************************************************************************************/
+using System.IO;
 using System.Linq;
 
 namespace EPPlus.Fonts.OpenType.Tables.Glyph.Serialization
 {
     internal static class CompositeGlyphDeserializer
     {
-        public static CompositeGlyph Deserialize(FontsBinaryReader reader)
+        public static CompositeGlyph Deserialize(FontsBinaryReader reader, long glyphEnd)
         {
             var glyph = new CompositeGlyph();
             bool moreComponents;
 
             do
             {
+                if (reader.BaseStream.Position >= glyphEnd)
+                    throw new InvalidDataException("Composite glyph components extend beyond the glyph's loca range.");
+
                 var flags = (CompositeGlyphFlags)reader.ReadUInt16BigEndian();
                 var glyphIndex = reader.ReadUInt16BigEndian();
 

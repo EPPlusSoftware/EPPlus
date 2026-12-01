@@ -34,5 +34,28 @@ namespace EPPlus.Fonts.OpenType.Tables
             _tblCacheRef = tblCache;
             _loaderCacheRef = loaderCache;
         }
+
+        private readonly List<string> _loadWarnings = new List<string>();
+
+        /// <summary>
+        /// Records a problem found while loading a table, e.g. a table that was ignored.
+        /// The table loaders have no logger; FontStore and OpenTypeFontEngine write these
+        /// to the configured IFontLogger after the font is loaded.
+        /// </summary>
+        internal void AddLoadWarning(string message)
+        {
+            lock (_loadWarnings)
+            {
+                _loadWarnings.Add(message);
+            }
+        }
+
+        internal string[] GetLoadWarnings()
+        {
+            lock (_loadWarnings)
+            {
+                return _loadWarnings.ToArray();
+            }
+        }
     }
 }

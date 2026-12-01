@@ -30,9 +30,17 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos
         public GposTableLoader(TableLoaderSettings settings)
             : base(settings, TableNames.Gpos)
         {
+            _settings = settings;
         }
 
+        private readonly TableLoaderSettings _settings;
+
         protected override GposTable LoadInternal()
+        {
+            return LoadWithReadBudget(LoadGposTable, _settings);
+        }
+
+        private GposTable LoadGposTable()
         {
             _reader.BaseStream.Position = _offset;
             var table = new GposTable();

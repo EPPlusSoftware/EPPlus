@@ -47,10 +47,26 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType1
             };
 
             // Read array of ValueRecords
-            subtable.Values = new ValueRecord[subtable.ValueCount];
-            for (int i = 0; i < subtable.ValueCount; i++)
+            int recordSize = ValueRecord.GetSize(subtable.ValueFormat);
+            if (recordSize == 0)
             {
-                subtable.Values[i] = ReadValueRecord(subtable.ValueFormat);
+                // ValueFormat 0: every record is empty and occupies no bytes in the font. Don't allocate
+                // one object per record (ValueCount can be 65535 from an 8-byte header). TryGetAdjustment
+                // and the subset handler treat covered glyphs as having an empty adjustment.
+                subtable.Values = new ValueRecord[0];
+            }
+            else
+            {
+                // The records must fit in the remaining bytes of the font.
+                long remaining = _reader.BaseStream.Length - _reader.BaseStream.Position;
+                if ((long)subtable.ValueCount * recordSize > remaining)
+                    return null;
+
+                subtable.Values = new ValueRecord[subtable.ValueCount];
+                for (int i = 0; i < subtable.ValueCount; i++)
+                {
+                    subtable.Values[i] = ReadValueRecord(subtable.ValueFormat);
+                }
             }
 
             // Read Coverage table

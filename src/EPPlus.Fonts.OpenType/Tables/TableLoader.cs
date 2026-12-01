@@ -44,6 +44,50 @@ namespace EPPlus.Fonts.OpenType.Tables
 
         protected abstract T LoadInternal();
 
+        /// <summary>Number of bytes the last call to LoadInternal read (for diagnostics and tests).</summary>
+        internal long LastLoadBytesRead { get; private set; }
+
+        /// <summary>Length of the table according to the table directory.</summary>
+        internal uint TableLength => _length;
+
+        /// <summary>
+        /// Read budget for layout tables (GSUB/GPOS): at most this many times the table length.
+        /// Shared offsets make real fonts read parts of these tables more than once; the highest
+        /// ratio measured on 785 real GSUB/GPOS tables was 10.4.
+        /// </summary>
+        internal const int LayoutReadBudgetFactor = 16;
+
+        /// <summary>Lower bound of the layout read budget, so small tables are never limited.</summary>
+        internal const long LayoutReadBudgetMinimum = 256 * 1024;
+
+        /// <summary>
+        /// Runs <paramref name="load"/> with a read budget of
+        /// max(<see cref="LayoutReadBudgetMinimum"/>, <see cref="LayoutReadBudgetFactor"/> × table length).
+        /// If the budget is exceeded the table is treated as missing (null) and a load warning is
+        /// recorded on the font, so a malformed table cannot make parsing read the same data over and over.
+        /// </summary>
+        protected T LoadWithReadBudget(Func<T> load, TableLoaderSettings settings)
+        {
+            long budget = Math.Max(LayoutReadBudgetMinimum, LayoutReadBudgetFactor * (long)_length);
+            _reader.SetReadBudget(budget);
+            try
+            {
+                return load();
+            }
+            catch (FontReadBudgetExceededException)
+            {
+                settings.AddLoadWarning(string.Format(
+                    "The {0} table was ignored: parsing it exceeded the read budget of {1} bytes ({2} x table length {3}). " +
+                    "The font may be malformed; it is used without {0}.",
+                    _tableName, budget, LayoutReadBudgetFactor, _length));
+                return null;
+            }
+            finally
+            {
+                _reader.ClearReadBudget();
+            }
+        }
+
         private readonly object _instanceLock = new object();
         private bool _isLoading;
         private bool _isLoaded;
@@ -92,7 +136,9 @@ namespace EPPlus.Fonts.OpenType.Tables
 
                 // Now safe to read - no other thread can access this font's reader
                 _reader.BaseStream.Position = _offset;
+                long bytesBefore = _reader.TotalBytesRead;
                 t = LoadInternal();
+                LastLoadBytesRead = _reader.TotalBytesRead - bytesBefore;
             }
 
             // Third: Update cache

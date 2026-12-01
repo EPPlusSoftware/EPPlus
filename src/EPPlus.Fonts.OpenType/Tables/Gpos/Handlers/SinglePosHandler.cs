@@ -103,16 +103,20 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
             var includedGlyphs = new List<ushort>();
             var includedValues = new List<ValueRecord>();
 
+            // ValueFormat 0: records are empty and not stored by the deserializer.
+            bool isEmptyFormat = original.ValueFormat == 0;
+
             for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
             {
                 int coverageIndex = original.Coverage.GetGlyphIndex(oldGlyphId);
-                if (coverageIndex >= 0 && coverageIndex < original.Values.Length)
+                if (coverageIndex >= 0 && (isEmptyFormat ? coverageIndex < original.ValueCount
+                                                         : coverageIndex < original.Values.Length))
                 {
                     // Check if this glyph is included in subset
                     if (context.OldToNewGlyphId.ContainsKey(oldGlyphId))
                     {
                         includedGlyphs.Add(context.OldToNewGlyphId[oldGlyphId]); // New ID
-                        includedValues.Add(original.Values[coverageIndex]);
+                        includedValues.Add(isEmptyFormat ? new ValueRecord() : original.Values[coverageIndex]);
                     }
                 }
             }

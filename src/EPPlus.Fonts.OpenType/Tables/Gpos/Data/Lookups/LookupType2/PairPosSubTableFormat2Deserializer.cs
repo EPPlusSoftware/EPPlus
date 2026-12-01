@@ -46,6 +46,23 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
             table.Class1Count = _reader.ReadUInt16BigEndian();
             table.Class2Count = _reader.ReadUInt16BigEndian();
 
+            // Validate the matrix size before allocating it. A malformed font can otherwise
+            // make us allocate billions of records from a few bytes of input.
+            long recordCount = (long)table.Class1Count * table.Class2Count;
+            if (recordCount > 0)
+            {
+                int recordSize = ValueRecord.GetSize(table.ValueFormat1) + ValueRecord.GetSize(table.ValueFormat2);
+
+                // Both value formats empty: the matrix carries no adjustments at all.
+                if (recordSize == 0)
+                    return null;
+
+                // The matrix data must fit in the remaining bytes of the font.
+                long remaining = _reader.BaseStream.Length - _reader.BaseStream.Position;
+                if (recordCount * recordSize > remaining)
+                    return null;
+            }
+
             // Read class matrix
             table.ClassMatrix = new PairValueRecord[table.Class1Count, table.Class2Count];
 

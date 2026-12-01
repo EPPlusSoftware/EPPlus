@@ -24,6 +24,51 @@ namespace EPPlus.Fonts.OpenType
 
         private string _context;
         private int _numberOfReadBytes = 0;
+        private long _totalBytesRead;
+        private long _readLimit = long.MaxValue;
+        private long _readBudget;
+
+        /// <summary>Total number of bytes read through this reader since it was created.</summary>
+        internal long TotalBytesRead => _totalBytesRead;
+
+        /// <summary>
+        /// Limits how many more bytes may be read until <see cref="ClearReadBudget"/> is called.
+        /// Reading past the limit throws <see cref="FontReadBudgetExceededException"/>.
+        /// Protects parsers where shared or overlapping offsets would otherwise let a small
+        /// malformed table be read over and over.
+        /// </summary>
+        internal void SetReadBudget(long budget)
+        {
+            _readBudget = budget;
+            _readLimit = _totalBytesRead + budget;
+        }
+
+        internal void ClearReadBudget()
+        {
+            _readLimit = long.MaxValue;
+        }
+
+        public override byte[] ReadBytes(int count)
+        {
+            CheckReadBudget(count);
+            var bytes = base.ReadBytes(count);
+            _totalBytesRead += bytes.Length;
+            return bytes;
+        }
+
+        public override byte ReadByte()
+        {
+            CheckReadBudget(1);
+            var b = base.ReadByte();
+            _totalBytesRead++;
+            return b;
+        }
+
+        private void CheckReadBudget(int count)
+        {
+            if (_totalBytesRead + count > _readLimit)
+                throw new FontReadBudgetExceededException(_readBudget);
+        }
 
 
         internal void SetContext(string name)
@@ -89,5 +134,19 @@ namespace EPPlus.Fonts.OpenType
             return result;
         }
 
+    }
+
+    /// <summary>
+    /// Thrown by <see cref="FontsBinaryReader"/> when a parser reads more than its read budget.
+    /// </summary>
+    internal sealed class FontReadBudgetExceededException : IOException
+    {
+        internal FontReadBudgetExceededException(long budget)
+            : base("Parsing exceeded the read budget of " + budget + " bytes.")
+        {
+            Budget = budget;
+        }
+
+        internal long Budget { get; }
     }
 }

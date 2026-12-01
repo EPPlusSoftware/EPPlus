@@ -62,6 +62,20 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups
         public ushort YAdvanceDeviceOffset { get; set; }
 
         /// <summary>
+        /// Number of bytes a ValueRecord with the given format occupies in the font.
+        /// Each of the eight defined flags (bits 0-7) adds one 16-bit field; reserved bits are ignored, as in Read().
+        /// </summary>
+        internal static int GetSize(ushort valueFormat)
+        {
+            int size = 0;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                if ((valueFormat & (1 << bit)) != 0) size += 2;
+            }
+            return size;
+        }
+
+        /// <summary>
         /// Reads a ValueRecord from reader based on format flags
         /// </summary>
         internal static ValueRecord Read(FontsBinaryReader reader, ushort valueFormat)
