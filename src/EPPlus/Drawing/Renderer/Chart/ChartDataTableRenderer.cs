@@ -211,7 +211,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     }
                     if (_columnsWidth == 0)
                     {
-                        _columnsWidth = (_dataTableWidth - (GetLegendColWidth() + LeftMargin + RightMargin)) / headers.Count;
+                        _columnsWidth = (_dataTableWidth - (GetLegendColWidth() + ChartRenderer.ChartArea.LeftMargin + ChartRenderer.ChartArea.RightMargin)) / headers.Count;
                     }
                     var rows = AddSerieValues(svgChart, paragraph, _columnsWidth, entryHeight, serie, nf);
                     //pSls = sls;
@@ -492,13 +492,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 var ix = 0;
                 foreach (var cell in row)
                 {
-                    while(cell.Width > _columnsWidth)
-                    {
-                        var ct = cell.Paragraphs[0].Runs[0].CurrentText;
-                        cell.Paragraphs[0].SetNewText(ct.Substring(0, ct.Length - 1));
-                        cell.RecalculateParagraphs();
-                        if (ct.Length == 1) break;
-                    }
+                    cell.ChangeMaxWidth(_columnsWidth);
                     cell.Left = lcw + ix * _columnsWidth + ((_columnsWidth-cell.Width)/2);
                     ix++;
                 }
