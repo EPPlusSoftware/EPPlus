@@ -749,7 +749,15 @@ namespace EPPlusImageRenderer.Svg
                     var min = ConvertUtil.GetValueDouble(Values);
                     var max = ConvertUtil.GetValueDouble(Values.Last());
                     var minUnit = (max - min) / MinorUnit;
-                    majorWidth = Rectangle.Width / minUnit;
+                    if(IsDateAutoAxis)
+                    {
+                        lblAlignment = eAxisLabelAlignment.Left;
+                        majorWidth = Rectangle.Width / count;
+                    }
+                    else
+                    {
+                        majorWidth = Rectangle.Width / minUnit;
+                    }
                 }
                 else
                 {
@@ -781,6 +789,7 @@ namespace EPPlusImageRenderer.Svg
                         {
 
                             case eAxisLabelAlignment.Left:
+                                tb.Left += tb.Width / 2;
                                 break;
                             case eAxisLabelAlignment.Center:
                                 tb.Left += majorWidth / 2 - tb.Width / 2;
@@ -853,6 +862,11 @@ namespace EPPlusImageRenderer.Svg
             var axisStyle = GetAxisStyleEntry();
             var ret = new List<DrawingTextContainer>();
             int labelSkip = Axis.AxisType == eAxisType.Cat ? (int)(Axis.MajorUnit ?? 1) : 1;
+
+            double firstLabelAdjustment = 0;
+            double firstLabelStartPosition = 0;
+            double currentWidth = 0;
+
             for (var i = 0; i < AxisValues.Count; i++)
             {
                 if (i % labelSkip != 0) continue;
@@ -902,6 +916,39 @@ namespace EPPlusImageRenderer.Svg
 
                 double x, y;
 
+                if(i == 0)
+                {
+                    double rot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
+
+                    if (LabelOrientation == eTextOrientation.Diagonal)
+                    {
+                        if (rot == 0)
+                        {
+                            rot = -45;
+                        }
+                    }
+
+                    if (rot < 0)
+                    {
+                        var halfWidth = width / 2d;
+                        var halfHeight = height / 2d;
+
+                        var c2 = Math.Pow(halfWidth, 2) + Math.Pow(halfHeight, 2);
+                        var halfDiagonalToCorner = Math.Sqrt(c2);
+
+                        //We can count our top left as the end position from the center and thus a radius
+                        //We can get the width difference by
+                        //-45 means it should be equal to one we start in the bottom left when negative rot
+                        var cosAlt = -Math.Cos(MathHelper.Radians(rot + (180 + 45)));
+                        var distX = halfDiagonalToCorner * cosAlt;
+                        var diff = Math.Abs(distX - halfWidth);
+
+                        x = xPosStart - diff;
+                        firstLabelAdjustment = -diff;
+                        firstLabelStartPosition = x;
+                    }
+                }
+
                 double availableTextLength;
                 if (Axis.IsVertical || AutoAxisType==eAxisType.Val)
                 {
@@ -909,7 +956,14 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    availableTextLength = majorTickMarkWidth;
+                    if(LabelOrientation == eTextOrientation.Vertical)
+                    {
+                        availableTextLength = maxWidth;
+                    }
+                    else
+                    {
+                        availableTextLength = majorTickMarkWidth;
+                    }
                 }
 
                 if (LabelOrientation == eTextOrientation.Horizontal)
@@ -937,7 +991,7 @@ namespace EPPlusImageRenderer.Svg
                         }
                         else
                         {
-                            x = ticMarkX - width / 2;
+                            x = ticMarkX - (width / 2);
                             y = ticMarkY;
                         }
                     }
@@ -1004,11 +1058,25 @@ namespace EPPlusImageRenderer.Svg
                             var distX = halfDiagonalToCorner * cosAlt;
                             var diff = Math.Abs(distX - halfWidth);
 
-                            x = xPosStart - diff;
+                            if (firstLabelAdjustment != 0 && i != 0)
+                            {
+                                x = xPosToMiddle - width * cos + firstLabelAdjustment;
+                            }
+                            else
+                            {
+                                if (width > majorTickMarkWidth)
+                                {
+                                    x = xPosToMiddle - width * cos + firstLabelAdjustment;
+                                }
+                                else
+                                {
+                                    x = xPosStart - diff;
+                                }
+                            }
 
                             if (width > majorTickMarkWidth)
                             {
-                                x = x - width * cos;
+                                //x = xPosStart - width * cos;
 
                                 // Wrapping may be undesireable in this case?
                                 //See Epplus_Svg_Bar Axes|chart 22 when this is not done it's wrapped even with the margins
@@ -1022,7 +1090,8 @@ namespace EPPlusImageRenderer.Svg
                                 }
                                 else
                                 {
-                                    x = xPosStart - diff;
+                                    //No-op
+                                    //x = x;
                                 }
                             }
                         }
@@ -1161,6 +1230,9 @@ namespace EPPlusImageRenderer.Svg
                 {
                     highest = tb.Height;
                 }
+
+                currentWidth += tb.Width;
+
                 ret.Add(tb);
             }
             return ret;
