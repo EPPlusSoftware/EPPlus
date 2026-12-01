@@ -461,10 +461,10 @@ namespace OfficeOpenXml.Export.PdfExport
             List<PdfRange> ranges = new List<PdfRange>();
             if (worksheet.Names.ContainsKey("_xlnm.Print_Area"))
             {
-                for (int i = 0; i < worksheet.Names["_xlnm.Print_Area"].Addresses.Count; i++)
+                var printArea = worksheet.Names["_xlnm.Print_Area"];
+                foreach (var address in printArea.GetAllAddresses())
                 {
-                    var range = worksheet.Cells[worksheet.Names["_xlnm.Print_Area"].Addresses[i].Address];
-                    ranges.Add(new PdfRange(range, false));
+                    ranges.Add(new PdfRange(worksheet.Cells[address.Address], false));
                 }
             }
             else
