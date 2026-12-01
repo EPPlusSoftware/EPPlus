@@ -502,8 +502,8 @@ namespace EPPlusImageRenderer.Svg
 
                 var axisGroup = new GroupRenderItem(ChartRenderer.Plotarea.Rectangle);
                 axisGroup.Name = $"Axis_{Axis.Index}";
-                axisGroup.Top = Line.Y1;
-                axisGroup.Left = Line.X1;
+                axisGroup.Top = plotareaGroup.Top + Line.Y1;
+                axisGroup.Left = plotareaGroup.Left + Line.X1;
                 if (Axis.IsVertical)
                 {
                     Line.X1 = Line.X2 = 0;
@@ -526,7 +526,7 @@ namespace EPPlusImageRenderer.Svg
                 }
 
                 //renderItems.Add(axisGroup);
-                plotareaGroup.AddChildItem(axisGroup);
+                renderItems.Add(axisGroup);
             }
             DisplayUnitTitle?.AppendRenderItems(renderItems);
             Title?.AppendRenderItems(renderItems);

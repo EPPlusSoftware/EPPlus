@@ -944,12 +944,12 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
-                return GetXmlNodeBool($"c:extLst/c:ext[uri='{ExtLstUris.DisplayNaAsBlankUri}']/c16rd:dataDisplayOptions16/c16rd:dispNaAsBlank/@val");
+                return _chartXmlHelper.GetXmlNodeBool($"../../c:extLst/c:ext[@uri='{ExtLstUris.DisplayNaAsBlankUri}']/c16rd:dataDisplayOptions16/c16rd:dispNaAsBlank/@val");
             }
             set
             {
-                var extNode = GetOrCreateExtLstSubNode(ExtLstUris.DisplayNaAsBlankUri, "c16rd");
-                extNode.InnerXml = $"<c16rd:dataDisplayOptions16/c16rd:dispNaAsBlank val=\"{(value?"1":"0")}\"/></c16rd:dataDisplayOptions16>";
+                var extNode = _chartXmlHelper.GetOrCreateExtLstSubNode(ExtLstUris.DisplayNaAsBlankUri, "c16rd","c", null,"../..");
+                extNode.InnerXml = $"<c16rd:dataDisplayOptions16><c16rd:dispNaAsBlank val=\"{(value?"1":"0")}\"/></c16rd:dataDisplayOptions16>";
             }
         }
         const string _showDLblsOverMax = "../../c:showDLblsOverMax/@val";

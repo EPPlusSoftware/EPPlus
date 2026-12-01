@@ -212,6 +212,23 @@ namespace EPPlusTest
             Assert.IsTrue(chrt.Shape == eShape.Box, "Invalid Shape");
         }
 
+        [TestMethod]
+        public void DisplayNAAsBlank()
+        {
+            var ws = _pck.Workbook.Worksheets.Add("BarChartDisplayNaBlank");
+            var chrt = ws.Drawings.AddChart("barChart", eChartType.BarClustered) as ExcelBarChart;
+            chrt.SetPosition(50, 50);
+            chrt.SetSize(800, 300);
+            AddTestSerie(ws, chrt);
+            chrt.DisplayBlanksAs = eDisplayBlanksAs.Gap;
+            Assert.IsFalse(chrt.DisplayNaAsBlank);
+            chrt.DisplayNaAsBlank = true;
+            Assert.IsTrue(chrt.DisplayNaAsBlank);
+            chrt.DisplayNaAsBlank = false;
+            Assert.IsFalse(chrt.DisplayNaAsBlank);
+        }
+
+
         private static void AddTestSerie(ExcelWorksheet ws, ExcelChart chrt)
         {
             AddTestData(ws);
