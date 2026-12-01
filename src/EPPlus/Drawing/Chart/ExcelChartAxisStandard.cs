@@ -696,8 +696,8 @@ namespace OfficeOpenXml.Drawing.Chart
                 if (_displayUnitTitle==null)
                 {
                     _displayUnitTitle = new ExcelChartTitleStandard(_chart, NameSpaceManager, TopNode, "c", _dispUnitLblPath, IsVertical ? 270 : 0);
-                    var txtBdy = _displayUnitTitle.TextBody;
-                    var rot = _displayUnitTitle.Rotation;
+                    //var txtBdy = _displayUnitTitle.TextBody;
+                    //var rot = _displayUnitTitle.Rotation;
                 }
                 return _displayUnitTitle;
             }

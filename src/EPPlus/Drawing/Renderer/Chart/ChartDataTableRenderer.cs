@@ -493,7 +493,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 foreach (var cell in row)
                 {
                     cell.ChangeMaxWidth(_columnsWidth);
-                    cell.Left = lcw + ix * _columnsWidth + ((_columnsWidth-cell.Width)/2);
+                    cell.Left = lcw + ix * _columnsWidth + ((_columnsWidth - cell.Width) / 2);
                     ix++;
                 }
             }
