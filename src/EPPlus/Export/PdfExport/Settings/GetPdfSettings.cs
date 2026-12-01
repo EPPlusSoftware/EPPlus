@@ -227,8 +227,7 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
                 case ePaperSize.A3ExtraTransverse:
                     return PdfPageSize.A3ExtraTransverse;
                 default:
-                    //should return custom paper size instead.
-                    throw new ArgumentOutOfRangeException(nameof(PaperSize), PaperSize, "Unsupported paper size.");
+                    return PdfPageSize.A4;
             }
 
         }

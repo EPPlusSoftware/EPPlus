@@ -282,13 +282,24 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             contentStream.AddCommand($"{PdfCellBorderData.DoubleWidth.ToPdfString()} w");
             contentStream.AddCommand(border.BorderStyle != ExcelBorderStyle.Dotted ? (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown ? "0 J" : "2 J") : "1 J");
             contentStream.AddCommand(PdfCellBorderData.NoDash);
-            if ((border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown) && DiagonalUp.BorderStyle != ExcelBorderStyle.None && DiagonalDown.BorderStyle != ExcelBorderStyle.None)
+
+            double idx = ix2 - ix1, idy = iy2 - iy1;
+            double odx = ox2 - ox1, ody = oy2 - oy1;
+            double iLen = System.Math.Sqrt(idx * idx + idy * idy);
+            double oLen = System.Math.Sqrt(odx * odx + ody * ody);
+
+            // Only split the line to leave the mid-gap when both segments have real length;
+            // a zero-length (degenerate / zero-size cell) segment would divide by zero -> NaN operands.
+            bool diagDoubleGap =
+                (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown)
+                && DiagonalUp.BorderStyle != ExcelBorderStyle.None
+                && DiagonalDown.BorderStyle != ExcelBorderStyle.None
+                && iLen > 1e-6 && oLen > 1e-6;
+
+            if (diagDoubleGap)
             {
-                double dx = ix2 - ix1;
-                double dy = iy2 - iy1;
-                double length = System.Math.Sqrt(dx * dx + dy * dy);
-                double ux = dx / length;
-                double uy = dy / length;
+                double ux = idx / iLen;
+                double uy = idy / iLen;
                 double midX = (ix1 + ix2) / 2.0;
                 double midY = (iy1 + iy2) / 2.0;
                 double leftDist = 0.25;
@@ -301,11 +312,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 contentStream.AddCommand($"{xA.ToPdfStringF4()} {yA.ToPdfStringF4()} l");
                 contentStream.AddCommand($"{xB.ToPdfStringF4()} {yB.ToPdfStringF4()} m");
                 contentStream.AddCommand($"{ix2.ToPdfStringF4()} {iy2.ToPdfStringF4()} l");
-                dx = ox2 - ox1;
-                dy = oy2 - oy1;
-                length = System.Math.Sqrt(dx * dx + dy * dy);
-                ux = dx / length;
-                uy = dy / length;
+
+                ux = odx / oLen;
+                uy = ody / oLen;
                 midX = (ox1 + ox2) / 2.0;
                 midY = (oy1 + oy2) / 2.0;
                 leftDist = 2.15;

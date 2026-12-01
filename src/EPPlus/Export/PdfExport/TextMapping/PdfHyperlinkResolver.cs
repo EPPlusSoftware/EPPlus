@@ -65,7 +65,19 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
             if (string.IsNullOrEmpty(target)) return null;
             if (IsWebUri(target)) return target;
             if (Uri.TryCreate(target, UriKind.Absolute, out var u))
-                return u.IsFile ? u.AbsoluteUri : target;
+            {
+                switch (u.Scheme.ToLowerInvariant())
+                {
+                    case "http":
+                    case "https":
+                    case "ftp":
+                    case "ftps":
+                    case "mailto":
+                        return target;
+                    default:
+                        return null;
+                }
+            }
             return null;
         }
 
@@ -85,7 +97,15 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
                     return row > 0 && col > 0;
                 }
             }
-            var addr = new ExcelAddress(target);
+            ExcelAddress addr;
+            try
+            {
+                addr = new ExcelAddress(target);
+            }
+            catch
+            {
+                return false;
+            }
             var sheet = string.IsNullOrEmpty(addr.WorkSheetName) ? linkSheet : wb.Worksheets[addr.WorkSheetName];
             if (sheet == null) return false;
             targetSheet = sheet.Name; row = addr.Start.Row; col = addr.Start.Column;

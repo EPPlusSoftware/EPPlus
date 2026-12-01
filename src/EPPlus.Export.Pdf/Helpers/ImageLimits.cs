@@ -28,6 +28,14 @@ namespace EPPlus.Export.Pdf.Helpers
         /// <summary>Upper bound on bytes produced by a single inflate (anti decompression-bomb).</summary>
         internal const long MaxDecodedBytes = 512L * 1024 * 1024;
 
+        internal const long MaxDecodeWorkingBytes = 256L * 1024 * 1024;
+
+        internal static bool IsDecodeAllowed(int width, int height, int bytesPerPixel)
+        {
+            if (!IsAllowed(width, height, 1)) return false;        // dimension + 100 MP guard
+            return (long)width * height * bytesPerPixel <= MaxDecodeWorkingBytes;
+        }
+
         /// <summary>
         /// True only when width/height are positive, within range, and width*height*bytesPerPixel
         /// stays within the pixel and byte ceilings. All arithmetic is done in long, so this never
