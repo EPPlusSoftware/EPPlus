@@ -23,6 +23,8 @@ namespace OfficeOpenXml.Export.PdfExport.Data
 
         private PdfCell[,] Cells;
 
+        internal const long MaxCells = 64L * 1024 * 1024;
+
         public PdfCellCollection(int fromRow, int toRow, int fromColumn, int toColumn)
         {
             if(fromRow > toRow) throw new ArgumentOutOfRangeException("Invalid row range. toRow must be equal or greater than fromRow");
@@ -33,7 +35,8 @@ namespace OfficeOpenXml.Export.PdfExport.Data
             ToColumn = toColumn;
             int x = toRow - fromRow + 1;
             int y = toColumn - fromColumn + 1;
-
+            if ((long)x * y > MaxCells)
+                throw new System.InvalidOperationException($"PDF export range is too large ({x} rows × {y} columns). " + "Reduce the print area or the worksheet's used range.");
             Cells = new PdfCell[x, y];
         }
 

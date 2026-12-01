@@ -55,7 +55,8 @@ namespace EPPlus.Export.Pdf.Helpers
                     int len = ReadBE32(d, p);
                     string type = Ascii(d, p + 4, 4);
                     int dataStart = p + 8;
-                    if (len < 0 || dataStart + len + 4 > d.Length) break;
+                    long end = (long)dataStart + len + 4;
+                    if (len < 0 || end > d.Length) break;
                     if (type == "PLTE")
                     {
                         palette = new byte[len];
@@ -80,8 +81,9 @@ namespace EPPlus.Export.Pdf.Helpers
             const int channels = 3;
             if (!ImageLimits.IsAllowed(width, height, channels))
                 throw new InvalidDataException("PNG dimensions exceed the allowed limit.");
-            byte[] filtered = PdfFlate.Decompress(ReadPngIdat(pngBytes, out byte[] _));
             int stride = width * channels;
+            long maxFiltered = (long)height * (stride + 1);
+            byte[] filtered = PdfFlate.Decompress(ReadPngIdat(pngBytes, out byte[] _), maxFiltered);
             var rgb = new byte[width * height * channels];
             var prev = new byte[stride];
             var cur = new byte[stride];
@@ -121,9 +123,9 @@ namespace EPPlus.Export.Pdf.Helpers
             int colorChannels = colorType == 6 ? 3 : 1;
             if (!ImageLimits.IsAllowed(width, height, channels))
                 throw new InvalidDataException("PNG dimensions exceed the allowed limit.");
-            byte[] filtered = PdfFlate.Decompress(ReadPngIdat(pngBytes, out byte[] _));
-
-            int stride = width * channels;
+            int stride = width * channels;                            // channels = 4 or 2
+            long maxFiltered = (long)height * (stride + 1);
+            byte[] filtered = PdfFlate.Decompress(ReadPngIdat(pngBytes, out byte[] _), maxFiltered);
             var color = new byte[width * height * colorChannels];
             var alpha = new byte[width * height];
             var prev = new byte[stride];
@@ -193,7 +195,8 @@ namespace EPPlus.Export.Pdf.Helpers
                 int len = ReadBE32(d, p);
                 string type = Ascii(d, p + 4, 4);
                 int dataStart = p + 8;
-                if (len < 0 || dataStart + len + 4 > d.Length) break;
+                long end = (long)dataStart + len + 4;
+                if (len < 0 || end > d.Length) break;
                 if (type == chunkType)
                 {
                     data = new byte[len];
@@ -212,9 +215,10 @@ namespace EPPlus.Export.Pdf.Helpers
             if (!TryReadChunk(pngBytes, "tRNS", out byte[] trns) || trns == null || trns.Length == 0)
                 return false;
             if (!ImageLimits.IsAllowed(width, height, 1)) return false;
-            byte[] filtered = PdfFlate.Decompress(ReadPngIdat(pngBytes, out byte[] _));
-            const int bpp = 1;
             int stride = (width * bitDepth + 7) / 8;
+            long maxFiltered = (long)height * (stride + 1);
+            byte[] filtered = PdfFlate.Decompress(ReadPngIdat(pngBytes, out byte[] _), maxFiltered);
+            const int bpp = 1;
             var prev = new byte[stride];
             var cur = new byte[stride];
             var alpha = new byte[width * height];

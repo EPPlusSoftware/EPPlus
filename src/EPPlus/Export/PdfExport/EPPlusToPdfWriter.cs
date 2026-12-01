@@ -537,15 +537,23 @@ namespace OfficeOpenXml.Export.PdfExport
             //Check PdfPageSettings overrides
             if (pageSettings.RowsToRepeatAtTop != null)
             {
-                ExcelAddressBase repeatRows = new ExcelAddressBase(pageSettings.RowsToRepeatAtTop);
-                pdfSheet.PrintTitleRowFrom = repeatRows._fromRow;
-                pdfSheet.PrintTitleRowTo = repeatRows._toRow;
+                try
+                {
+                    var repeatRows = new ExcelAddressBase(pageSettings.RowsToRepeatAtTop);
+                    pdfSheet.PrintTitleRowFrom = repeatRows._fromRow;
+                    pdfSheet.PrintTitleRowTo = repeatRows._toRow;
+                }
+                catch {}
             }
             if (pageSettings.ColumnsToRepeatAtLeft != null)
             {
-                ExcelAddressBase repeatCols = new ExcelAddressBase(pageSettings.ColumnsToRepeatAtLeft);
-                pdfSheet.PrintTitleColFrom = repeatCols._fromCol;
-                pdfSheet.PrintTitleColTo = repeatCols._toCol;
+                try
+                {
+                    var repeatCols = new ExcelAddressBase(pageSettings.ColumnsToRepeatAtLeft);
+                    pdfSheet.PrintTitleColFrom = repeatCols._fromCol;
+                    pdfSheet.PrintTitleColTo = repeatCols._toCol;
+                }
+                catch {}
             }
             foreach (var range in pdfSheet.Ranges)
                 MarkPrintTitleCells(pdfSheet, range);

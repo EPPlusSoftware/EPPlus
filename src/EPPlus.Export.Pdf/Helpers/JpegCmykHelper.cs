@@ -193,7 +193,7 @@ namespace EPPlus.Export.Pdf.Helpers
                 i = segEnd;
             }
 
-            if (!ImageLimits.IsAllowed(W, H, 4)) return false;
+            if (!ImageLimits.IsDecodeAllowed(W, H, 32)) return false;
             if (adobeTransform == 2) return false;                // YCCK -> handled by the transcoder
 
             int Hmax = 1, Vmax = 1;

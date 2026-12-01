@@ -143,8 +143,20 @@ namespace EPPlus.Export.Pdf.Helpers
         {
             if (string.IsNullOrEmpty(uri)) return false;
 
+            // Normalize: percent-decode one level, then drop spaces + control chars, so
+            // "java\tscript:", " javascript:", "java%73cript:" and "javascript%3A..."
+            // all resolve to their real scheme before the blocklist check below.
             var sb = new System.Text.StringBuilder(uri.Length);
-            foreach (char c in uri) if (c > ' ') sb.Append(c);   // drop spaces + control chars
+            for (int i = 0; i < uri.Length; i++)
+            {
+                char c = uri[i];
+                if (c == '%' && i + 2 < uri.Length && IsHex(uri[i + 1]) && IsHex(uri[i + 2]))
+                {
+                    c = (char)((HexVal(uri[i + 1]) << 4) | HexVal(uri[i + 2]));
+                    i += 2;
+                }
+                if (c > ' ') sb.Append(c);   // drop spaces + control chars
+            }
             string norm = sb.ToString();
 
             int colon = norm.IndexOf(':');
@@ -168,5 +180,11 @@ namespace EPPlus.Export.Pdf.Helpers
                     return false;
             }
         }
+
+        private static bool IsHex(char c) =>
+            (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+
+        private static int HexVal(char c) =>
+            c <= '9' ? c - '0' : (char.ToLowerInvariant(c) - 'a' + 10);
     }
 }
