@@ -3,9 +3,12 @@ using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.DrawingRenderer.RenderItems.SvgItem;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
+using EPPlus.Fonts.OpenType.TextShaping;
 using EPPlus.Graphics;
+using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Style.Font;
 using OfficeOpenXml.Drawing.Theme;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Style;
@@ -14,7 +17,7 @@ using OfficeOpenXml.Utils.String;
 using System;
 using System.Globalization;
 using System.Linq;
-using EPPlus.Fonts.OpenType.TextShaping;
+using static System.Net.Mime.MediaTypeNames;
 namespace OfficeOpenXml.Drawing.Renderer.TextBox
 {
     public class DrawingTextBody : RenderTextBody
@@ -29,7 +32,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             MaxWidth = parent.Width;
             MaxHeight = parent.Height;
         }
-        public DrawingTextBody(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, MeasurementFont defaultFont, double left, double top, double maxWidth, double maxHeight, bool clampedToParent = false, bool autoSize=false) : base(renderContext, parent, autoSize)
+        public DrawingTextBody(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, MeasurementFont defaultFont, double left, double top, double maxWidth, double maxHeight, bool clampedToParent = false, bool autoSize = false) : base(renderContext, parent, autoSize)
         {
             Init(drawing, defaultFont);
             Left = left;
@@ -65,7 +68,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
                 if (Paragraphs.Count == 0)
                 {
                     Height = paragraph.Height;
-                    if(Height == 0)
+                    if (Height == 0)
                     {
                         Height = 3d;
                     }
@@ -83,9 +86,9 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             Paragraphs.Add(paragraph);
             RecalculateParagraphs();
         }
-        public void AddParagraph(string text, ExcelDrawingParagraph paragraph)        
-        { 
-            if(paragraph==null)
+        public void AddParagraph(string text, ExcelDrawingParagraph paragraph)
+        {
+            if (paragraph == null)
             {
                 AddParagraph(text);
             }
@@ -225,9 +228,21 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             //paragraph.AddRichText(richText);
             return paragraph;
         }
+        double _numberValue = double.NaN;
+        ExcelFormatTranslator _nf = null;
+        /// <summary>
+        /// Adds a numeric value that will be formatted according to the number format of the cell and rounded to fit the max width.
+        /// </summary>
+        /// <param name="value"></param>
+        /// <param name="nf"></param>
+        /// <param name="maxWidth"></param>
+        /// <param name="style"></param>
+        /// <returns></returns>
         internal ParagraphRenderItem AddParagraph(double value, ExcelFormatTranslator nf, double maxWidth,
                                                   ExcelDrawingParagraph style = null)
         {
+            _numberValue = value;
+            _nf = nf;
             var mf = style != null && style.DefaultRunProperties.Size >= 0
                    ? style.DefaultRunProperties.GetMeasureFont(_defaultFont) : _defaultFont;
             var font = new FontFormatBase(mf);
@@ -243,6 +258,32 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             if (style == null) AddParagraph(chosen); else ImportParagraph(style, 0, chosen);
             return Paragraphs[Paragraphs.Count - 1];
         }
-    }
+        /// <summary>
+        /// This method is used to set the maximum width of the text body and recalculate the paragraphs accordingly.
+        /// Can be used to round values, if the text body contains numbers that will be rounded to fit within the new maximum width.
+        /// Number are added using the <see cref="AddParagraph(double, ExcelFormatTranslator, double, ExcelDrawingParagraph)"/> method.
+        /// </summary>
+        /// <param name="newMaxWidth"></param>
+        internal void ChangeMaxWidth(double newMaxWidth)
+        {
+            if (_nf != null)
+            {
+                var font = Paragraphs[0].DefaultParagraphFont;
+                var shaper = (ITextShaper)RenderContext.FontEngine.GetShaperForFont(font);
 
+                string chosen = null;
+                foreach (var s in NumberFitFormatter.GetCandidates(_numberValue, _nf))
+                {
+                    chosen = s;
+                    if (shaper.MeasureTextInPoints(s, font.Size) <= newMaxWidth) break;
+                }
+                Paragraphs[0].SetNewText(chosen);
+            }
+            else
+            {
+                MaxWidth = newMaxWidth;
+                RecalculateParagraphs();
+            }
+        }
+    }
 }
