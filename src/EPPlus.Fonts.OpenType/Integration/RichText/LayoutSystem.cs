@@ -206,6 +206,14 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
                 StyleRuns.Add(LastRun);
                 SubParagraphs[SubParagraphs.Count - 1].AddStyleRun(LastRun);
             }
+
+            //if(AllChars.Count == 0)
+            //{
+            //    //Handle empty run
+            //    var LastRun = new StyleRun(currFragIdx, 0, currIdx, GetFullText, GetSection);
+            //    StyleRuns.Add(LastRun);
+            //    SubParagraphs[SubParagraphs.Count - 1].AddStyleRun(LastRun);
+            //}
         }
 
         /// <summary>
@@ -319,6 +327,11 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
         /// <exception cref="InvalidOperationException"></exception>
         private string GetSection(int startIdx, int endIdx)
         {
+            //if(startIdx == 0 && endIdx == 0)
+            //{
+            //    return "";
+            //}
+
             if(startIdx > FullTextLastIdx)
             {
                 throw new InvalidOperationException($"Cannot GetSection. StartIdx: '{startIdx}' is larger than LastIdx: '{FullTextLastIdx}' ");

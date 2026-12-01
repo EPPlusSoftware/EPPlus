@@ -93,6 +93,20 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
 
         public double ParagraphLineSpacing { get; protected set; }
 
+        RichTextFormatBase? _paragraphRichText = null;
+
+        internal protected RichTextFormatBase? ParagraphRichText
+        {
+            get
+            {
+                return _paragraphRichText;
+            }
+            set
+            {
+                _paragraphRichText = value;
+            }
+        }
+
         protected TextAlignment _alignment;
 
         //After setting alignment we must re-calculate the rows
@@ -243,6 +257,15 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
 
         TextLineCollection WrapFragmentsToLines(List<ITextFragmentBase>? fragments = null)
         {
+            //if (TextIfEmptyIsNull && (_textFragments == null || _textFragments.Count <= 0))
+            //{
+            //    if(_textFragments == null)
+            //    {
+            //        _textFragments = new RichTextCollectionBase();
+            //    }
+            //    _textFragments.Add(new RichTextFormatSimple("", DefaultParagraphFont.Family, DefaultParagraphFont.Size));
+            //}
+
             //This is highly innefficent. Really, LayoutSystem should be 
             //Holding the fragments from the start/wrapping should only be done when textFragments are fully complete
             _layoutSystem = new LayoutSystem(RenderContext.FontEngine, _textFragments);
@@ -399,6 +422,13 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
                     lineIdx++;
                 }
             }
+            else if (TextIfEmptyIsNull)
+            {
+                Width = 0;
+                combinedHeight = DefaultParagraphFont.Size;
+                var run = CreateTextRun(this, "", -1);
+                Runs.Add(run);
+            }
             Height = combinedHeight;
         }
 
@@ -441,21 +471,24 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
         {
             foreach (var run in Runs)
             {
-                var rt = _layoutSystem.InputFragments[run.OriginalRtIdx].RichTextOptions;
-                if(rt is RichTextFormatDrawing)
+                if (run.OriginalRtIdx > -1)
                 {
-                    //Import drawing data
-                    run.ImportRichTextData((RichTextFormatDrawing)rt);
-                }
-                else if(rt is IRichTextFormatSimple)
-                {
-                    //Import basic/cell data
-                    run.ImportRichTextData((IRichTextFormatSimple)rt);
-                }
-                else
-                {
-                    //Import only essential font data
-                    run.ImportFontData((IFontFormatBase)rt);
+                    var rt = _layoutSystem.InputFragments[run.OriginalRtIdx].RichTextOptions;
+                    if (rt is RichTextFormatDrawing)
+                    {
+                        //Import drawing data
+                        run.ImportRichTextData((RichTextFormatDrawing)rt);
+                    }
+                    else if (rt is IRichTextFormatSimple)
+                    {
+                        //Import basic/cell data
+                        run.ImportRichTextData((IRichTextFormatSimple)rt);
+                    }
+                    else
+                    {
+                        //Import only essential font data
+                        run.ImportFontData((IFontFormatBase)rt);
+                    }
                 }
             }
         }
