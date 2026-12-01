@@ -64,6 +64,10 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             if(p.DefaultRunProperties.Size < 0)
             {
                 DefaultParagraphFont = new FontFormatBase(textBody._defaultFont);
+                if (p.DefaultRunProperties.Bold == false)
+                {
+
+                }
             }
             else
             {
@@ -146,7 +150,16 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         /// <param name="runs"></param>
         void GenerateRichText(ExcelDrawingTextRunCollection runs)
         {
-            var lstOfRichText = runs.ExportToImageRendererFormat(((DrawingTextBody)ParentTextBody)._defaultFont);
+            var lstOfRichText = runs.ExportToImageRendererFormat(((DrawingTextBody)ParentTextBody)._defaultFont, out bool? paragraphBold);
+
+
+
+            if (lstOfRichText != null && lstOfRichText.Count > 0)
+            {
+                ParagraphBold = paragraphBold;
+                //DefaultParagraphFont = (FontFormatBase)lstOfRichText[0];
+            }
+
             foreach (var rt in lstOfRichText)
             {
                 //Added directly, not via AddRichTextBase, as ImportStyles relies on a 1:1 index

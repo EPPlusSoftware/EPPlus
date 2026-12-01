@@ -135,6 +135,17 @@ namespace OfficeOpenXml.Style
             }
         }
         string _boldPath = "@b";
+
+        public override bool HasBold 
+        {
+            get
+            {
+                bool? elementNotExistValue = false;
+                var ret = _xml.GetXmlNodeBool(_boldPath, true, elementNotExistValue);
+                return ret;
+            }
+        }
+
         /// <summary>
         /// If the font is bold
         /// </summary>
@@ -464,6 +475,14 @@ namespace OfficeOpenXml.Style
             }
         }
 
+        public override bool HasBold
+        {
+            get
+            {
+                return _textRun.HasBoldNode;
+            }
+        }
+
         /// <summary>
         /// If the font is bold
         /// </summary>
@@ -677,6 +696,11 @@ namespace OfficeOpenXml.Style
             set;
         }
 
+        public abstract bool HasBold
+        {
+            get;
+        }
+
         /// <summary>
         /// If the font is bold
         /// </summary>
@@ -702,6 +726,12 @@ namespace OfficeOpenXml.Style
             get;
             set;
         }
+
+        //protected abstract bool HasItalic
+        //{
+        //    get;
+        //}
+
         /// <summary>
         /// If the font is italic
         /// </summary>

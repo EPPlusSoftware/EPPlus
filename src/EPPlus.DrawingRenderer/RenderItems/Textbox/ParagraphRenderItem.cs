@@ -93,6 +93,33 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
 
         public double ParagraphLineSpacing { get; protected set; }
 
+        public IRichTextFormatEssential? FirstRichText
+        {
+            get
+            {
+                if (_textFragments == null || _textFragments.Count == 0)
+                {
+                    return null;
+                }
+
+                return _textFragments[0];
+            }
+        }
+
+        bool? _paragraphBold = null;
+
+        public bool? ParagraphBold
+        {
+            get
+            {
+                return _paragraphBold;
+            }
+            internal protected set
+            {
+                _paragraphBold = value;
+            }
+        }
+
         protected TextAlignment _alignment;
 
         //After setting alignment we must re-calculate the rows

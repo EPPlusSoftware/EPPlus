@@ -286,6 +286,17 @@ namespace OfficeOpenXml.Drawing
             }
         }
         string _boldPath = "a:rPr/@b";
+
+        public bool HasBoldNode
+        {
+            get
+            {
+                bool? elementNotExistValue = false;
+                var ret = GetXmlNodeBool(_boldPath, true, elementNotExistValue);
+                return ret;
+            }
+        }
+
         /// <summary>
         /// If the font is bold
         /// </summary>

@@ -53,6 +53,23 @@ namespace OfficeOpenXml.Drawing
                 }
             }
         }
+
+        public bool? BoldParagraph
+        {
+            get
+            {
+                if (_paragraph.DefaultRunProperties.HasBold == false)
+                {
+                    return null;
+                }
+                else
+                {
+                    return _paragraph.DefaultRunProperties.Bold;
+                }
+            }
+        }
+        public bool? ItalicParagraph = null;
+
         /// <summary>
         /// Number of items in the collection.
         /// </summary>
@@ -167,9 +184,10 @@ namespace OfficeOpenXml.Drawing
             return GetEnumerator();
         }
 
-        internal List<IRichTextFormatDrawing> ExportToImageRendererFormat(MeasurementFont defaultFont)
+        internal List<IRichTextFormatDrawing> ExportToImageRendererFormat(MeasurementFont defaultFont, out bool? paragraphBold)
         {
             List<IRichTextFormatDrawing> RtFormatList = new List<IRichTextFormatDrawing>();
+            paragraphBold = BoldParagraph;
             foreach (var item in _textRuns)
             {
                 RtFormatList.Add(item.ExportToImageRendererFormat(defaultFont));
