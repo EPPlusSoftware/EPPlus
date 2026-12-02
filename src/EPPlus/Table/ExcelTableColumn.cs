@@ -96,7 +96,7 @@ namespace OfficeOpenXml.Table
                 if (_tbl.ShowHeader)
                 {
                     var cellValue = _tbl.WorkSheet.GetValue(_tbl.Address._fromRow, _tbl.Address._fromCol + Position);
-                    if (v.Equals(cellValue?.ToString(),StringComparison.CurrentCultureIgnoreCase)==false)
+                    if (v.Equals(cellValue?.ToString(), StringComparison.CurrentCulture) == false)
                     {
                         _tbl.WorkSheet.SetValue(_tbl.Address._fromRow, _tbl.Address._fromCol + Position, value);
                     }
