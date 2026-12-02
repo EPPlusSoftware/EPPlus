@@ -1060,39 +1060,18 @@ namespace EPPlusImageRenderer.Svg
 
                             if (firstLabelAdjustment != 0 && i != 0)
                             {
-                                x = xPosToMiddle - width * cos + firstLabelAdjustment;
-                            }
-                            else
-                            {
-                                if (width > majorTickMarkWidth)
+                                if (Chart.IsTypeBar())
+                                {
+                                    x = xPosStart - width * cos;
+                                }
+                                else
                                 {
                                     x = xPosToMiddle - width * cos + firstLabelAdjustment;
                                 }
-                                else
-                                {
-                                    x = xPosStart - diff;
-                                }
-                            }
-
-                            if (width > majorTickMarkWidth)
-                            {
-                                //x = xPosStart - width * cos;
-
-                                // Wrapping may be undesireable in this case?
-                                //See Epplus_Svg_Bar Axes|chart 22 when this is not done it's wrapped even with the margins
-                                availableTextLength = width + RightMargin;
                             }
                             else
                             {
-                                if (Chart.IsTypeBar())
-                                {
-                                    x -= halfWidth;
-                                }
-                                else
-                                {
-                                    //No-op
-                                    //x = x;
-                                }
+                                x = xPosStart - diff;
                             }
                         }
                         else
