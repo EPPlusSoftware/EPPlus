@@ -21,9 +21,6 @@ namespace EPPlus.Fonts.OpenType
         {
         }
 
-
-        private string _context;
-        private int _numberOfReadBytes = 0;
         private long _totalBytesRead;
         private long _readLimit = long.MaxValue;
         private long _readBudget;
@@ -68,13 +65,6 @@ namespace EPPlus.Fonts.OpenType
         {
             if (_totalBytesRead + count > _readLimit)
                 throw new FontReadBudgetExceededException(_readBudget);
-        }
-
-
-        internal void SetContext(string name)
-        {
-            _context = name;
-            _numberOfReadBytes = 0;
         }
 
         internal ushort ReadUInt16BigEndian()

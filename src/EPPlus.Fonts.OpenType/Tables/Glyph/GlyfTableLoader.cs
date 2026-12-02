@@ -37,7 +37,6 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
         protected override GlyfTable LoadInternal()
         {
             var glyphs = new Glyph[_glyphOffsets.Length];
-            _reader.SetContext("glyf");
             for (int i = 0; i < _glyphOffsets.Length - 1; i++)
             {
                 var start = _glyphOffsets[i];
@@ -67,7 +66,6 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
                     glyphs[i] = null;
                 }
             }
-            _reader.SetContext(string.Empty);
             return new GlyfTable(_settings) { Glyphs = new List<Glyph>(glyphs) };
         }
     }
