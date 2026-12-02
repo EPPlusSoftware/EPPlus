@@ -988,7 +988,7 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
-                return ExistsNode($"c:extLst/c:ext[@uri='{ExtLstUris.InvertIfNegagiveFill}']/c14:invertSolidFillFmt");
+                return ExistsNode($"c:extLst/c:ext[@uri='{ExtLstUris.InvertIfNegativeFill}']/c14:invertSolidFillFmt");
             }
         }
         ExcelDrawingColorManager _invertColor=null;
@@ -1002,7 +1002,7 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 if (_invertColor == null)
                 {
-                    var ext = GetOrCreateExtLstSubNode(ExtLstUris.InvertIfNegagiveFill, "c14", "c");
+                    var ext = GetOrCreateExtLstSubNode(ExtLstUris.InvertIfNegativeFill, "c14", "c");
                     var spPr = CreateNode(ext, "c14:invertSolidFillFmt/c14:spPr");
                     _invertColor = new ExcelDrawingColorManager(NameSpaceManager, spPr, "a:solidFill",
                                                                 SchemaNodeOrder);                    

@@ -183,7 +183,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             var uniqeItems = displayValues.Count;
             var textHeight = GetTextHeight(shaper, displayValues[0].ToString(), fontSize);
             int interval = 1;
-            while (FitAsVerticalDiagonalText(displayValues.Count, interval, textHeight, 1.2D, plotAreaHeight) == false) //Check horizontal
+            while (FitAsVerticalDiagonalText(displayValues.Count, interval, textHeight, 1.1D, plotAreaHeight) == false) //Check horizontal
             {
                 interval++;
             }

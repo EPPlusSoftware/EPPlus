@@ -948,7 +948,7 @@ namespace OfficeOpenXml.Drawing.Chart
             }
             set
             {
-                var extNode = _chartXmlHelper.GetOrCreateExtLstSubNode(ExtLstUris.DisplayNaAsBlankUri, "c16rd","c", null,"../..");
+                var extNode = _chartXmlHelper.GetOrCreateExtLstSubNode(ExtLstUris.DisplayNaAsBlankUri, "c16rd","c", null,"../../");
                 extNode.InnerXml = $"<c16rd:dataDisplayOptions16><c16rd:dispNaAsBlank val=\"{(value?"1":"0")}\"/></c16rd:dataDisplayOptions16>";
             }
         }
