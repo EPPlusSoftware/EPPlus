@@ -263,7 +263,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     }
                     else
                     {
-                        x = valValues.Count - i - 1;
+                        x = catValues.Count - i - 1;
                     }
                 }
                 else
