@@ -943,9 +943,18 @@ namespace EPPlusImageRenderer.Svg
                         var distX = halfDiagonalToCorner * cosAlt;
                         var diff = Math.Abs(distX - halfWidth);
 
-                        x = xPosStart - diff;
-                        firstLabelAdjustment = -diff;
-                        firstLabelStartPosition = x;
+                        if (Chart.IsTypeBar())
+                        {
+                            x = xPosStart - diff;
+                            firstLabelAdjustment = -diff;
+                            firstLabelStartPosition = x;
+                        }
+                        else
+                        {
+                            x = xPosStart - diff;
+                            firstLabelAdjustment = -diff;
+                            firstLabelStartPosition = x;
+                        }
                     }
                 }
 
@@ -1071,7 +1080,30 @@ namespace EPPlusImageRenderer.Svg
                             }
                             else
                             {
-                                x = xPosStart - diff;
+                                if (Chart.IsTypeBar())
+                                {
+                                    x = xPosStart - width * cos;
+                                }
+                                else
+                                {
+                                    if (width > majorTickMarkWidth)
+                                    {
+                                        x = xPosStart - width * cos;
+                                        firstLabelAdjustment = -diff -halfWidth;
+                                    }
+                                    else
+                                    {
+                                        x = xPosStart - diff;
+                                    }
+                                }
+                            }
+
+                            if (width > majorTickMarkWidth)
+                            {
+                                // Wrapping may be undesireable in this case?
+                                // Excel appears to wrap when no rotation but never when rotated?
+                                //See Epplus_Svg_Bar Axes|chart 22 when this is not done it's wrapped even with the margins
+                                availableTextLength = width + RightMargin;
                             }
                         }
                         else
