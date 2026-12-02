@@ -160,7 +160,10 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                rightAxisWidth = (rightActualAxis.Title?.TextBox.GetActualWidth() ?? 0D) + (rightActualAxis.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D) + (rightActualAxis.Rectangle?.Width ?? 0D) + (rightSecondAxis?.Rectangle?.Width ?? 0D);
+                rightAxisWidth = (rightActualAxis.Title?.TextBox.GetActualWidth() ?? 0D);
+                rightAxisWidth += (rightActualAxis.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D);
+                rightAxisWidth += (rightActualAxis.Rectangle?.Width + rightActualAxis?.RightMargin ?? 0D);
+                rightAxisWidth += (rightSecondAxis?.Rectangle?.Width + rightSecondAxis?.RightMargin ?? 0D);
             }
 
             if (ChartRenderer.HorizontalAxis != null && ChartRenderer.HorizontalAxis.AxisValues != null)
@@ -204,7 +207,7 @@ namespace EPPlusImageRenderer.Svg
             if (leftAxis == null)
             {
                 leftAxis = GetAxisByPosition(eAxisPosition.Left);
-                left += leftAxis?.Title?.TextBox.Width ?? 0D;
+                left += leftAxis?.Title?.TextBox.WidthRotated ?? 0D;
             }
             else
             {
