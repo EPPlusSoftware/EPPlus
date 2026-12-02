@@ -67,6 +67,28 @@ namespace EPPlus.Fonts.OpenType.Logging
             });
         }
 
+        /// <summary>
+        /// Writes the font's load warnings (e.g. an ignored GSUB/GPOS table) as Warning events.
+        /// Call after the font is fully loaded, since tables are loaded lazily.
+        /// </summary>
+        internal static void WriteLoadWarnings(IFontLogger logger, OpenTypeFont font, string requestedFont)
+        {
+            if (font == null || !IsEnabled(logger, FontLogSeverity.Warning))
+                return;
+
+            var warnings = font.LoadWarnings;
+            if (warnings.Length == 0)
+                return;
+
+            string resolvedFont = FamilyOf(font);
+            string fontDescription = Describe(font);
+            foreach (var warning in warnings)
+            {
+                Write(logger, FontLogSeverity.Warning, FontLogEventType.FontTableIgnored,
+                    "Font '" + fontDescription + "': " + warning, requestedFont, resolvedFont);
+            }
+        }
+
         /// <summary>Family and subfamily of a font, for messages.</summary>
         internal static string Describe(OpenTypeFont font)
         {

@@ -183,6 +183,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                 return subtables;
 
             var featureRecords = gpos.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -204,6 +205,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                     // (type 9) mark lookups are unwrapped by GposTableLoader but keep LookupType 9.
                     foreach (var subtable in lookup.SubTables)
                     {
+                        if (++references > ShapingLimits.MaxSubtableReferences)
+                            return subtables; // Malformed font: see ShapingLimits.
+
                         if (subtable is MarkToBaseSubTableFormat1 markToBase)
                         {
                             subtables.Add(new IndexedSubtable(featureIndex, markToBase));

@@ -14,6 +14,7 @@
 
 using EPPlus.Fonts.OpenType.Tables.Glyph.Serialization;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace EPPlus.Fonts.OpenType.Tables.Glyph
@@ -36,7 +37,6 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
         protected override GlyfTable LoadInternal()
         {
             var glyphs = new Glyph[_glyphOffsets.Length];
-            _reader.SetContext("glyf");
             for (int i = 0; i < _glyphOffsets.Length - 1; i++)
             {
                 var start = _glyphOffsets[i];
@@ -47,10 +47,25 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
                     continue;
                 }
 
-                _reader.BaseStream.Position = _offset + start;
-                glyphs[i] = GlyphDeserializer.Deserialize(_reader);
+                // Spec: loca offsets must be ascending and point inside the glyf table.
+                // A malformed entry is treated as an empty glyph.
+                if (end < start || end > _length)
+                {
+                    continue;
+                }
+
+                long glyphEnd = (long)_offset + end;
+                _reader.BaseStream.Position = (long)_offset + start;
+                try
+                {
+                    glyphs[i] = GlyphDeserializer.Deserialize(_reader, glyphEnd);
+                }
+                catch (InvalidDataException)
+                {
+                    // The glyph data does not fit within its loca range - treat as empty glyph.
+                    glyphs[i] = null;
+                }
             }
-            _reader.SetContext(string.Empty);
             return new GlyfTable(_settings) { Glyphs = new List<Glyph>(glyphs) };
         }
     }

@@ -21,9 +21,18 @@ namespace EPPlus.Fonts.OpenType.Tables.Cmap
     {
         public CmapTableLoader(TableLoaderSettings settings) : base(settings, TableNames.Cmap)
         {
+            _settings = settings;
         }
 
+        private readonly TableLoaderSettings _settings;
+
         protected override CmapTable LoadInternal()
+        {
+            // A font cannot be used without cmap: if it exceeds the read budget the font is rejected.
+            return LoadWithReadBudget(LoadCmapTable, _settings, tableIsRequired: true);
+        }
+
+        private CmapTable LoadCmapTable()
         {
             _reader.BaseStream.Position = _offset;
 

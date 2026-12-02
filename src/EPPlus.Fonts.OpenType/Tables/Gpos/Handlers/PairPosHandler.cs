@@ -12,6 +12,7 @@
   09/07/2026         EPPlus Software AB           Sort expanded pair records by second glyph
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
+using EPPlus.Fonts.OpenType.Tables.Common.Layout.ClassDef;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
 using EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups;
@@ -153,141 +154,127 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
         }
 
         /// <summary>
-        /// Rewrites a PairPos Format 2 subtable by expanding class-based kerning to Format 1.
-        /// This simplifies subsetting and ensures compatibility.
+        /// Rewrites a PairPos Format 2 subtable as Format 2. The coverage and both class definitions
+        /// are remapped to the subset's glyph IDs, and only the classes used by subset glyphs are kept
+        /// (renumbered in ascending order; class 0 stays 0). Every remaining glyph pair resolves to the
+        /// same value as in the original font. Work and output size grow with the subset size and the
+        /// number of used classes. Expanding every class pair to individual glyph pairs (Format 1), as
+        /// was done before, grew with the subset size squared and could overflow the 16-bit offsets of
+        /// a Format 1 subtable.
         /// </summary>
-        private PairPosSubTableFormat1 RewriteFormat2(FontSubsettingContext context, PairPosSubTableFormat2 original)
+        private PairPosSubTableFormat2 RewriteFormat2(FontSubsettingContext context, PairPosSubTableFormat2 original)
         {
-            // Strategy: Expand class matrix to individual pairs (Format 1)
-            // This is simpler than subsetting the class definitions and matrix
-
-            // Build map of first glyphs that are both:
-            // 1. In the original coverage
-            // 2. In our subset
-            var firstGlyphMappings = new List<GlyphMapping>();
-
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
-            {
-                // Must be in coverage
-                int coverageIndex = original.Coverage.GetGlyphIndex(oldGlyphId);
-                if (coverageIndex < 0)
-                    continue;
-
-                // Must be in subset
-                if (!context.OldToNewGlyphId.TryGetValue(oldGlyphId, out ushort newGlyphId))
-                    continue;
-
-                firstGlyphMappings.Add(new GlyphMapping
-                {
-                    OldGlyphId = oldGlyphId,
-                    NewGlyphId = newGlyphId,
-                    OldCoverageIndex = -1 // Not used for Format 2
-                });
-            }
-
-            if (firstGlyphMappings.Count == 0)
+            if (original.Coverage == null || original.ClassMatrix == null)
                 return null;
 
-            // Sort by NEW glyph ID for coverage
-            firstGlyphMappings.Sort((a, b) => a.NewGlyphId.CompareTo(b.NewGlyphId));
+            var firstGlyphs = new List<ushort>();
+            var firstGlyphClasses = new List<KeyValuePair<ushort, int>>();   // new glyph ID, original class
+            var secondGlyphClasses = new List<KeyValuePair<ushort, int>>();  // new glyph ID, original class
 
-            // Build PairSets by expanding class matrix
-            var newPairSets = new List<PairSet>();
-            var newCoverageGlyphs = new List<ushort>();
-
-            foreach (var firstMapping in firstGlyphMappings)
+            // NewToOldGlyphId is in ascending order of both old and new glyph IDs, so the lists stay sorted.
+            foreach (ushort oldId in context.NewToOldGlyphId)
             {
-                // Get class for first glyph
-                int class1 = original.ClassDef1.GetClass(firstMapping.OldGlyphId);
+                ushort newId = context.OldToNewGlyphId[oldId];
+
+                int class2 = original.ClassDef2?.GetClass(oldId) ?? 0;
+                if (class2 > 0 && class2 < original.Class2Count)
+                    secondGlyphClasses.Add(new KeyValuePair<ushort, int>(newId, class2));
+
+                if (original.Coverage.GetGlyphIndex(oldId) < 0)
+                    continue;
+
+                int class1 = original.ClassDef1?.GetClass(oldId) ?? 0;
                 if (class1 < 0 || class1 >= original.Class1Count)
-                    continue;
+                    continue; // Invalid class: leave the glyph out, as before.
 
-                // Collect all pairs for this first glyph
-                var pairRecords = new List<PairValueRecord>();
+                firstGlyphs.Add(newId);
+                if (class1 > 0)
+                    firstGlyphClasses.Add(new KeyValuePair<ushort, int>(newId, class1));
+            }
 
-                // Check all possible second glyphs in our subset
-                foreach (var oldSecondGlyph in context.IncludedGlyphs)
+            if (firstGlyphs.Count == 0)
+                return null;
+
+            Dictionary<int, ushort> class1Map = BuildClassMap(firstGlyphClasses);
+            Dictionary<int, ushort> class2Map = BuildClassMap(secondGlyphClasses);
+
+            // Device tables are not carried over: their offsets point into the original subtable.
+            ushort valueFormat1 = (ushort)(original.ValueFormat1 & 0x000F);
+            ushort valueFormat2 = (ushort)(original.ValueFormat2 & 0x000F);
+
+            // The matrix follows the 16-byte header and every offset in the subtable is 16-bit.
+            long matrixBytes = (long)class1Map.Count * class2Map.Count
+                               * (ValueRecord.GetSize(valueFormat1) + ValueRecord.GetSize(valueFormat2));
+            if (16 + matrixBytes > ushort.MaxValue)
+                return null;
+
+            var matrix = new PairValueRecord[class1Map.Count, class2Map.Count];
+            foreach (var c1 in class1Map)
+            {
+                foreach (var c2 in class2Map)
                 {
-                    // Skip if same glyph
-                    if (oldSecondGlyph == firstMapping.OldGlyphId)
-                        continue;
-
-                    // Get class for second glyph
-                    int class2 = original.ClassDef2.GetClass(oldSecondGlyph);
-                    if (class2 < 0 || class2 >= original.Class2Count)
-                        continue;
-
-                    // Look up in class matrix
-                    var record = original.ClassMatrix[class1, class2];
-                    if (record == null)
-                        continue;
-
-                    // Skip if no actual adjustment
-                    bool hasValue1 = record.Value1 != null && record.Value1.XAdvance != 0;
-                    bool hasValue2 = record.Value2 != null && record.Value2.XAdvance != 0;
-
-                    if (!hasValue1 && !hasValue2)
-                        continue;
-
-                    // Get remapped second glyph ID
-                    if (!context.OldToNewGlyphId.TryGetValue(oldSecondGlyph, out ushort newSecondGlyph))
-                        continue;
-
-                    // Add pair with remapped ID
-                    pairRecords.Add(new PairValueRecord
-                    {
-                        SecondGlyph = newSecondGlyph,
-                        Value1 = record.Value1,
-                        Value2 = record.Value2
-                    });
-                }
-
-                // Only include if we found pairs
-                if (pairRecords.Count > 0)
-                {
-                    // PairValueRecords must be ordered by SecondGlyph. Both the OpenType
-                    // specification and PairPosSubTableFormat1.TryGetPairAdjustment, which
-                    // binary searches the list, rely on it. The records are collected by
-                    // iterating context.IncludedGlyphs, which is a HashSet with no defined
-                    // enumeration order, so the list has to be sorted explicitly here.
-                    pairRecords.Sort(CompareBySecondGlyph);
-
-                    newCoverageGlyphs.Add(firstMapping.NewGlyphId);
-                    newPairSets.Add(new PairSet
-                    {
-                        PairValueRecords = pairRecords
-                    });
+                    matrix[c1.Value, c2.Value] = original.ClassMatrix[c1.Key, c2.Key];
                 }
             }
 
-            if (newPairSets.Count == 0)
-                return null;
-
-            // Create new coverage
-            var newCoverage = new CoverageTableFormat1
+            return new PairPosSubTableFormat2
             {
-                CoverageFormat = 1,
-                GlyphCount = (ushort)newCoverageGlyphs.Count,
-                GlyphArray = newCoverageGlyphs.ToArray()
-            };
-
-            // Return as Format 1 (expanded from class-based)
-            return new PairPosSubTableFormat1
-            {
-                SubtableFormat = 1,
-                ValueFormat1 = original.ValueFormat1,
-                ValueFormat2 = original.ValueFormat2,
-                Coverage = newCoverage,
-                PairSets = newPairSets
+                SubtableFormat = 2,
+                ValueFormat1 = valueFormat1,
+                ValueFormat2 = valueFormat2,
+                Coverage = CoverageTableFormat2.CreateCoverageFormat2(firstGlyphs),
+                ClassDef1 = CreateClassDef(firstGlyphClasses, class1Map),
+                ClassDef2 = CreateClassDef(secondGlyphClasses, class2Map),
+                Class1Count = (ushort)class1Map.Count,
+                Class2Count = (ushort)class2Map.Count,
+                ClassMatrix = matrix
             };
         }
 
         /// <summary>
-        /// Orders pair value records by second glyph id.
+        /// Maps each class used by the subset to a new class number: class 0 (glyphs not listed in the
+        /// class definition) stays 0, the other used classes get 1, 2, 3... in ascending order.
         /// </summary>
-        private static int CompareBySecondGlyph(PairValueRecord a, PairValueRecord b)
+        private static Dictionary<int, ushort> BuildClassMap(List<KeyValuePair<ushort, int>> glyphClasses)
         {
-            return a.SecondGlyph.CompareTo(b.SecondGlyph);
+            var used = new SortedSet<int> { 0 };
+            foreach (var glyphClass in glyphClasses)
+                used.Add(glyphClass.Value);
+
+            var map = new Dictionary<int, ushort>();
+            foreach (int oldClass in used)
+                map[oldClass] = (ushort)map.Count;
+            return map;
+        }
+
+        /// <summary>
+        /// Builds a ClassDef format 2 from glyph/class pairs sorted by glyph ID, with classes renumbered
+        /// through <paramref name="classMap"/>. Consecutive glyphs with the same class share one range.
+        /// Glyphs that are not listed get class 0.
+        /// </summary>
+        private static ClassDefFormat2 CreateClassDef(List<KeyValuePair<ushort, int>> glyphClasses, Dictionary<int, ushort> classMap)
+        {
+            var ranges = new List<ClassRangeRecord>();
+            ClassRangeRecord current = null;
+            foreach (var glyphClass in glyphClasses)
+            {
+                ushort newClass = classMap[glyphClass.Value];
+                if (current != null && current.Class == newClass && current.EndGlyphID + 1 == glyphClass.Key)
+                {
+                    current.EndGlyphID = glyphClass.Key;
+                }
+                else
+                {
+                    current = new ClassRangeRecord
+                    {
+                        StartGlyphID = glyphClass.Key,
+                        EndGlyphID = glyphClass.Key,
+                        Class = newClass
+                    };
+                    ranges.Add(current);
+                }
+            }
+            return new ClassDefFormat2 { ClassRangeRecords = ranges };
         }
 
         /// <summary>

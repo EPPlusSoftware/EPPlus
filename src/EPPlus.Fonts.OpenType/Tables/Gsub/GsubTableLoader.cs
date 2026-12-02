@@ -36,6 +36,11 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub
 
         protected override GsubTable LoadInternal()
         {
+            return LoadWithReadBudget(LoadGsubTable, _settings);
+        }
+
+        private GsubTable LoadGsubTable()
+        {
             _reader.BaseStream.Position = _offset;
             long tableStartOffset = _offset;
 

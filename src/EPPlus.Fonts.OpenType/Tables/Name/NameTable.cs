@@ -245,55 +245,75 @@ namespace EPPlus.Fonts.OpenType.Tables.Name
             using (var ms = new MemoryStream(tableBytes))
             using (var reader = new FontsBinaryReader(ms))
             {
-                format = reader.ReadUInt16BigEndian();
-                count = reader.ReadUInt16BigEndian();
-                stringOffset = reader.ReadUInt16BigEndian();
-
-                NameRecords = new NameRecord[count];
-
-                // Step 1: Read all name record headers
-                for (int i = 0; i < count; i++)
+                // Same read budget as NameTableLoader: many records pointing at the same long string
+                // must not make the scanner read (and decode) the same data over and over.
+                long budget = Math.Max(TableLoader<NameTable>.LayoutReadBudgetMinimum,
+                                       TableLoader<NameTable>.LayoutReadBudgetFactor * (long)tableBytes.Length);
+                reader.SetReadBudget(budget);
+                try
                 {
-                    var record = new NameRecord
-                    {
-                        platformId = reader.ReadUInt16BigEndian(),
-                        encodingId = reader.ReadUInt16BigEndian(),
-                        languageID = reader.ReadUInt16BigEndian(),
-                        nameId = reader.ReadUInt16BigEndian(),
-                        length = reader.ReadUInt16BigEndian(),
-                        offset = reader.ReadUInt16BigEndian()
-                    };
+                    ReadRecords(tableBytes, ms, reader);
+                }
+                catch (FontReadBudgetExceededException ex)
+                {
+                    throw new InvalidDataException(string.Format(
+                        "The font is malformed: parsing the name table exceeded the read budget of {0} bytes ({1} x table length {2}).",
+                        budget, TableLoader<NameTable>.LayoutReadBudgetFactor, tableBytes.Length), ex);
+                }
+            }
+        }
 
-                    record.RecordType = (NameRecordTypes)record.nameId;
+        /// <summary>Reads the header, the name records and their strings (the body of <see cref="LoadFromBytes"/>).</summary>
+        private void ReadRecords(byte[] tableBytes, MemoryStream ms, FontsBinaryReader reader)
+        {
+            format = reader.ReadUInt16BigEndian();
+            count = reader.ReadUInt16BigEndian();
+            stringOffset = reader.ReadUInt16BigEndian();
 
-                    NameRecords[i] = record;
+            NameRecords = new NameRecord[count];
+
+            // Step 1: Read all name record headers
+            for (int i = 0; i < count; i++)
+            {
+                var record = new NameRecord
+                {
+                    platformId = reader.ReadUInt16BigEndian(),
+                    encodingId = reader.ReadUInt16BigEndian(),
+                    languageID = reader.ReadUInt16BigEndian(),
+                    nameId = reader.ReadUInt16BigEndian(),
+                    length = reader.ReadUInt16BigEndian(),
+                    offset = reader.ReadUInt16BigEndian()
+                };
+
+                record.RecordType = (NameRecordTypes)record.nameId;
+
+                NameRecords[i] = record;
+            }
+
+            // Step 2: Read all strings from string pool
+            for (int i = 0; i < count; i++)
+            {
+                var record = NameRecords[i];
+
+                if (record.length == 0)
+                {
+                    record.Name = string.Empty;
+                    continue;
                 }
 
-                // Step 2: Read all strings from string pool
-                for (int i = 0; i < count; i++)
-                {
-                    var record = NameRecords[i];
+                long stringPos = stringOffset + record.offset;
+                if (stringPos + record.length > tableBytes.Length)
+                    continue; // corrupted
 
-                    if (record.length == 0)
-                    {
-                        record.Name = string.Empty;
-                        continue;
-                    }
+                ms.Position = stringPos;
+                byte[] stringBytes = reader.ReadBytes(record.length);
 
-                    long stringPos = stringOffset + record.offset;
-                    if (stringPos + record.length > tableBytes.Length)
-                        continue; // corrupted
+                Encoding encoding = GetEncodingForRecord(record);
+                record.Name = encoding.GetString(stringBytes);
 
-                    ms.Position = stringPos;
-                    byte[] stringBytes = reader.ReadBytes(record.length);
-
-                    Encoding encoding = GetEncodingForRecord(record);
-                    record.Name = encoding.GetString(stringBytes);
-
-                    // Vi skippar LanguageMapping helt under scanning
-                    // Det är bara tungt och behövs inte för att få Family/Subfamily
-                    record.LanguageMapping = null;
-                }
+                // Vi skippar LanguageMapping helt under scanning
+                // Det är bara tungt och behövs inte för att få Family/Subfamily
+                record.LanguageMapping = null;
             }
         }
 

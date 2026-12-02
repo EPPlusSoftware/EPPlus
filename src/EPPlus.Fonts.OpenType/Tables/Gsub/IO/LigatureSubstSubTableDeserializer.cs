@@ -10,8 +10,10 @@
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
  *************************************************************************************************/
+using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage.IO;
 using EPPlus.Fonts.OpenType.Tables.Gsub.Data.Lookups;
+using System.Collections.Generic;
 using System.IO;
 
 namespace EPPlus.Fonts.OpenType.Tables.Gsub.IO
@@ -72,7 +74,7 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.IO
 
             // 2. Deserialize LigatureSetTables
             long currentPosition = _reader.BaseStream.Position;
-            ushort[] coveredGlyphs = subTable.Coverage?.CoveredGlyphs ?? new ushort[0]; // Use new ushort[0] for .NET 3.5 safety
+            ushort[] coveredGlyphs = FirstCoveredGlyphs(subTable.Coverage, ligSetCount);
 
             if (coveredGlyphs.Length != ligSetCount)
             {
@@ -92,8 +94,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.IO
                 if (coveredGlyphs.Length > i)
                 {
                     ushort baseGlyphID = coveredGlyphs[i];
-                    // This assumes LigatureSubstSubTable has a Dictionary<ushort, LigatureSetTable> property named LigatureSets
-                    subTable.LigatureSets.Add(baseGlyphID, ligSet);
+                    // A glyph listed twice in the coverage is invalid; keep the first ligature set.
+                    if (!subTable.LigatureSets.ContainsKey(baseGlyphID))
+                        subTable.LigatureSets.Add(baseGlyphID, ligSet);
                 }
             }
 
@@ -101,6 +104,30 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.IO
             _reader.BaseStream.Seek(currentPosition, SeekOrigin.Begin);
 
             return subTable;
+        }
+
+        /// <summary>
+        /// Returns the first <paramref name="count"/> covered glyphs, in coverage order. Only that many
+        /// are needed (one per ligature set), so overlapping or huge format 2 ranges are not expanded.
+        /// </summary>
+        private static ushort[] FirstCoveredGlyphs(CoverageTable coverage, int count)
+        {
+            var result = new List<ushort>(count);
+            if (coverage is CoverageTableFormat1 f1 && f1.GlyphArray != null)
+            {
+                for (int i = 0; i < f1.GlyphArray.Length && result.Count < count; i++)
+                    result.Add(f1.GlyphArray[i]);
+            }
+            else if (coverage is CoverageTableFormat2 f2 && f2.RangeRecords != null)
+            {
+                foreach (var range in f2.RangeRecords)
+                {
+                    for (int g = range.StartGlyphID; g <= range.EndGlyphID && result.Count < count; g++)
+                        result.Add((ushort)g);
+                    if (result.Count == count) break;
+                }
+            }
+            return result.ToArray();
         }
     }
 }

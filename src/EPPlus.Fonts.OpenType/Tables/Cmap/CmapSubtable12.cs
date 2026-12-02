@@ -33,9 +33,17 @@ namespace EPPlus.Fonts.OpenType.Tables.Cmap
 
         public List<SequencialMapGroup> Groups { get; } = new List<SequencialMapGroup>();
 
+        // Highest valid Unicode code point. Format 12 allows uint, but anything above this is invalid.
+        private const uint MaxUnicodeCodePoint = 0x10FFFF;
+
         public override GlyphMappings GetGlyphMappings()
         {
             var mapping = new GlyphMappings();
+
+            // Spec: groups must be sorted and must not overlap. We enforce this by never mapping
+            // a code point already covered by a previous group. This caps the total number of
+            // iterations at 0x110000, regardless of what the font file contains.
+            long nextAllowed = 0;
 
             foreach (var group in Groups)
             {
@@ -43,11 +51,20 @@ namespace EPPlus.Fonts.OpenType.Tables.Cmap
                 uint endCharCode = group.EndCharCode;
                 uint startGlyphId = group.StartGlyphId;
 
-                for (uint charCode = startCharCode; charCode <= endCharCode; charCode++)
+                if (endCharCode < startCharCode) continue;          // invalid group
+                if (startCharCode > MaxUnicodeCodePoint) continue;  // entirely outside Unicode
+
+                long from = Math.Max((long)startCharCode, nextAllowed);
+                long to = Math.Min((long)endCharCode, MaxUnicodeCodePoint);
+
+                // long loop variable so it cannot wrap around like a uint would
+                for (long charCode = from; charCode <= to; charCode++)
                 {
-                    ushort glyphIndex = (ushort)(startGlyphId + (charCode - startCharCode));
-                    mapping.AddMapping(charCode, glyphIndex);
+                    ushort glyphIndex = (ushort)(startGlyphId + (uint)(charCode - startCharCode));
+                    mapping.AddMapping((uint)charCode, glyphIndex);
                 }
+
+                if (to + 1 > nextAllowed) nextAllowed = to + 1;
             }
 
             return mapping;

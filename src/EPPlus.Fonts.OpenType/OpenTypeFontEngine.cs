@@ -288,6 +288,7 @@ namespace EPPlus.Fonts.OpenType
 
             var font = new OpenTypeFont(bytes);
             font.EnsureFullyLoaded();
+            FontLog.WriteLoadWarnings(Logger, font, null);
             return font;
         }
 

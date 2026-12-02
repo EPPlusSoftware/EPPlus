@@ -42,6 +42,8 @@ namespace OfficeOpenXml.Interfaces.Fonts
         /// <summary>A code point was routed to a fallback font (reported once per code point).</summary>
         GlyphFallback,
         /// <summary>No candidate font has a glyph for a code point (reported once per code point).</summary>
-        GlyphMissing
+        GlyphMissing,
+        /// <summary>A font table could not be read safely and is ignored; the font is used without it.</summary>
+        FontTableIgnored
     }
 }

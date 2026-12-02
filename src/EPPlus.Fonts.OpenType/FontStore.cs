@@ -117,6 +117,7 @@ namespace EPPlus.Fonts.OpenType.FontCache
                 }
 
                 font.EnsureFullyLoaded();
+                FontLog.WriteLoadWarnings(Logger, font, fontName);
                 font.IsReadOnly = true;
                 _fontCache.AddToCache(font, lockKey);
                 return font;

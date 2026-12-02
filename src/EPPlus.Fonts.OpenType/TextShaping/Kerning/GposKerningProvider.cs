@@ -108,6 +108,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
                 return subtables;
 
             var featureRecords = gpos.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -132,6 +133,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
                     // test below is what actually identifies pair positioning data.
                     foreach (var subtable in lookup.SubTables)
                     {
+                        if (++references > ShapingLimits.MaxSubtableReferences)
+                            return subtables; // Malformed font: see ShapingLimits.
+
                         if (subtable is PairPosSubTable pairPos)
                         {
                             subtables.Add(new IndexedSubtable(featureIndex, pairPos));

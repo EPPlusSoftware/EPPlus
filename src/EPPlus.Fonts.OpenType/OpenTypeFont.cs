@@ -34,6 +34,7 @@ using EPPlus.Fonts.OpenType.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 
 namespace EPPlus.Fonts.OpenType
@@ -73,7 +74,13 @@ namespace EPPlus.Fonts.OpenType
             if (fontBytes == null || fontBytes.Length < 4)
                 throw new ArgumentException("Invalid font data: too short to contain a valid SFNT header.", nameof(fontBytes));
 
-            Format = DetectFormat(fontBytes, startOffset > -1 ? startOffset : 0);
+            // The SFNT header (12 bytes) must fit in the data
+            long headerStart = startOffset > -1 ? startOffset : 0;
+            if (headerStart < 0 || headerStart + 12 > fontBytes.Length)
+                throw new InvalidDataException("Invalid font data: the SFNT header at offset " + headerStart +
+                    " does not fit in the font data (length " + fontBytes.Length + ").");
+
+            Format = DetectFormat(fontBytes, headerStart);
 
             _fontBytes = fontBytes;
             var tableReaderFactory = new FontTableReaderFactory(fontBytes);
@@ -230,6 +237,15 @@ namespace EPPlus.Fonts.OpenType
         internal FontSerializationContext GetSerializationContext()
         {
             return new FontSerializationContext(this);
+        }
+
+        /// <summary>
+        /// Problems found while loading tables, e.g. a GSUB/GPOS table that was ignored because
+        /// parsing it exceeded its read budget. Empty for fonts built in memory.
+        /// </summary>
+        internal string[] LoadWarnings
+        {
+            get { return _tblSettings != null ? _tblSettings.GetLoadWarnings() : new string[0]; }
         }
 
         public FontValidationReport ValidateFont(FontValidationSeverity severity)
@@ -515,6 +531,13 @@ namespace EPPlus.Fonts.OpenType
 
         private void ReadTableRecords(FontsBinaryReader reader)
         {
+            long dataLength = reader.BaseStream.Length;
+
+            // The whole table directory (16 bytes per record) must fit in the data
+            if (reader.BaseStream.Position + 16L * NumTables > dataLength)
+                throw new InvalidDataException("Invalid font data: the table directory (" + NumTables +
+                    " tables) extends beyond the end of the font data (length " + dataLength + ").");
+
             _tableRecords = new Dictionary<string, TableRecord>();
             for (var x = 0; x < NumTables; x++)
             {
@@ -525,6 +548,17 @@ namespace EPPlus.Fonts.OpenType
                     Offset = reader.ReadUInt32BigEndian(),
                     Length = reader.ReadUInt32BigEndian()
                 };
+
+                // Every table must lie within the data. Table lengths are used to size buffers and
+                // readers, so an unchecked length lets a tiny file trigger a huge allocation.
+                if (!record.FitsWithin(dataLength))
+                    throw new InvalidDataException("Invalid font data: table '" + record.Tag.Value + "' (offset " +
+                        record.Offset + ", length " + record.Length + ") extends beyond the end of the font data (length " +
+                        dataLength + ").");
+
+                if (_tableRecords.ContainsKey(record.Tag.Value))
+                    throw new InvalidDataException("Invalid font data: table '" + record.Tag.Value + "' occurs more than once.");
+
                 _tableRecords.Add(record.Tag.Value, record);
             }
         }

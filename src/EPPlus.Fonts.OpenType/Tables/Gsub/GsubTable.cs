@@ -94,6 +94,7 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub
             // 3. LookupList
             if (this.LookupList != null)
             {
+                this.LookupList.ExtensionLookupType = 7; // GSUB Extension Substitution, used if 16-bit offsets do not fit
                 LayoutTableSerializationHelper.UpdateOffsetAndSerialize(writer, tableStartOffset, lookupListOffPos, this.LookupList);
             }
         }

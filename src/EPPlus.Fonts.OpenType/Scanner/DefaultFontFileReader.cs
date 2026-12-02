@@ -41,6 +41,10 @@ namespace EPPlus.Fonts.OpenType.Scanner
         /// <returns>Standalone TTF bytes for the font at the given offset.</returns>
         private static byte[] ExtractTtcFont(byte[] ttcBytes, long offset)
         {
+            // The SFNT header (12 bytes) must fit in the file
+            if (offset < 0 || offset + 12 > ttcBytes.Length)
+                throw new InvalidDataException("TTC font offset is outside the file.");
+
             using (var ms = new MemoryStream(ttcBytes))
             using (var reader = new BinaryReader(ms))
             {
@@ -49,6 +53,11 @@ namespace EPPlus.Fonts.OpenType.Scanner
                 uint sfntVersion = ReadUInt32BE(reader);
                 ushort numTables = ReadUInt16BE(reader);
                 ms.Position += 6; // skip searchRange, entrySelector, rangeShift
+
+                // The whole table directory must fit in the file
+                long directorySize = 12 + 16L * numTables;
+                if (offset + directorySize > ttcBytes.Length)
+                    throw new InvalidDataException("TTC table directory extends beyond the end of the file.");
 
                 // Read table records from the font's table directory
                 var tags = new string[numTables];
@@ -63,13 +72,21 @@ namespace EPPlus.Fonts.OpenType.Scanner
                     checksums[i] = ReadUInt32BE(reader);
                     srcOffsets[i] = ReadUInt32BE(reader);
                     lengths[i] = ReadUInt32BE(reader);
+
+                    // Each table must fit in the file
+                    if ((long)srcOffsets[i] + lengths[i] > ttcBytes.Length)
+                        throw new InvalidDataException($"TTC table '{tags[i]}' extends beyond the end of the file.");
                 }
 
-                // Calculate output size: SFNT header (12) + table directory (16 * n) + aligned table data
-                int directorySize = 12 + numTables * 16;
-                int totalSize = directorySize;
+                // Calculate output size: SFNT header (12) + table directory (16 * n) + aligned table data.
+                // Computed as long: the tables of one face never overlap in a valid file, so the total
+                // cannot exceed the file size plus the new directory and padding.
+                long totalSize = directorySize;
                 for (int i = 0; i < numTables; i++)
-                    totalSize += (int)((lengths[i] + 3u) & ~3u);
+                    totalSize += (lengths[i] + 3L) & ~3L;
+
+                if (totalSize > ttcBytes.Length + directorySize + 3L * numTables)
+                    throw new InvalidDataException("TTC tables overlap or exceed the file size.");
 
                 byte[] result = new byte[totalSize];
 

@@ -79,6 +79,12 @@ namespace EPPlus.Fonts.OpenType.Scanner
                 reader.ReadUInt16BigEndian(); // entrySelector
                 reader.ReadUInt16BigEndian();     // rangeShift
 
+                // The whole table directory (16 bytes per record) must fit in the file
+                long fileLength = fs.Length;
+                if (fs.Position + 16L * numTables > fileLength)
+                    throw new InvalidDataException(string.Format(
+                        "The table directory ({0} tables) extends beyond the end of font file '{1}'.", numTables, filePath));
+
                 for (int i = 0; i < numTables; i++)
                 {
                     long tagPos = fs.Position;
@@ -89,6 +95,13 @@ namespace EPPlus.Fonts.OpenType.Scanner
                         Offset = reader.ReadUInt32BigEndian(),
                         Length = reader.ReadUInt32BigEndian()
                     };
+
+                    // Every table must lie within the file; the name table length is used to size a buffer below.
+                    if (!record.FitsWithin(fileLength))
+                        throw new InvalidDataException(string.Format(
+                            "Table '{0}' (offset {1}, length {2}) extends beyond the end of font file '{3}'.",
+                            record.Tag.Value, record.Offset, record.Length, filePath));
+
                     info.TableRecords[record.Tag.Value] = record;
                 }
 

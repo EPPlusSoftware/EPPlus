@@ -248,6 +248,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                 return map;
 
             var featureRecords = gsub.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -272,6 +273,11 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                     // the individual subtables would have discarded them anyway.
                     if (lookup.LookupType != 4 && lookup.LookupType != 7)
                         continue;
+
+                    // Every collected lookup has all its subtables applied, so count those.
+                    references += System.Math.Max(1, lookup.SubTables?.Count ?? 0);
+                    if (references > ShapingLimits.MaxSubtableReferences)
+                        return map; // Malformed font: see ShapingLimits.
 
                     if (!map.TryGetValue(tag, out var list))
                     {
