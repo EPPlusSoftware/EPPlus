@@ -33,6 +33,7 @@ namespace EPPlus.Export.Pdf.Settings
         internal string BookmarkNamePrefix;
         internal bool SuppressFormFieldDetection;
         internal PdfCompressionLevel CompressionLevel;
+        internal PdfArchiveFormat ArchiveFormat;
 
         internal static PdfDocumentSettings From(PdfRenderSettings s)
         {
@@ -54,6 +55,7 @@ namespace EPPlus.Export.Pdf.Settings
                 BookmarkNamePrefix = s.BookmarkNamePrefix,
                 SuppressFormFieldDetection = s.SuppressFormFieldDetection,
                 CompressionLevel = s.CompressionLevel,
+                ArchiveFormat = s.ArchiveFormat,
             };
         }
 

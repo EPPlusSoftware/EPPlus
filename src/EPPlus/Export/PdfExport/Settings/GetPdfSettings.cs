@@ -79,6 +79,15 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
             s.Author = e.Author;
             s.Title = e.Title;
             s.CompressionLevel = (EPPlus.Export.Pdf.Settings.PdfCompressionLevel)e.CompressionLevel;
+            s.ArchiveFormat = (EPPlus.Export.Pdf.Settings.PdfArchiveFormat)e.ArchiveFormat;
+            if (e.ArchiveFormat != OfficeOpenXml.Export.PdfExport.PdfArchiveFormat.None)
+            {
+                // Archival PDF (PDF/A) requires every font to be embedded and forbids the hidden
+                // form-field suppressor widget (a Widget annotation with the Hidden flag set and no
+                // appearance stream), so both are forced regardless of the other settings.
+                s.EmbeddFonts = true;
+                s.SuppressFormFieldDetection = false;
+            }
         }
 
         internal static PdfRenderSettings GetPdfSettingsForSheet(PdfRenderSettings baseSettings, ExcelPrinterSettings eps, PdfExportSettingsWorksheetOverrides overrides)

@@ -617,6 +617,15 @@ namespace EPPlus.Export.Pdf
         private void WriteHeader(PdfWriter w)
         {
             w.Text(Header);
+            if (_documentSettings.ArchiveFormat != PdfArchiveFormat.None)
+            {
+                // PDF/A: a binary marker comment (four bytes > 127) so every tool treats the file
+                // as binary. Written as raw bytes because PdfWriter.Text emits ASCII, which would
+                // otherwise turn the high bytes into '?'.
+                w.Text("%");
+                w.Bytes(new byte[] { 0xE2, 0xE3, 0xCF, 0xD3 });
+                w.Text("\n");
+            }
         }
 
         private void WriteObject(PdfWriter w, PdfObject pdfObj)
@@ -624,10 +633,22 @@ namespace EPPlus.Export.Pdf
             pdfObj.Write(w);
         }
 
+        private static string CreateFileId()
+        {
+            var bytes = Guid.NewGuid().ToByteArray();
+            var sb = new StringBuilder(bytes.Length * 2);
+            foreach (var b in bytes)
+            {
+                sb.Append(b.ToString("X2"));
+            }
+            return sb.ToString();
+        }
+
         private void WriteCrossRefAndTrailer(PdfWriter w, PdfCrossRefTable crossRefTable, long offset, PdfCatalog catalog, PdfInfoObject info)
         {
             crossRefTable.Write(w, offset, _document.Count);
-            PdfTrailer.Write(w, _document.Count, catalog.objectNumber, info.objectNumber, crossRefTable.StartPosition);
+            string fileId = _documentSettings.ArchiveFormat != PdfArchiveFormat.None ? CreateFileId() : null;
+            PdfTrailer.Write(w, _document.Count, catalog.objectNumber, info.objectNumber, crossRefTable.StartPosition, fileId);
         }
 
         // Copies the buffered bytes to the target, resets the buffer and returns the number of bytes written.
