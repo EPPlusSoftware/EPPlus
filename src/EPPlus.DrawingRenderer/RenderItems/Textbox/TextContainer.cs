@@ -364,6 +364,24 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             CalculateMargin();
         }
 
+        public void AlignLeftWithXPos()
+        {
+            Rect bounds = bgFillRect.GetGlobalBoundingbox();
+
+            var positionX = _innerGroup.Position.X;
+
+            if (positionX > bounds.Left)
+            {
+                var dist = positionX - bounds.Left;
+                _innerGroup.Position = new Graphics.Geometry.Vector2(positionX + dist, _innerGroup.Position.Y);
+            }
+            else
+            {
+                var dist = bounds.Left - positionX;
+                _innerGroup.Position = new Graphics.Geometry.Vector2(positionX - dist, _innerGroup.Position.Y);
+            }
+        }
+
         public void AlignTopWithYPos()
         {
             Rect bounds = bgFillRect.GetGlobalBoundingbox();

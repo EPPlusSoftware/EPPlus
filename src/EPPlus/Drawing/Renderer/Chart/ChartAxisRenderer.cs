@@ -1227,9 +1227,18 @@ namespace EPPlusImageRenderer.Svg
                     }
                 }
 
-                //TODO: We should alignBottomWithYPos instead when we can shrink plot area appropriately
-                tb.AlignTopWithYPos();
-                //tb.AlignBottomWithYPos();
+                double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
+
+                if (Axis.IsVertical && (adjRot == 90 || adjRot == -90))
+                {
+                    tb.AlignLeftWithXPos();
+                }
+                else
+                {
+                    //TODO: We should alignBottomWithYPos instead when we can shrink plot area appropriately
+                    tb.AlignTopWithYPos();
+                    //tb.AlignBottomWithYPos();
+                }
 
                 tb.GetStyleBg().SetDrawingPropertiesFill(ChartRenderer.Theme, Axis.Fill, axisStyle?.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, DefaultFillColor);
 
