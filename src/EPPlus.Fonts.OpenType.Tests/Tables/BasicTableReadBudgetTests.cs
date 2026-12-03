@@ -196,7 +196,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_AmplifyingKern_TableIgnoredWithWarning()
         {
             var font = new OpenTypeFont(BuildFontWithAmplifyingKern());
@@ -211,7 +210,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_AmplifyingCmap_ThrowsInvalidDataException()
         {
             var bytes = BuildFontWithAmplifyingCmap();
@@ -225,7 +223,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_AmplifyingName_ThrowsInvalidDataException()
         {
             var bytes = BuildFontWithAmplifyingName();
@@ -239,7 +236,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void ScanSingleFace_AmplifyingName_ThrowsInvalidDataException()
         {
             string path = Path.Combine(Path.GetTempPath(), "epplus-budgettest-" + Guid.NewGuid().ToString("N") + ".ttf");

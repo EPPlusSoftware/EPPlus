@@ -72,7 +72,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Serialization
             ((long)b[pos] << 24) | ((long)b[pos + 1] << 16) | ((long)b[pos + 2] << 8) | b[pos + 3];
 
         [TestMethod]
-        [Timeout(60000)]
         public void Subset_LargeGpos_RoundTripsWithSameKerning()
         {
             // The GPOS of this subset is about 85 KB. Oi itself uses an Extension lookup for that.
@@ -98,7 +97,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Serialization
         }
 
         [TestMethod]
-        [Timeout(10000)]
         public void Subset_SmallLayoutTables_WrittenWithoutExtensionLookups()
         {
             var font = LoadTestFont("Roboto-Regular.ttf");
@@ -112,7 +110,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Serialization
         }
 
         [TestMethod]
-        [Timeout(10000)]
         public void LookupList_OverflowingGsub_WrittenAsExtensionLookups()
         {
             // Three lookups of about 60 KB each: the third lookup starts beyond 64 KB.

@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Pass the layout subsetting work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting.Processors;
 using System;
@@ -63,8 +64,18 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         /// <param name="removeHinting">True to create an unhinted subset, see <see cref="SubsetOptions.RemoveHinting"/>.</param>
         public OpenTypeFont CreateSubset(OpenTypeFont originalFont, IEnumerable<int> unicodeChars, bool removeHinting)
         {
+            return CreateSubset(originalFont, unicodeChars, removeHinting, FontSubsettingContext.DefaultMaxLayoutSubsetWork);
+        }
+
+        /// <summary>
+        /// Creates a subset, see <see cref="CreateSubset(OpenTypeFont, IEnumerable{int}, bool)"/>, with
+        /// the given limit for subsetting GSUB and GPOS, see <see cref="FontSubsettingContext.MaxLayoutSubsetWork"/>.
+        /// </summary>
+        internal OpenTypeFont CreateSubset(OpenTypeFont originalFont, IEnumerable<int> unicodeChars, bool removeHinting, long maxLayoutSubsetWork)
+        {
             var context = new FontSubsettingContext(originalFont, unicodeChars);
             context.RemoveHinting = removeHinting;
+            context.MaxLayoutSubsetWork = maxLayoutSubsetWork;
             var processors = Processors;
 
             // Step 1: Discovery Phase - All processors identify required glyphs

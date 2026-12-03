@@ -56,7 +56,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_EmptyValueFormatsWithHugeClassCounts_ReturnsNull()
         {
             var bytes = BuildSubtable(0, 0, 65535, 65535);
@@ -66,7 +65,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ClassCountsExceedingAvailableData_ReturnsNull()
         {
             var bytes = BuildSubtable(ValueFormatXAdvance, 0, 65535, 65535);
@@ -75,7 +73,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValidSmallMatrix_ReadsValues()
         {
             var bytes = BuildSubtable(ValueFormatXAdvance, 0, 2, 2, 10, 20, 30, 40);

@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   01/12/2026         EPPlus Software AB           GPOS Type 4 (MarkToBase) handler
+  12/03/2026         EPPlus Software AB           Rewrite from the subset's glyphs, with a work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
@@ -55,6 +56,10 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
             if (subtable.BaseCoverage == null || subtable.MarkCoverage == null)
                 return;
 
+            // Examines up to every included glyph and every covered mark.
+            if (!context.CountLayoutSubsetWork(context.IncludedGlyphs.Count))
+                return; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
+
             // Check if any included base glyph exists in this subtable
             bool hasIncludedBase = false;
 
@@ -73,16 +78,15 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
             // If we have at least one included base, include ALL marks from this subtable
             if (hasIncludedBase)
             {
-                // MarkCoverage.GetGlyphIndex() returns -1 if glyph is not covered
-                // We need to iterate through all possible glyph IDs to find covered marks
-                for (ushort markGlyph = 0; markGlyph < 65535; markGlyph++)
+                // The covered marks, instead of every possible glyph ID.
+                ushort[] marks = subtable.MarkCoverage.GetCoveredGlyphs();
+                if (!context.CountLayoutSubsetWork(marks.Length))
+                    return;
+                foreach (ushort markGlyph in marks)
                 {
-                    int markIndex = subtable.MarkCoverage.GetGlyphIndex(markGlyph);
-                    if (markIndex >= 0)
-                    {
-                        // This is a mark glyph - add it to included glyphs
+                    // Glyph 65535 was never examined by the loop over all glyph IDs this replaces.
+                    if (markGlyph != 65535)
                         context.IncludedGlyphs.Add(markGlyph);
-                    }
                 }
             }
         }
@@ -102,6 +106,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
 
             foreach (var subtable in lookup.SubTables)
             {
+                if (!context.CountSubtableRewrite())
+                    break; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
+
                 if (subtable is MarkToBaseSubTableFormat1 format1)
                 {
                     var rewritten = RewriteFormat1(context, format1);
@@ -160,7 +167,8 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
         {
             var includedRecords = new List<MarkRecord>();
 
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
+            // The subset's glyphs in ascending original glyph ID order
+            foreach (ushort oldGlyphId in context.NewToOldGlyphId)
             {
                 int coverageIndex = original.MarkCoverage.GetGlyphIndex(oldGlyphId);
                 if (coverageIndex >= 0 && coverageIndex < original.MarkArray.MarkCount)
@@ -190,7 +198,8 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
         {
             var includedRecords = new List<BaseRecord>();
 
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
+            // The subset's glyphs in ascending original glyph ID order
+            foreach (ushort oldGlyphId in context.NewToOldGlyphId)
             {
                 int coverageIndex = original.BaseCoverage.GetGlyphIndex(oldGlyphId);
                 if (coverageIndex >= 0 && coverageIndex < original.BaseArray.BaseCount)
@@ -223,8 +232,8 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
 
             var includedGlyphs = new List<ushort>();
 
-            // Iterate through all glyphs in original coverage
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
+            // The subset's glyphs in ascending original glyph ID order
+            foreach (ushort oldGlyphId in context.NewToOldGlyphId)
             {
                 if (original.GetGlyphIndex(oldGlyphId) >= 0)
                 {

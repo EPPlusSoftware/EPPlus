@@ -703,7 +703,7 @@ namespace EPPlus.Fonts.OpenType
             var subsetBuilder = new SubsetFontBuilder();
             var codePoints = CodePointUtil.ExtractCodePoints(usedChars);
 
-            var newFont = subsetBuilder.CreateSubset(this, codePoints, options.RemoveHinting);
+            var newFont = subsetBuilder.CreateSubset(this, codePoints, options.RemoveHinting, options.MaxLayoutSubsetWork);
 
             if (options.AddSubsetTag)
             {

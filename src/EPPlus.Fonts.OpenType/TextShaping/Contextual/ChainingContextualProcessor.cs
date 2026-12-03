@@ -76,7 +76,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         /// legitimately share a tag (one per script); the ScriptList/LangSys lookup is what tells
         /// them apart, since the tag alone does not.
         /// </summary>
-        private List<LookupTable> FindContextualLookupsForFeature(
+        internal static List<LookupTable> FindContextualLookupsForFeature(
             GsubTable gsub, string featureTag, string script, string language)
         {
             var lookups = new List<LookupTable>();

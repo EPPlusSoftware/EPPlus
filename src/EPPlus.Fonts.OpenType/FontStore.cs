@@ -10,6 +10,7 @@
  *************************************************************************************************
   09/02/2026         EPPlus Software AB           Extracted from OpenTypeFontEngine
   10/08/2026         EPPlus Software AB           Font logging
+  12/02/2026         EPPlus Software AB           Share parsed fonts between names with the same content
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.FontResolver;
 using EPPlus.Fonts.OpenType.Logging;
@@ -35,6 +36,12 @@ namespace EPPlus.Fonts.OpenType.FontCache
         private readonly OpenTypeFontCache _fontCache = new OpenTypeFontCache();
         private readonly IFontResolver _resolver;
         private readonly EpplusFontConfiguration _configuration;
+
+        // Parsed fonts by content. The font cache above is keyed by the requested name, and many
+        // names can resolve to the same file: every name the resolver cannot find falls back to
+        // the same font, and a spreadsheet can use any number of distinct names. Without this,
+        // each name would parse and keep its own copy of the same font (about 1 MB each).
+        private readonly Dictionary<ulong, List<ParsedFont>> _fontsByContent = new Dictionary<ulong, List<ParsedFont>>();
 
         // DefaultFontResolver logs the reason for each decision itself. A custom resolver does
         // not, so for those the store reports a substitution it can observe from the outside.
@@ -101,14 +108,12 @@ namespace EPPlus.Fonts.OpenType.FontCache
 
                 _fontCache.BeginCache(lockKey);
 
-                var font = ResolveAndCreate(_resolver, fontName, subFamily);
-
-                // Only reached on a cache miss, so this reports each font once per engine.
-                // Held under the per-font lock, which only blocks other loads of the same font.
-                LogLoaded(fontName, subFamily, font);
-
-                if (font == null)
+                var bytes = _resolver.ResolveFont(fontName, subFamily);
+                if (bytes == null)
                 {
+                    // Only reached on a cache miss, so this reports each font once per engine.
+                    LogLoaded(fontName, subFamily, null);
+
                     // BeginCache left a not-loaded placeholder. Nothing will ever complete it,
                     // so remove it — otherwise every later GetFromCache for this key spends the
                     // full two-second Monitor.Wait timeout before giving up.
@@ -116,9 +121,15 @@ namespace EPPlus.Fonts.OpenType.FontCache
                     return null;
                 }
 
-                font.EnsureFullyLoaded();
-                FontLog.WriteLoadWarnings(Logger, font, fontName);
-                font.IsReadOnly = true;
+                bool parsedNow;
+                var font = GetOrParse(bytes, out parsedNow);
+
+                // Only reached on a cache miss, so this reports each font once per engine.
+                // Held under the per-font lock, which only blocks other loads of the same font.
+                LogLoaded(fontName, subFamily, font);
+                if (parsedNow)
+                    FontLog.WriteLoadWarnings(Logger, font, fontName);
+
                 _fontCache.AddToCache(font, lockKey);
                 return font;
             }
@@ -194,6 +205,7 @@ namespace EPPlus.Fonts.OpenType.FontCache
                 _fontCache.Clear();
                 _fontLocks.Clear();
                 _availability.Clear();
+                _fontsByContent.Clear();
             }
         }
 
@@ -278,6 +290,119 @@ namespace EPPlus.Fonts.OpenType.FontCache
         internal static string BuildCacheKey(string fontName, FontSubFamily subFamily)
         {
             return string.Format("{0}_{1}", fontName, subFamily);
+        }
+
+        /// <summary>
+        /// Returns the parsed font for <paramref name="bytes"/>. If a font with exactly the same
+        /// content was parsed before, under any name, that instance is returned and
+        /// <paramref name="parsedNow"/> is false. Otherwise the font is parsed, fully loaded and
+        /// made read-only, and <paramref name="parsedNow"/> is true.
+        /// </summary>
+        private OpenTypeFont GetOrParse(byte[] bytes, out bool parsedNow)
+        {
+            ulong hash = ComputeContentHash(bytes);
+
+            lock (_syncRoot)
+            {
+                var existing = FindParsed(hash, bytes);
+                if (existing != null)
+                {
+                    parsedNow = false;
+                    return existing;
+                }
+            }
+
+            // Parsed outside the lock so loads of other fonts are not blocked. Callers hold the
+            // per-name lock only, so two names with the same content can get here at the same time.
+            var font = new OpenTypeFont(bytes);
+            font.EnsureFullyLoaded();
+            font.IsReadOnly = true;
+
+            lock (_syncRoot)
+            {
+                // If another thread parsed the same content meanwhile, use its instance.
+                var existing = FindParsed(hash, bytes);
+                if (existing != null)
+                {
+                    parsedNow = false;
+                    return existing;
+                }
+
+                List<ParsedFont> fonts;
+                if (!_fontsByContent.TryGetValue(hash, out fonts))
+                {
+                    fonts = new List<ParsedFont>();
+                    _fontsByContent[hash] = fonts;
+                }
+                fonts.Add(new ParsedFont(bytes, font));
+            }
+
+            parsedNow = true;
+            return font;
+        }
+
+        /// <summary>
+        /// Finds a parsed font with the given hash and exactly the same bytes. The bytes are
+        /// compared, so two different fonts with the same hash are never confused. Call under _syncRoot.
+        /// </summary>
+        private OpenTypeFont FindParsed(ulong hash, byte[] bytes)
+        {
+            List<ParsedFont> fonts;
+            if (!_fontsByContent.TryGetValue(hash, out fonts))
+                return null;
+
+            foreach (var parsed in fonts)
+            {
+                if (BytesEqual(parsed.Bytes, bytes))
+                    return parsed.Font;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 64-bit FNV-1a hash of the font bytes. Not a cryptographic hash: matches are confirmed by
+        /// comparing the bytes. SHA-256 is avoided because it throws on .NET Framework machines with
+        /// the FIPS policy enabled.
+        /// </summary>
+        private static ulong ComputeContentHash(byte[] bytes)
+        {
+            ulong hash = 14695981039346656037UL;
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                hash ^= bytes[i];
+                hash *= 1099511628211UL;
+            }
+            return hash;
+        }
+
+        private static bool BytesEqual(byte[] a, byte[] b)
+        {
+            if (ReferenceEquals(a, b))
+                return true;
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// A parsed font and the bytes it was parsed from. Keeping the bytes costs no memory:
+        /// <see cref="OpenTypeFont"/> already holds a reference to the same array.
+        /// </summary>
+        private sealed class ParsedFont
+        {
+            internal readonly byte[] Bytes;
+            internal readonly OpenTypeFont Font;
+
+            internal ParsedFont(byte[] bytes, OpenTypeFont font)
+            {
+                Bytes = bytes;
+                Font = font;
+            }
         }
 
         private static OpenTypeFont ResolveAndCreate(IFontResolver resolver, string fontName, FontSubFamily subFamily)
