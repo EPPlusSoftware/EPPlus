@@ -10,6 +10,7 @@
  *************************************************************************************************
   01/12/2026         EPPlus Software AB           GPOS Type 2 (PairPos) handler
   09/07/2026         EPPlus Software AB           Sort expanded pair records by second glyph
+  12/03/2026         EPPlus Software AB           Rewrite from the subset's glyphs, with a work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.ClassDef;
@@ -60,6 +61,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
 
             foreach (var subtable in lookup.SubTables)
             {
+                if (!context.CountSubtableRewrite())
+                    break; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
+
                 GposSubTableBase rewritten = null;
 
                 if (subtable is PairPosSubTableFormat1 format1)
@@ -88,7 +92,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
             // Build list of included first glyphs with their coverage indices
             var includedGlyphs = new List<GlyphMapping>();
 
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
+            // The subset's glyphs in ascending original glyph ID order, so the cost follows the
+            // subset size instead of the 65535 possible glyph IDs.
+            foreach (ushort oldGlyphId in context.NewToOldGlyphId)
             {
                 int coverageIndex = original.Coverage.GetGlyphIndex(oldGlyphId);
                 if (coverageIndex >= 0 && coverageIndex < original.PairSets.Count)

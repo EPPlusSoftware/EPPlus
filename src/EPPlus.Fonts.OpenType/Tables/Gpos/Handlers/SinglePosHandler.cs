@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   01/12/2026         EPPlus Software AB           GPOS Type 1 (SinglePos) handler
+  12/03/2026         EPPlus Software AB           Rewrite from the subset's glyphs, with a work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
@@ -52,6 +53,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
 
             foreach (var subtable in lookup.SubTables)
             {
+                if (!context.CountSubtableRewrite())
+                    break; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
+
                 GposSubTableBase rewritten = null;
 
                 if (subtable is SinglePosSubTableFormat1 format1)
@@ -106,7 +110,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
             // ValueFormat 0: records are empty and not stored by the deserializer.
             bool isEmptyFormat = original.ValueFormat == 0;
 
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
+            // The subset's glyphs in ascending original glyph ID order, so the cost follows the
+            // subset size instead of the 65535 possible glyph IDs.
+            foreach (ushort oldGlyphId in context.NewToOldGlyphId)
             {
                 int coverageIndex = original.Coverage.GetGlyphIndex(oldGlyphId);
                 if (coverageIndex >= 0 && (isEmptyFormat ? coverageIndex < original.ValueCount
@@ -149,8 +155,8 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Handlers
 
             var includedGlyphs = new List<ushort>();
 
-            // Iterate through all glyphs in original coverage
-            for (ushort oldGlyphId = 0; oldGlyphId < 65535; oldGlyphId++)
+            // The subset's glyphs in ascending original glyph ID order
+            foreach (ushort oldGlyphId in context.NewToOldGlyphId)
             {
                 if (original.GetGlyphIndex(oldGlyphId) >= 0)
                 {

@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Glyph closure: work list and work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
 using EPPlus.Fonts.OpenType.Tables.Gsub.Handlers;
@@ -62,12 +63,15 @@ namespace EPPlus.Fonts.OpenType.Subsetting
 
                 foreach (var lookup in gsub.LookupList.Lookups)
                 {
-                    int beforeCount = context.IncludedGlyphs.Count;
+                    // Every lookup examined counts as layout subsetting work, also when it adds nothing.
+                    if (!context.CountLayoutSubsetWork(1))
+                        break; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
                     DiscoverLookup(context, lookup);
-                    int afterCount = context.IncludedGlyphs.Count;
                 }
 
-            } while (context.IncludedGlyphs.Count > previousGlyphCount);
+                // A substitution can make another lookup apply, so repeat until nothing is added.
+                // Every pass examines every lookup again, so the work limit also bounds the passes.
+            } while (context.IncludedGlyphs.Count > previousGlyphCount && !context.LayoutSubsetWorkExceeded);
 
             // .NET 3.5 compatible sorting
             List<ushort> finalGlyphs = new List<ushort>(context.IncludedGlyphs);
