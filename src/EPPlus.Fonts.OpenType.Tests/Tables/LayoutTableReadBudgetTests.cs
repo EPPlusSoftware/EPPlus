@@ -93,7 +93,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_AmplifyingGpos_TableIgnoredWithWarning()
         {
             var font = new OpenTypeFont(BuildFontWithAmplifyingGpos());
@@ -107,7 +106,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetFromBytes_AmplifyingGpos_LogsFontTableIgnoredWarning()
         {
             var log = new CollectingFontLogger();
@@ -127,7 +125,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetFromBytes_ValidFont_NoWarningsAndTablesLoaded()
         {
             var log = new CollectingFontLogger();

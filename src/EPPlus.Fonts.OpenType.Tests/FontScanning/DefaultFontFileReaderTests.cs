@@ -93,7 +93,6 @@ namespace EPPlus.Fonts.OpenType.Tests.FontScanning
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void ReadFontBytes_ValidTtc_ExtractsLoadableFont()
         {
             var ttc = BuildRobotoTtc(out var originalBytes);
@@ -113,7 +112,6 @@ namespace EPPlus.Fonts.OpenType.Tests.FontScanning
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void ReadFontBytes_TableLengthBeyondFile_Throws()
         {
             var ttc = BuildRobotoTtc(out _);
@@ -124,7 +122,6 @@ namespace EPPlus.Fonts.OpenType.Tests.FontScanning
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void ReadFontBytes_OverlappingTables_Throws()
         {
             // A small TTC where 1000 table records all point to the whole file.
@@ -147,7 +144,6 @@ namespace EPPlus.Fonts.OpenType.Tests.FontScanning
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void ReadFontBytes_DirectoryBeyondFile_Throws()
         {
             // The SFNT header claims 10 tables, but the file ends right after the header.

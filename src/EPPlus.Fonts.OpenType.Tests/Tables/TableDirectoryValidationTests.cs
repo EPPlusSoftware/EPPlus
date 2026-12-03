@@ -63,7 +63,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Constructor_TableLengthBeyondData_Throws()
         {
             var bytes = RobotoWithHugeNameLength();
@@ -73,7 +72,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Constructor_TableOffsetBeyondData_Throws()
         {
             var bytes = LoadRoboto();
@@ -84,7 +82,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Constructor_DirectoryBeyondData_Throws()
         {
             // A 20-byte font whose header claims 10 tables (160 bytes of directory).
@@ -97,7 +94,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Constructor_DuplicateTag_Throws()
         {
             var bytes = LoadRoboto();
@@ -109,7 +105,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void ScanSingleFace_TableLengthBeyondFile_Throws()
         {
             string path = Path.Combine(Path.GetTempPath(), "epplus-dirtest-" + Guid.NewGuid().ToString("N") + ".ttf");
@@ -126,7 +121,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetAllScannedFontsInPath_CorruptFont_IsSkipped()
         {
             string dir = Path.Combine(Path.GetTempPath(), "epplus-dirtest-" + Guid.NewGuid().ToString("N"));

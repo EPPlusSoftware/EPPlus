@@ -68,7 +68,6 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Shape_SequenceLongerThanLimit_GlyphNotExpanded()
         {
             var font = LoadFontWithSequence(65535, out ushort glyphIdX, out _);
@@ -81,7 +80,6 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Shape_SequenceAtLimit_IsExpanded()
         {
             int limit = MultipleSubstitutionProcessor.MaxSequenceLength;

@@ -27,7 +27,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
 {
     internal class LigatureProcessor
     {
-        private readonly struct IndexedLookup
+        internal readonly struct IndexedLookup
         {
             public readonly int FeatureIndex;
             public readonly LookupTable Lookup;
@@ -240,7 +240,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         /// FeatureRecords can legitimately share a tag (one per script); both are kept so the
         /// script filter in ApplyLigaturesInPlace has something to choose between.
         /// </summary>
-        private static Dictionary<string, List<IndexedLookup>> BuildLookupsByFeatureTag(GsubTable gsub)
+        internal static Dictionary<string, List<IndexedLookup>> BuildLookupsByFeatureTag(GsubTable gsub)
         {
             var map = new Dictionary<string, List<IndexedLookup>>();
 

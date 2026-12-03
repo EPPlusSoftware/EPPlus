@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Composite glyph closure examines each glyph once
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Loca;
 using EPPlus.Fonts.OpenType.Tables.Post;
@@ -118,31 +119,35 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
         /// <param name="glyphSet">Set of glyph IDs to expand with component dependencies</param>
         public void ResolveCompositeGlyphs(HashSet<ushort> glyphSet)
         {
+            ResolveCompositeGlyphsCountingExamined(glyphSet);
+        }
+
+        /// <summary>
+        /// Adds the components of the composite glyphs in <paramref name="glyphSet"/>, and their
+        /// components in turn, and returns the number of glyphs examined. Every glyph is examined
+        /// once: only glyphs that were just added are examined again, so a long chain of composite
+        /// glyphs costs time in proportion to its length instead of its square.
+        /// </summary>
+        internal int ResolveCompositeGlyphsCountingExamined(HashSet<ushort> glyphSet)
+        {
             if (glyphSet == null) throw new ArgumentNullException("glyphSet");
 
-            bool addedNew;
-            do
+            var pending = new Stack<ushort>(glyphSet);
+            int examined = 0;
+            while (pending.Count > 0)
             {
-                addedNew = false;
-                ushort[] currentGlyphs = new List<ushort>(glyphSet).ToArray(); // Snapshot for iteration
+                examined++;
+                Glyph glyph = this.GetGlyph(pending.Pop());
+                if (glyph == null || glyph.Header.numberOfContours >= 0 || glyph.CompositeData == null)
+                    continue;
 
-                foreach (ushort gid in currentGlyphs)
+                foreach (GlyphComponent component in glyph.CompositeData.Components)
                 {
-                    Glyph glyph = this.GetGlyph(gid);
-                    if (glyph != null &&
-                        glyph.Header.numberOfContours < 0 &&
-                        glyph.CompositeData != null)
-                    {
-                        foreach (GlyphComponent component in glyph.CompositeData.Components)
-                        {
-                            if (glyphSet.Add(component.GlyphIndex))
-                            {
-                                addedNew = true;
-                            }
-                        }
-                    }
+                    if (glyphSet.Add(component.GlyphIndex))
+                        pending.Push(component.GlyphIndex);
                 }
-            } while (addedNew);
+            }
+            return examined;
         }
 
         public string GetGlyphName(ushort glyphId, OpenTypeFont font)

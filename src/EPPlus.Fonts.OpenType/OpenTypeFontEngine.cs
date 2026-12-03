@@ -11,6 +11,7 @@
   05/13/2026         EPPlus Software AB           Per-instance font engine. Replaces static OpenTypeFonts.
   09/02/2026         EPPlus Software AB           Extracted FontStore and ShaperCache; added measurement shaper
   10/08/2026         EPPlus Software AB           Font logging; replaced Debug.WriteLine in ResolveEmbeddingDecision
+  12/02/2026         EPPlus Software AB           Dispose releases cached shapers on all threads
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.FontCache;
 using EPPlus.Fonts.OpenType.FontResolver;
@@ -318,10 +319,9 @@ namespace EPPlus.Fonts.OpenType
             if (_disposed) return;
             _disposed = true;
 
-            // Best-effort cleanup of this engine's shaper entries on the disposing thread.
-            // Entries on other threads are dropped when those threads next touch their map,
-            // since they will find no entry for this cache and rebuild.
-            _shaperCache.ClearCurrentThread();
+            // Releases this engine's shapers on every thread that used it, not only the
+            // disposing thread. Each shaper holds a parsed font.
+            _shaperCache.Dispose();
 
             // Marks the store disposed as well as clearing it, so a DefaultFontProvider that
             // holds the store directly cannot keep loading fonts after this point.

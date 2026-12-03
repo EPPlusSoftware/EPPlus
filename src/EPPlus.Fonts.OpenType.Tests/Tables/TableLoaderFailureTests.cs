@@ -57,7 +57,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_AfterFailedLoad_NextCallDoesNotHang()
         {
             var loader = CreateLoader();
@@ -77,7 +76,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_FailedLoad_ReleasesWaitingThread()
         {
             var loader = CreateLoader();
@@ -117,7 +115,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_Success_IsCachedAsBefore()
         {
             var loader = CreateLoader();

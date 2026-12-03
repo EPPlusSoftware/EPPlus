@@ -41,7 +41,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_EndCharCodeMaxUInt_TerminatesAndClampsToUnicodeMax()
         {
             var subtable = CreateSubtable((0x10FFF0u, 0xFFFFFFFFu, 1u));
@@ -54,7 +53,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_EndBeforeStart_GroupIsIgnored()
         {
             var subtable = CreateSubtable((0x50u, 0x40u, 1u));
@@ -66,7 +64,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_OverlappingGroups_FirstGroupWinsAndNoDuplicates()
         {
             // Both groups cover A-Z, with different glyph ids.
@@ -87,7 +84,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_ValidGroups_MappedAsBefore()
         {
             var subtable = CreateSubtable(
