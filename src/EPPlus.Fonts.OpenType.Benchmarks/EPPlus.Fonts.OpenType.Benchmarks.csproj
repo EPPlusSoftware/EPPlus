@@ -19,6 +19,22 @@
     <None Update="Fonts\Roboto-Regular.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Fonts\NotoSansArabic-Regular.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <!-- Fonts with large glyph sets and heavy GSUB/GPOS tables, linked from the test project so the
+       files are not stored twice in the repository. -->
+  <ItemGroup>
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\Roboto-Bold.ttf" Link="Fonts\Roboto-Bold.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\Roboto-Italic.ttf" Link="Fonts\Roboto-Italic.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\Roboto-BoldItalic.ttf" Link="Fonts\Roboto-BoldItalic.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\BIZUDGothic-Regular.ttf" Link="Fonts\BIZUDGothic-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\Oi-Regular.ttf" Link="Fonts\Oi-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\SourceSans3-Regular.otf" Link="Fonts\SourceSans3-Regular.otf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\EBGaramond-Regular.ttf" Link="Fonts\EBGaramond-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\EPPlus.Fonts.OpenType.Tests\Fonts\NotoEmoji-Regular.ttf" Link="Fonts\NotoEmoji-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
