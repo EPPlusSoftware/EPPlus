@@ -768,6 +768,18 @@ namespace EPPlusImageRenderer.Svg
                     }
                 }
             }
+            else if (LabelOrientation == eTextOrientation.Horizontal && (IsDateAutoAxis || IsDateScale))
+            {
+                //Date axes: a label belongs to its date tick and is centred on it; lblAlgn only applies to text categories.
+                //A dateAx is already centred in AddTextboxes (ticMarkX - width / 2); a catAx with dates starts at the tick.
+                if (Axis.AxisType == eAxisType.Cat)
+                {
+                    foreach (var tb in ret)
+                    {
+                        tb.Left -= tb.Width / 2;
+                    }
+                }
+            }
             else if (LabelOrientation == eTextOrientation.Horizontal && IsCatAx()) //Only apples when labels are horizontally aligned
             {
                 //Align the axis labels according to the label alignment setting. This is only relevant for horizontal axis, vertical axis are always right aligned.

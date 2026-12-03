@@ -156,8 +156,11 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             int interval = options.LockedInterval.HasValue ? Math.Max(1, (int)options.LockedInterval.Value) : 1;
             while (options.LockedInterval.HasValue == false && CanGrowInterval(interval, plotAreaHeight) &&
                    FitAsVerticalDiagonalText(displayValues.Count, interval, labelHeight, 0D, plotAreaHeight) == false)
+            {
+                interval++;
+            }
 
-                return new AxisScale()
+            return new AxisScale()
             {
                 MajorInterval = interval,
                 MinorInterval = 1,
