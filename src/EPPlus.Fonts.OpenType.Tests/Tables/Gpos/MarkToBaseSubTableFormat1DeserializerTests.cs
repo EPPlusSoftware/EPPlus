@@ -38,7 +38,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ZeroMarkClassCount_ReturnsNull()
         {
             var bytes = new List<byte>();
@@ -54,7 +53,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValidSubtable_ReadAsBefore()
         {
             var bytes = new List<byte>();

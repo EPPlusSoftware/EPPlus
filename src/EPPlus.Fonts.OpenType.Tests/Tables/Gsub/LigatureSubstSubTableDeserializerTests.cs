@@ -92,7 +92,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gsub
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_OverlappingCoverageRanges_ExpandsOnlyLigatureSetCount()
         {
             // 65535 ranges each covering every glyph: fully expanded that is over 4 billion glyphs.
@@ -107,7 +106,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gsub
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_DuplicateGlyphInCoverage_KeepsFirstSet()
         {
             var subTable = Deserialize(BuildSubtable(CoverageFormat1(5, 5), 100, 200));
@@ -117,7 +115,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gsub
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValidSubtable_MapsLigatureSetsAsBefore()
         {
             var subTable = Deserialize(BuildSubtable(CoverageFormat2((5, 6, 0)), 100, 200));

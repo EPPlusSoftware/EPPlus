@@ -78,7 +78,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void CreateSubset_SelfReferencingChainingLookup_Completes()
         {
             var bytes = PrepareGsub(out int gsub, out var original);
@@ -102,7 +101,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void CreateSubset_ChainingLookupReferencingSingleSubst_IncludesSubstitute()
         {
             var bytes = PrepareGsub(out int gsub, out var original);

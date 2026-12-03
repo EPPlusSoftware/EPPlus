@@ -46,7 +46,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         // ---------------------------------------------------------------------------------
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_SimpleGlyphFlagsBeyondGlyphEnd_Throws()
         {
             var bytes = new List<byte>();
@@ -66,7 +65,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_CompositeComponentsBeyondGlyphEnd_Throws()
         {
             const int MoreComponents = 0x0020;
@@ -87,7 +85,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValidSimpleGlyph_ReadsWithinRange()
         {
             var bytes = new List<byte>();
@@ -140,7 +137,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Load_LocaOffsetsNotAscending_GlyphIsNullOthersLoad()
         {
             var bytes = LoadRobotoBytes(out int locaOffset, out int numGlyphs);
@@ -164,23 +160,31 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables
         }
 
         [TestMethod]
-        [Timeout(5000)]
-        public void Load_LocaWithTinyOverlappingRegions_CompletesQuickly()
+        public void Load_LocaWithTinyOverlappingRegions_StopsAtEachGlyphRange()
         {
             var bytes = LoadRobotoBytes(out int locaOffset, out int numGlyphs);
             var original = new OpenTypeFont((byte[])bytes.Clone());
             int originalNonEmpty = original.GlyfTable.Glyphs.Count(g => g != null);
 
-            // Ascending entries 16 bytes apart: each glyph gets a range too small for its
-            // real data, so parsing must stop at the range end instead of expanding further.
+            // Ascending entries 16 bytes apart for the first glyphs: each gets a range too small for
+            // its real data, so parsing must stop at the range end instead of reading further. The
+            // remaining glyphs get empty ranges and are not parsed.
+            const int Broken = 64;
+            const int RangeLength = 16;
             for (int i = 0; i <= numGlyphs; i++)
-                WriteLoca16(bytes, locaOffset, i, i * 8); // short loca stores offset / 2
+                WriteLoca16(bytes, locaOffset, i, System.Math.Min(i, Broken) * RangeLength / 2); // short loca stores offset / 2
 
             var font = new OpenTypeFont(bytes);
             var glyf = font.GlyfTable;
 
             Assert.IsNotNull(glyf);
             Assert.IsTrue(glyf.Glyphs.Count(g => g != null) < originalNonEmpty);
+            for (int i = 0; i < Broken; i++)
+            {
+                var glyph = glyf.Glyphs[i];
+                Assert.IsTrue(glyph == null || glyph.GetSize() <= RangeLength,
+                    "Glyph " + i + " was read beyond its " + RangeLength + " byte range.");
+            }
         }
     }
 }

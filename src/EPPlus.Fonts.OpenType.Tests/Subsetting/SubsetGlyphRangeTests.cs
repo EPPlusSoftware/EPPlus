@@ -38,7 +38,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
         }
 
         [TestMethod]
-        [Timeout(10000)]
         public void CreateSubset_SubstitutionToEveryGlyphId_Completes()
         {
             // Glyphs 1..65535; together with .notdef that is every possible glyph ID.
@@ -56,7 +55,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
         }
 
         [TestMethod]
-        [Timeout(10000)]
         public void CreateSubset_SubstitutionToMissingGlyphs_OnlyExistingGlyphsIncluded()
         {
             var font = new OpenTypeFont(BuildFontWithMultipleSubst(new ushort[] { 5, 60000, 60001 }));

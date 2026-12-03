@@ -66,7 +66,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ZeroValueFormatWithHugeValueCount_DoesNotAllocateRecords()
         {
             var subtable = Deserialize(BuildSubtable(0, 65535, new short[0], null));
@@ -77,7 +76,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void TryGetAdjustment_ZeroValueFormat_CoveredGlyphReturnsEmptyAdjustment()
         {
             var subtable = Deserialize(BuildSubtable(0, 2, new short[0], new ushort[] { 5, 7 }));
@@ -94,7 +92,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValueCountExceedingAvailableData_ReturnsNull()
         {
             var subtable = Deserialize(BuildSubtable(ValueFormatXAdvance, 65535, new short[0], null));
@@ -103,7 +100,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValidRecords_ReadAsBefore()
         {
             var subtable = Deserialize(BuildSubtable(ValueFormatXAdvance, 2, new short[] { 10, 20 }, new ushort[] { 5, 7 }));

@@ -9,11 +9,16 @@
   Date               Author                       Change
  *************************************************************************************************
   12/01/2026         EPPlus Software AB           Tests for the shaping subtable reference limit
+  12/03/2026         EPPlus Software AB           Assert the limit instead of the time taken
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.TextShaping;
+using EPPlus.Fonts.OpenType.TextShaping.Contextual;
+using EPPlus.Fonts.OpenType.TextShaping.Kerning;
+using EPPlus.Fonts.OpenType.TextShaping.Ligatures;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace EPPlus.Fonts.OpenType.Tests.TextShaping
@@ -21,7 +26,7 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
     /// <summary>
     /// Tests that a font whose feature lists the same lookup many times, with a lookup that has many
     /// offsets to the same subtable, cannot make building and using a TextShaper grow with the square
-    /// of the table size (ShapingLimits.MaxSubtableReferences).
+    /// of the table size: the processors stop collecting at ShapingLimits.MaxSubtableReferences.
     /// The fonts are Roboto-Regular.ttf with a crafted GPOS or GSUB table appended to the end of the file.
     /// </summary>
     [TestClass]
@@ -29,8 +34,10 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
     {
         public override TestContext? TestContext { get; set; }
 
-        // 30000 lookup references x 30000 subtable offsets = 900 million subtable references.
-        private const int RepeatCount = 30000;
+        // 300 lookup references x 300 subtable offsets = 90000 subtable references, more than
+        // ShapingLimits.MaxSubtableReferences. Kept small so the tests stay fast; a malformed
+        // font can repeat far more, and without the limit the work grows with the square.
+        private const int RepeatCount = 300;
 
         private static void WriteUInt16(byte[] b, int pos, int v)
         {
@@ -101,44 +108,45 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
             return bytes;
         }
 
+        // Lookups whose subtables are all collected (ligature and contextual lookups) count as
+        // RepeatCount references each, so only this many fit within the limit.
+        private const int WholeLookupsWithinLimit = ShapingLimits.MaxSubtableReferences / RepeatCount;
+
         [TestMethod]
-        [Timeout(5000)]
-        public void TextShaper_RepeatedGposLookupReferences_BuildsAndShapesQuickly()
+        public void GposKerning_RepeatedLookupReferences_StopsAtSubtableReferenceLimit()
         {
             // PairPos format 1: format, coverage offset, ValueFormat1 (XAdvance), ValueFormat2, PairSetCount 0
             var font = new OpenTypeFont(BuildFont("GPOS", "kern", 2, new[] { 1, 0, 4, 0, 0 }, true, RepeatCount));
 
-            var shaper = new TextShaper(TestFolderEngine, font);
-            var shaped = shaper.Shape("AVAV");
+            var subtables = GposKerningProvider.FindAllKerningSubtables(font.GposTable);
 
-            Assert.AreEqual(4, shaped.Glyphs.Length);
+            Assert.AreEqual(ShapingLimits.MaxSubtableReferences, subtables.Count);
+            Assert.AreEqual(4, new TextShaper(TestFolderEngine, font).Shape("AVAV").Glyphs.Length);
         }
 
         [TestMethod]
-        [Timeout(5000)]
-        public void TextShaper_RepeatedGsubLookupReferences_BuildsAndShapesQuickly()
+        public void Ligatures_RepeatedLookupReferences_StopsAtSubtableReferenceLimit()
         {
             // LigatureSubst format 1: format, coverage offset, LigatureSetCount 0
             var font = new OpenTypeFont(BuildFont("GSUB", "liga", 4, new[] { 1, 0, 0 }, true, RepeatCount));
 
-            var shaper = new TextShaper(TestFolderEngine, font);
-            var shaped = shaper.Shape("office");
+            var lookups = LigatureProcessor.BuildLookupsByFeatureTag(font.GsubTable);
 
-            Assert.AreEqual(6, shaped.Glyphs.Length);
+            Assert.AreEqual(WholeLookupsWithinLimit, lookups["liga"].Count);
+            Assert.AreEqual(6, new TextShaper(TestFolderEngine, font).Shape("office").Glyphs.Length);
         }
 
         [TestMethod]
-        [Timeout(5000)]
-        public void TextShaper_RepeatedGsubContextualLookupReferences_ShapesQuickly()
+        public void ContextualSubstitution_RepeatedLookupReferences_StopsAtSubtableReferenceLimit()
         {
             // ChainContextSubst format 3 with no glyph sequences: format, backtrack count 0, input count 0,
-            // lookahead count 0, substitution count 0. ChainingContextualProcessor collects these lookups
-            // on every call, so shape several times.
+            // lookahead count 0, substitution count 0.
             var font = new OpenTypeFont(BuildFont("GSUB", "calt", 6, new[] { 3, 0, 0, 0, 0 }, false, RepeatCount));
 
-            var shaper = new TextShaper(TestFolderEngine, font);
-            for (int i = 0; i < 5; i++)
-                Assert.AreEqual(4, shaper.Shape("text").Glyphs.Length);
+            var lookups = ChainingContextualProcessor.FindContextualLookupsForFeature(font.GsubTable, "calt", null, null);
+
+            Assert.AreEqual(WholeLookupsWithinLimit, lookups.Count);
+            Assert.AreEqual(4, new TextShaper(TestFolderEngine, font).Shape("text").Glyphs.Length);
         }
     }
 }
