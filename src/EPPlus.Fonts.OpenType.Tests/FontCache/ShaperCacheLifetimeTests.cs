@@ -42,17 +42,28 @@ namespace EPPlus.Fonts.OpenType.Tests.FontCache
             {
                 _thread = new Thread(() =>
                 {
-                    // The work item is cleared after it has run, so the thread does not keep the
-                    // last item, and what it captured, alive while it waits for the next one.
-                    Action? action;
-                    while (_work.TryTake(out action, Timeout.Infinite))
+                    while (RunNext())
                     {
-                        action();
-                        action = null;
                     }
                 });
                 _thread.IsBackground = true;
                 _thread.Start();
+            }
+
+            /// <summary>
+            /// Takes one work item and runs it. A separate method that is not inlined, so the item,
+            /// and what it captured, is no longer referenced from the thread's stack once it has
+            /// run. A local in the thread's own loop can stay reachable in an optimized build while
+            /// the thread waits for the next item.
+            /// </summary>
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private bool RunNext()
+            {
+                Action? action;
+                if (!_work.TryTake(out action, Timeout.Infinite))
+                    return false;
+                action();
+                return true;
             }
 
             internal T Run<T>(Func<T> func)
