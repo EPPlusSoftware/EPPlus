@@ -512,11 +512,11 @@ namespace EPPlusImageRenderer
 
                 if (verticalAxis.Axis.AxisPosition == eAxisPosition.Left)
                 {
-                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetActualWidth() + 1.5;
+                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetActualWidth() - 1.5;
                 }
                 else
                 {
-                    verticalAxis.Title.TextBox.Left = GetRightAxisTitlePos() - 1.5;
+                    verticalAxis.Title.TextBox.Left = GetRightAxisTitlePos() + 1.5;
                 }
             }
 

@@ -785,25 +785,7 @@ namespace EPPlusImageRenderer.Svg
                 //Align the axis labels according to the label alignment setting. This is only relevant for horizontal axis, vertical axis are always right aligned.
                 var lblAlignment = (Axis as ExcelChartAxisStandard)?.LabelAlignment ?? OfficeOpenXml.eAxisLabelAlignment.Center;
                 double majorWidth;
-                if (IsDateAutoAxis || IsDateScale)
-                {
-                    var min = ConvertUtil.GetValueDouble(Values);
-                    var max = ConvertUtil.GetValueDouble(Values.Last());
-                    var minUnit = (max - min) / MinorUnit;
-                    if(IsDateAutoAxis)
-                    {
-                        lblAlignment = eAxisLabelAlignment.Left;
-                        majorWidth = Rectangle.Width / count;
-                    }
-                    else
-                    {
-                        majorWidth = Rectangle.Width / minUnit;
-                    }
-                }
-                else
-                {
-                    majorWidth = Rectangle.Width / count;
-                }
+                majorWidth = Rectangle.Width / count;
                 if (IsCrossBetween() == false)   //MidCat: labels centred on the tick mark
                 {
                     foreach (var tb in ret)
