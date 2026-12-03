@@ -496,11 +496,19 @@ namespace EPPlus.Export.Pdf
         }
 
         //Add Info
-        private PdfInfoObject AddInfoObject()
+        private PdfInfoObject AddInfoObject(PdfDocumentInfo documentInfo)
         {
-            var info = new PdfInfoObject(_document.Count + 1, _documentSettings);
+            var info = new PdfInfoObject(_document.Count + 1, documentInfo);
             _document.Add(info);
             return info;
+        }
+
+        //Add XMP metadata stream and link it from the catalog (PDF/A).
+        private void AddMetadata(PdfCatalog catalog, PdfDocumentInfo docInfo)
+        {
+            var metadata = new PdfMetadata(_document.Count + 1, docInfo, 2, "B");
+            _document.Add(metadata);
+            catalog.MetadataObjectNumber = metadata.objectNumber;
         }
 
         //Creates the Pdf document and writes it to a file.
@@ -605,7 +613,12 @@ namespace EPPlus.Export.Pdf
             AddOutline(catalog, destIndex, catLayout);
             //Create Image data
             AddImageData();
-            info = AddInfoObject();
+            var docInfo = PdfDocumentInfo.From(_documentSettings);
+            info = AddInfoObject(docInfo);
+            if (_documentSettings.ArchiveFormat != PdfArchiveFormat.None)
+            {
+                AddMetadata(catalog, docInfo);
+            }
         }
 
         private static void ValidateStream(Stream stream)

@@ -31,8 +31,6 @@ namespace EPPlus.Export.Pdf.Tests
     [TestClass]
     public class PdfTextShaperShapingOptionsTests
     {
-        public TestContext? TestContext { get; set; }
-
         private static PdfRenderSettings CreateSettings()
         {
             // BuildShapingOptions never touches pageSettings.FontEngine, but the engine is kept
