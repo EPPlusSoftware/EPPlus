@@ -52,6 +52,7 @@ namespace EPPlusImageRenderer.Svg
                 _axis.Rectangle.Top = 0;
                 _axis.Rectangle.Left = 0;
                 _axis.Rectangle.Parent = axisTxtBoxGroup;
+                _axis.ApplyLabelBandFill();
 
                 foreach (var tb in TextBoxes)
                 {

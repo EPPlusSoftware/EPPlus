@@ -112,17 +112,27 @@ namespace EPPlusImageRenderer
             {
                 DataTable = new ChartDataTableRenderer(this);
             }
-            
-            Plotarea.SetPlotAreaRectangle(); //Set the width and height of the plotarea, so we can calculate the width and height of the axis. We will do this once more later to adjust the plotarea for the axis.
-
-            VerticalAxis?.UpdateValueScale();
-            Plotarea.SetPlotAreaRectangle(); //Set the width and height of the plotarea, so we can calculate the width and height of the axis. We will do this once more later to adjust the plotarea for the axis.
-            HorizontalAxis?.UpdateValueScale();
-            SecondHorizontalAxis?.UpdateValueScale();
-            SecondVerticalAxis?.UpdateValueScale();
 
             Plotarea.SetPlotAreaRectangle();
-            
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var prevWidth = Plotarea.Rectangle.Width;
+                var prevHeight = Plotarea.Rectangle.Height;
+
+                VerticalAxis?.UpdateValueScale();
+                HorizontalAxis?.UpdateValueScale();
+                SecondHorizontalAxis?.UpdateValueScale();
+                SecondVerticalAxis?.UpdateValueScale();
+
+                Plotarea.SetPlotAreaRectangle();
+
+                if (Math.Abs(prevWidth - Plotarea.Rectangle.Width) < 0.5 &&
+                    Math.Abs(prevHeight - Plotarea.Rectangle.Height) < 0.5)
+                {
+                    break;
+                }
+            }
+                
             //As we need the plotarea dimensions to calculate the axis positions we need to set the axis positions after creating the plotarea.
             SetAxisPositionsFromPlotarea();
 
@@ -265,7 +275,7 @@ namespace EPPlusImageRenderer
                     case eTickLabelPosition.NextTo:
                         if(VerticalAxis.Line != null && horizontalAxis.Line.Y1==0) //Top
                         {
-                            if(ax.AxisPosition == eAxisPosition.Top)
+                            if (axisPos == eAxisPosition.Top)
                             {
                                 horizontalAxis.Rectangle.Top = Plotarea.Group.GlobalTop - horizontalAxis.Rectangle.Height;
 
@@ -502,7 +512,7 @@ namespace EPPlusImageRenderer
 
                 if (verticalAxis.Axis.AxisPosition == eAxisPosition.Left)
                 {
-                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetActualWidth() - 1.5;
+                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetActualWidth() + 1.5;
                 }
                 else
                 {

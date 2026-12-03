@@ -134,7 +134,13 @@ namespace EPPlusImageRenderer.Svg
             Min = min ?? 0D;
             Max = max ?? (Values.Count > 0 ? ConvertUtil.GetValueDouble(Values[Values.Count - 1], false, true) : 0D);
             MajorUnit = majorUnit ?? 1;
-            if(AutoAxisType == eAxisType.Cat && Axis.TickMarksSkipped.HasValue)
+            LabelInterval = (AutoAxisType == eAxisType.Cat && IsCount == false) ? Math.Max(1, (int)(majorUnit ?? 1)) : 1;
+            if (IsCatAx() && IsDateAutoAxis == false && IsCount == false)
+            {
+                //Text axis: tick marks follow tickMarkSkip (Excel default 1), independent of the label interval.
+                MajorUnit = Axis.TickMarksSkipped ?? 1;
+            }
+            else if (AutoAxisType == eAxisType.Cat && Axis.TickMarksSkipped.HasValue)
             {
                 MajorUnit = Axis.TickMarksSkipped.Value;
             }
@@ -166,48 +172,19 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-
                     var aav = Axis.ActualAxisPosition;
-
-                    var widest = GetTextWidest(Axis, _isMulti);
-
                     if (Axis.IsVertical)
                     {
-                        if (aav == eAxisPosition.Left)
-                        {
-                            Rectangle.Width = widest + LeftMargin;
-                        }
-                        else
-                        {
-                            Rectangle.Width = widest + RightMargin;
-                        }
+                        //Slot heights and the label count depend on the plot area height.
+                        Rectangle.Height = ChartRenderer.Plotarea.Rectangle.Height;
+                        var widest = _isMulti ? GetTextWidest(Axis, true) : MeasureLabelExtent();
+                        Rectangle.Width = widest + (aav == eAxisPosition.Left ? LeftMargin : RightMargin);
                     }
                     else
                     {
-                        Rectangle.Height = GetTextHeight(Axis, _isMulti);
-
-                        if (Textboxes != null && Textboxes.TextBoxes != null && Textboxes.TextBoxes.Count > 0)
-                        {
-                            if (aav == eAxisPosition.Left)
-                            {
-                                Rectangle.Width = widest + LeftMargin;
-                            }
-                            else
-                            {
-                                Rectangle.Width = widest + RightMargin;
-                            }
-
-                            var lastTb = Textboxes.TextBoxes.Last();
-
-                            if (Textboxes.TextBoxes.Last().InnerRotation != 0)
-                            {
-                                var diff = lastTb.Width - widest;
-                                if(diff > 0)
-                                {
-                                    Rectangle.Width += diff;
-                                }
-                            }
-                        }
+                        //Slot widths decide where labels wrap, so measure against the plot area width.
+                        Rectangle.Width = ChartRenderer.Plotarea.Rectangle.Width;
+                        Rectangle.Height = _isMulti ? GetTextHeight(Axis, true) : MeasureLabelExtent();
                     }
                 }
 
@@ -256,7 +233,9 @@ namespace EPPlusImageRenderer.Svg
 
                     var highest = GetTextHeight(Axis, _isMulti);
 
-                    if (Textboxes.TextBoxes.Last().InnerRotation != 0)
+                    //Horizontal rotated labels are already sized by MeasureLabelExtent, using the extent from PlaceRotatedLabel.
+                    //Here tb.Top/Left are the unrotated box and tb.Width/Height the rotated one, so the sum overshoots.
+                    if (Textboxes.TextBoxes.Last().InnerRotation != 0 && _bandBottom <= _bandTop)
                     {
                         var diffW = (lastTb.GlobalLeft + lastTb.Width) - (Rectangle.GlobalLeft +  Rectangle.Width);
                         if (diffW > 0)
@@ -466,6 +445,41 @@ namespace EPPlusImageRenderer.Svg
             }
             return widest;
         }
+        /// <summary>
+        /// Builds the label text boxes the same way AddTickmarksAndValues does and returns the space
+        /// they need perpendicular to the axis line, in points: the width for vertical axes,
+        /// the height for horizontal axes. Single-level labels only.
+        /// The boxes are discarded; they are built again with the final rectangle later.
+        /// </summary>
+        private double MeasureLabelExtent()
+        {
+            LabelOverflowLeft = 0;
+            if (AxisValues == null || AxisValues.Count == 0 || Axis.LabelPosition == eTickLabelPosition.None)
+            {
+                return 0D;
+            }
+
+            var boxes = GetAxisValueTextBoxes(out double widest, out double highest);
+            if (boxes.Count == 0) return 0D;
+
+            if (Axis.IsVertical)
+            {
+                return widest;   //tb.Width is the rotated, wrapped bounding box
+            }
+
+            //Rotated labels: tb.Top is the unrotated box, so use the rotated extent tracked by PlaceRotatedLabel.
+            if (_bandBottom > _bandTop)
+            {
+                return LabelsAbove ? Rectangle.Height - _bandTop : _bandBottom;
+            }
+
+            var minTop = boxes.Min(tb => tb.Top);
+            var maxBottom = boxes.Max(tb => tb.Top + tb.Height);
+            //Gap between the axis line and the labels: TopMargin above a top axis (see the anchoring in
+            //AddTickmarksAndValues), or the label offset GetAxisItemTop used below a bottom axis.
+            var gap = LabelsAbove ? GetLabelGap() : Math.Max(0D, minTop);
+            return Math.Max(0D, maxBottom - minTop + gap);
+        }
         public List<object> Values
         {
             get;
@@ -482,6 +496,21 @@ namespace EPPlusImageRenderer.Svg
         public double Max { get; set; }
         public double MajorUnit { get; set; }
         public double MinorUnit { get; set; }
+        /// <summary>
+        /// Draw every n:th label. tickLblSkip when set, otherwise the interval the scale calculator chose.
+        /// Labels are never removed from AxisValues, so each label keeps its own category position.
+        /// </summary>
+        internal int LabelInterval { get; private set; } = 1;
+        /// <summary>
+        /// How far rotated labels reach left of the axis start, for the plot area to reserve. Set while measuring.
+        /// </summary>
+        internal double LabelOverflowLeft { get; private set; }
+        /// <summary>
+        /// True when diagonal/custom-angle labels are filled as one band behind all labels, as Excel does,
+        /// instead of each label box. Set by AddTextboxes.
+        /// </summary>
+        internal bool FillLabelsAsBand { get; private set; }
+        private double _bandLeft, _bandRight, _bandTop, _bandBottom;
         public eTimeUnit? MajorDateUnit { get; set; }
         public eTextOrientation LabelOrientation { get; set; }
         public bool IsDateAutoAxis { get; set; }
@@ -701,7 +730,7 @@ namespace EPPlusImageRenderer.Svg
 
             if(Axis.AxisType==eAxisType.Val)
             {
-                maxWidth = Rectangle.Width; //We dont want to wrap value axis labels as they are numeric.
+                maxWidth = ChartRenderer.ChartArea.Rectangle.Width / 3;
             }
             List<DrawingTextContainer> ret;
             if (AxisValues==null)
@@ -763,7 +792,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     majorWidth = Rectangle.Width / count;
                 }
-                if (Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.MidCat)
+                if (IsCrossBetween() == false)   //MidCat: labels centred on the tick mark
                 {
                     foreach (var tb in ret)
                     {
@@ -802,56 +831,6 @@ namespace EPPlusImageRenderer.Svg
                     }
                 }
             }
-            else if (LabelOrientation == eTextOrientation.Diagonal)
-            {
-                if (!(Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.MidCat))
-                {
-                    double majorWidth;
-                    if (IsDateAutoAxis || IsDateScale)
-                    {
-                        var min = ConvertUtil.GetValueDouble(Values);
-                        var max = ConvertUtil.GetValueDouble(Values.Last());
-                        var minUnit = (max - min) / MinorUnit;
-                        majorWidth = Rectangle.Width / minUnit;
-                    }
-                    else
-                    {
-                        majorWidth = Rectangle.Width / count;
-                    }
-                    //foreach (var tb in ret)
-                    //{
-                    //    //tb.Left += majorWidth / 2;
-                    //}
-                }
-            }
-            else if(LabelOrientation == eTextOrientation.Custom)
-            {
-                foreach (var tb in ret)
-                {
-                    var lblAlignment = (Axis as ExcelChartAxisStandard)?.LabelAlignment ?? OfficeOpenXml.eAxisLabelAlignment.Center;
-                    var majorWidth = Rectangle.Width / count;
-
-                    if (Chart.IsTypeBar() == false)
-                    {
-                        switch (lblAlignment)
-                        {
-                            case OfficeOpenXml.eAxisLabelAlignment.Left:
-                                break;
-                            case OfficeOpenXml.eAxisLabelAlignment.Center:
-                                tb.Left += majorWidth / 2 - tb.Width / 2;
-                                break;
-                            case OfficeOpenXml.eAxisLabelAlignment.Right:
-                                tb.Left += majorWidth - tb.Width;
-                                break;
-                        }
-                    }
-                    else
-                    {
-
-                    }
-                }
-            }
-
 
             return ret;
         }
@@ -861,11 +840,12 @@ namespace EPPlusImageRenderer.Svg
             widest = highest = 0;
             var axisStyle = GetAxisStyleEntry();
             var ret = new List<DrawingTextContainer>();
-            int labelSkip = Axis.AxisType == eAxisType.Cat ? (int)(Axis.MajorUnit ?? 1) : 1;
-
-            double firstLabelAdjustment = 0;
-            double firstLabelStartPosition = 0;
-            double currentWidth = 0;
+            int labelSkip = LabelInterval;
+            FillLabelsAsBand = false;
+            _bandLeft = double.MaxValue;
+            _bandRight = double.MinValue;
+            _bandTop = double.MaxValue;
+            _bandBottom = double.MinValue;
 
             for (var i = 0; i < AxisValues.Count; i++)
             {
@@ -876,7 +856,6 @@ namespace EPPlusImageRenderer.Svg
                 //An empty label has no size, as with ITextMeasurer.
                 float width = string.IsNullOrEmpty(t) ? 0f : shaper.Shape(t).GetWidthInPoints(fontSize);
                 float height = string.IsNullOrEmpty(t) ? 0f : lineHeight;
-                var descent = shaper.GetDescentInPoints(fontSize);
 
                 var ticMarkX = GetAxisItemLeft(i);
                 double majorTickMarkWidth;
@@ -901,63 +880,11 @@ namespace EPPlusImageRenderer.Svg
                 }
 
                 var xPosStart = ticMarkX;
-                var xPosEnd = ticMarkX + majorTickMarkWidth;
-                //Note: Position puts text end at tickmark end
-                var xPosTextAtEnd = ticMarkX + majorTickMarkWidth - width;
                 var xPosToMiddle = ticMarkX + (majorTickMarkWidth / 2d);
 
-
                 var ticMarkY = GetAxisItemTop(i, width, height);
-                //Textbody already offsets with height of the text. Therefore -1
-                //so that 100 offset is 0 and positives and negatives from there 
-                var yLabelOffset = ((Axis.LabelOffset / 100d)-1) * Axis.Font.Size;
-
-                //ticMarkY += yLabelOffset;
 
                 double x, y;
-
-                if(i == 0)
-                {
-                    double rot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
-
-                    if (LabelOrientation == eTextOrientation.Diagonal)
-                    {
-                        if (rot == 0)
-                        {
-                            rot = -45;
-                        }
-                    }
-
-                    if (rot < 0)
-                    {
-                        var halfWidth = width / 2d;
-                        var halfHeight = height / 2d;
-
-                        var c2 = Math.Pow(halfWidth, 2) + Math.Pow(halfHeight, 2);
-                        var halfDiagonalToCorner = Math.Sqrt(c2);
-
-                        //We can count our top left as the end position from the center and thus a radius
-                        //We can get the width difference by
-                        //-45 means it should be equal to one we start in the bottom left when negative rot
-                        var cosAlt = -Math.Cos(MathHelper.Radians(rot + (180 + 45)));
-                        var distX = halfDiagonalToCorner * cosAlt;
-                        var diff = Math.Abs(distX - halfWidth);
-
-                        if (Chart.IsTypeBar())
-                        {
-                            x = xPosStart - diff;
-                            firstLabelAdjustment = -diff;
-                            firstLabelStartPosition = x;
-                        }
-                        else
-                        {
-                            x = xPosStart - diff;
-                            firstLabelAdjustment = -diff;
-                            firstLabelStartPosition = x;
-                        }
-                    }
-                }
-
                 double availableTextLength;
                 if (Axis.IsVertical || AutoAxisType==eAxisType.Val)
                 {
@@ -971,7 +898,8 @@ namespace EPPlusImageRenderer.Svg
                     }
                     else
                     {
-                        availableTextLength = majorTickMarkWidth;
+                        //A label owns the slots of the labels skipped after it.
+                        availableTextLength = width + LeftMargin + RightMargin;
                     }
                 }
 
@@ -1007,152 +935,22 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    double rot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
-
-                    if(LabelOrientation == eTextOrientation.Diagonal)
+                    var rot = GetLabelRotation();
+                    if (Axis.IsVertical)
                     {
-                        if(rot == 0)
-                        {
-                            rot = -45;
-                        }
-                    }
-
-                    if (rot == 90 || rot == -90 || LabelOrientation == eTextOrientation.Vertical)
-                    {
-                        if (Axis.IsVertical == false)
-                        {
-                            if (Axis.AxisType == eAxisType.Cat)
-                            {
-                                x = xPosToMiddle - (width / 2);
-                            }
-                            else
-                            {
-                                x = ticMarkX - (width / 2);
-                            }
-                            y = ticMarkY + descent;
-                        }
-                        else
-                        {
-                            x = ticMarkX;
-                            //Width becomes height post-rotation
-                            //We are currently pre-rotation.
-                            y = ticMarkY - (width / 2);
-                        }
+                        x = ticMarkX;
+                        //Width becomes height post-rotation. We are currently pre-rotation.
+                        y = ticMarkY - (width / 2);
                     }
                     else
                     {
-                        double cos = Math.Cos(MathHelper.Radians(rot));
-                        double sin = Math.Sin(MathHelper.Radians(rot));
-                        if (rot == 0)
+                        //Temporary position. PlaceRotatedLabel sets the final one once the box is wrapped and rotated.
+                        x = xPosStart;
+                        y = 0;
+                        //Excel does not wrap rotated labels to the slot width (see Epplus_Svg_Bar Axes|chart 22).
+                        if (rot != 90 && rot != -90 && width > majorTickMarkWidth)
                         {
-                            x = xPosToMiddle;
-                            if (Chart.IsTypeBar() || Axis.IsDate)
-                            {
-                                //Seems to put in the middle of the tickmark(ish)
-                                x = xPosStart - width/2d;
-                            }
-                        }
-                        else if (rot < 0 && Axis.ActualAxisPosition != eAxisPosition.Top)
-                        {
-                            var halfWidth = width / 2d;
-                            var halfHeight = height / 2d;
-
-                            var c2 = Math.Pow(halfWidth, 2) + Math.Pow(halfHeight, 2);
-                            var halfDiagonalToCorner = Math.Sqrt(c2);
-
-                            //We can count our top left as the end position from the center and thus a radius
-                            //We can get the width difference by
-                            //-45 means it should be equal to one we start in the bottom left when negative rot
-                            var cosAlt = -Math.Cos(MathHelper.Radians(rot + (180 + 45)));
-                            var distX = halfDiagonalToCorner * cosAlt;
-                            var diff = Math.Abs(distX - halfWidth);
-
-                            if (firstLabelAdjustment != 0 && i != 0)
-                            {
-                                if (Chart.IsTypeBar())
-                                {
-                                    x = xPosStart - width * cos;
-                                }
-                                else
-                                {
-                                    x = xPosToMiddle - width * cos + firstLabelAdjustment;
-                                }
-                            }
-                            else
-                            {
-                                if (Chart.IsTypeBar())
-                                {
-                                    x = xPosStart - width * cos;
-                                }
-                                else
-                                {
-                                    if (width > majorTickMarkWidth)
-                                    {
-                                        x = xPosStart - width * cos;
-                                        firstLabelAdjustment = -diff -halfWidth;
-                                    }
-                                    else
-                                    {
-                                        x = xPosStart - diff;
-                                    }
-                                }
-                            }
-
-                            if (width > majorTickMarkWidth)
-                            {
-                                // Wrapping may be undesireable in this case?
-                                // Excel appears to wrap when no rotation but never when rotated?
-                                //See Epplus_Svg_Bar Axes|chart 22 when this is not done it's wrapped even with the margins
-                                availableTextLength = width + RightMargin;
-                            }
-                        }
-                        else
-                        {
-                            x = xPosTextAtEnd;
-                            var halfWidth = width / 2d;
-                            var halfHeight = height / 2d;
-
-                            var c2 = Math.Pow(halfWidth, 2) + Math.Pow(halfHeight, 2);
-                            var halfDiagonalToCorner = Math.Sqrt(c2);
-
-                            //We can count our top left as the end position from the center and thus a radius
-                            //We can get the width difference by
-                            //-45 means it should be equal to one we start in the bottom right when positive rot
-                            var cosAlt = Math.Cos(MathHelper.Radians(-rot));
-                            var distX = halfDiagonalToCorner * cosAlt;
-                            var diff = Math.Abs(distX - halfWidth);
-
-                            x = xPosStart;
-
-                            if (width > majorTickMarkWidth)
-                            {
-                                //x = x - width * cos;
-
-                                // Wrapping may be undesireable in this case?
-                                //See Epplus_Svg_Bar Axes|chart 22 when this is not done it's wrapped even with the margins
-                                availableTextLength = width + RightMargin;
-                            }
-                            //if (width > majorTickMarkWidth)
-                            //{
-                            //    x = x + width * cos;
-                            //}
-                        }
-
-                        if (Axis.ActualAxisPosition == eAxisPosition.Bottom)
-                        {
-                            y = BottomMargin;
-                            //double cos = Math.Cos(MathHelper.Radians(rot));
-                            //double sin = Math.Sin(MathHelper.Radians(rot));
-
-                            //var halfHeight = height / 2;
-                            //var halfHeightAfterRot = Math.Abs(((width / 2) * sin));
-                            //var heightPastY = halfHeight - halfHeightAfterRot;
-
-                            //y = ticMarkY - heightPastY;
-                        }
-                        else
-                        {
-                            y = ticMarkY - TopMargin;
+                            availableTextLength = width + RightMargin;
                         }
                     }
                 }
@@ -1182,7 +980,6 @@ namespace EPPlusImageRenderer.Svg
 
                 foreach (var innerPara in tb.TextBody.Paragraphs)
                 {
-                    innerPara.AddAdditionalWrappingChars(new char[] { '-' });
                     //Trigger re-wrap
                     innerPara.HorizontalAlignment = TextAlignment.Center;
                 }
@@ -1200,43 +997,50 @@ namespace EPPlusImageRenderer.Svg
                     }
                 }
 
-                if (LabelOrientation == eTextOrientation.Custom)
+                //Size before rotation, used by PlaceRotatedLabel.
+                var unrotatedWidth = tb.Width;
+                var unrotatedHeight = tb.Height;
+                tb.InnerRotation = GetLabelRotation();
+
+                if (Axis.IsVertical == false && tb.InnerRotation != 0)
                 {
-                    tb.InnerRotation = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
+                    //Slot centre for category/date axes with Between, otherwise the tick mark (MidCat, value axes such as in bar charts).
+                    var anchorX = (IsCatAx() && IsDateAutoAxis == false && IsCrossBetween()) ? xPosToMiddle : xPosStart;
+                    PlaceRotatedLabel(tb, unrotatedWidth, unrotatedHeight, anchorX);
                 }
-                else if(LabelOrientation == eTextOrientation.Diagonal)
+                else
                 {
-                    if ((Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D) == 0)
+                    double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
+                    tb.AlignTopWithYPos();
+                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90))
                     {
-                        tb.InnerRotation = -45;
-                    }
-                    else
-                    {
-                        tb.InnerRotation = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
-                    }
-                }
-                else if (LabelOrientation == eTextOrientation.Vertical)
-                {
-                    if (Axis.TextBody.VerticalText == eTextVerticalType.EastAsianVertical)
-                    {
-                        tb.InnerRotation = 90;
-                    }
-                    else
-                    {
-                        tb.InnerRotation = -90;
+                        tb.AlignLeftWithXPos();
                     }
                 }
-
-                double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
-
-                tb.AlignTopWithYPos();
-
-                if (Axis.IsVertical && (adjRot == 90 || adjRot == -90))
+                
+                //Vertical category axis: centre on the category using the real height. GetAxisItemTop only knows one line,
+                //so wrapped labels (long bar-chart categories) would otherwise hang below the middle of their slot.
+                if (Axis.IsVertical && IsCatAx() && tb.InnerRotation == 0)
                 {
-                    tb.AlignLeftWithXPos();
+                    tb.Top = ticMarkY + height / 2 - tb.Height / 2;
                 }
 
-                tb.GetStyleBg().SetDrawingPropertiesFill(ChartRenderer.Theme, Axis.Fill, axisStyle?.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, DefaultFillColor);
+                //Horizontal axis, unrotated labels: start at the label gap from the edge nearest the plot area
+                //and extend away from it (rotated labels are placed by PlaceRotatedLabel).
+                if (Axis.IsVertical == false && tb.InnerRotation == 0)
+                {
+                    tb.Top = LabelsAbove ? Rectangle.Height - GetLabelGap() - tb.Height : GetLabelGap();
+                }
+
+                //Excel fills the whole label band behind diagonal/custom-angle labels, not each label (see ApplyLabelBandFill).
+                if (Axis.IsVertical == false && tb.InnerRotation != 0 && Math.Abs(tb.InnerRotation) != 90)
+                {
+                    FillLabelsAsBand = true;
+                }
+                else
+                {
+                    tb.GetStyleBg().SetDrawingPropertiesFill(ChartRenderer.Theme, Axis.Fill, axisStyle?.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, DefaultFillColor);
+                }
 
                 if (widest < tb.Width)
                 {
@@ -1247,8 +1051,6 @@ namespace EPPlusImageRenderer.Svg
                     highest = tb.Height;
                 }
 
-                currentWidth += tb.Width;
-
                 ret.Add(tb);
             }
             return ret;
@@ -1258,8 +1060,8 @@ namespace EPPlusImageRenderer.Svg
             widest = highest = 0;
             var axisStyle = GetAxisStyleEntry();
             var ret = new List<DrawingTextContainer>();
-            int labelSkip = Axis.AxisType == eAxisType.Cat ? (int)(Axis.MajorUnit ?? 1) : 1;
-            var heightFirstRow = Rectangle.Height - (lineHeight * AxisValuesMulti[0].Length - 1);
+            int labelSkip = LabelInterval;
+            var heightFirstRow = Rectangle.Height - (lineHeight * (AxisValuesMulti[0].Length - 1));
             var firstItem = (string[])AxisValuesMulti.First();
             var isTopRow = true;
             var heightAdd = 0D;
@@ -1271,7 +1073,7 @@ namespace EPPlusImageRenderer.Svg
                 DrawingTextContainer tb = null;
                 for (var i = 0; i < AxisValuesMulti.Count; i++)
                 {
-                    if (i % labelSkip != 0) continue;
+                    if (isTopRow && i % labelSkip != 0) continue;
                     var items = AxisValuesMulti[i];
 
                     if (isTopRow == false && i + 1 < AxisValuesMulti.Count && string.IsNullOrEmpty(AxisValuesMulti[i][j]))
@@ -1384,7 +1186,7 @@ namespace EPPlusImageRenderer.Svg
                                 x += (majorSize / 2) - (width / 2);
                                 break;
                             case eAxisLabelAlignment.Right:
-                                x += majorSize - tb.Width;
+                                x += majorSize - width;
                                 break;
                         }
                     }
@@ -1399,13 +1201,16 @@ namespace EPPlusImageRenderer.Svg
 
                     if (p != null)
                     {
-                        if (p.HorizontalAlignment != eTextAlignment.Center && Axis.AxisType != eAxisType.Val && (Axis.AxisPosition == eAxisPosition.Bottom || Axis.AxisPosition == eAxisPosition.Top))
-                        {
-                            //Horizontal axises are always center aligned visually
-                            //Should be broken out as input to ImportParagraph instead of changing the base item
-                            p.HorizontalAlignment = eTextAlignment.Center;
-                        }
                         tb.ImportParagraph(p, 0, t);
+                        if (Axis.AxisType != eAxisType.Val &&
+                            (Axis.AxisPosition == eAxisPosition.Bottom || Axis.AxisPosition == eAxisPosition.Top))
+                        {
+                            //Horizontal axes are always center aligned visually. Set on the rendered copy, never on the source paragraph.
+                            foreach (var innerPara in tb.TextBody.Paragraphs)
+                            {
+                                innerPara.HorizontalAlignment = TextAlignment.Center;
+                            }
+                        }
                     }
                     else
                     {
@@ -1441,8 +1246,7 @@ namespace EPPlusImageRenderer.Svg
         {
             var axisStyle = GetAxisStyleEntry();
             var ret = new List<DrawingTextContainer>();
-            int labelSkip = Axis.AxisType == eAxisType.Cat ? (int)(Axis.MajorUnit ?? 1) : 1;
-            var heightFirstRow = Rectangle.Height - (lineHeight * AxisValuesMulti[0].Length - 1);
+            int labelSkip = LabelInterval;
             var firstItem = (string[])AxisValuesMulti.First();
             var isTopRow = true;
             var isVertical = Axis.IsVertical;
@@ -1458,7 +1262,7 @@ namespace EPPlusImageRenderer.Svg
                 DrawingTextContainer tb = null;
                 for (var i = 0; i < AxisValuesMulti.Count; i++)
                 {
-                    if (i % labelSkip != 0) continue;
+                    if (isTopRow && i % labelSkip != 0) continue;
                     var items = AxisValuesMulti[i];
 
                     if (isTopRow == false && i + 1 < AxisValuesMulti.Count && string.IsNullOrEmpty(AxisValuesMulti[i][j]))
@@ -1500,12 +1304,6 @@ namespace EPPlusImageRenderer.Svg
 
                     if (p != null)
                     {
-                        if (p.HorizontalAlignment != eTextAlignment.Center && Axis.AxisType != eAxisType.Val && (Axis.AxisPosition == eAxisPosition.Bottom || Axis.AxisPosition == eAxisPosition.Top))
-                        {
-                            //Horizontal axises are always center aligned visually
-                            //Should be broken out as input to ImportParagraph instead of changing the base item
-                            p.HorizontalAlignment = eTextAlignment.Center;
-                        }
                         tb.ImportParagraph(p, 0, t);
                     }
                     else
@@ -1655,7 +1453,94 @@ namespace EPPlusImageRenderer.Svg
         {
             return Axis.AxisType == eAxisType.Cat || (Axis.AxisType == eAxisType.Date && IsDateScale==false);
         }
+        /// <summary>
+        /// True if categories are drawn between tick marks. A missing crossing axis is treated as Between,
+        /// matching GetAxisItemLeft, AddTickmarksLinear and GetPositionInPlotAreaLinear.
+        /// </summary>
+        private bool IsCrossBetween()
+        {
+            return Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.Between;
+        }
+        /// <summary>
+        /// The rotation of the axis labels in degrees, matching what is applied to InnerRotation.
+        /// </summary>
+        private double GetLabelRotation()
+        {
+            var rot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
+            switch (LabelOrientation)
+            {
+                case eTextOrientation.Diagonal:
+                    return rot == 0 ? -45 : rot;
+                case eTextOrientation.Vertical:
+                    return Axis.TextBody?.VerticalText == eTextVerticalType.EastAsianVertical ? 90 : -90;
+                case eTextOrientation.Custom:
+                    return rot;
+                default:
+                    return 0;
+            }
+        }
 
+        /// <summary>
+        /// Gap between the axis line and the labels. Category and date axes scale it by lblOffset (100 = default).
+        /// </summary>
+        private double GetLabelGap()
+        {
+            var baseGap = LabelsAbove ? TopMargin : BottomMargin;
+            if (AutoAxisType == eAxisType.Val) return baseGap;
+            return baseGap * Axis.LabelOffset / 100D;
+        }
+        /// <summary>
+        /// True when a horizontal axis draws its labels above the plot area. Follows tickLblPos (high/low),
+        /// so it can differ from ActualAxisPosition, which only gives the side of the axis line.
+        /// </summary>
+        private bool LabelsAbove => Axis.IsVertical == false && Axis.AxisTextboxPosition == eActualAxisPosition.Top;
+        /// <summary>
+        /// Positions a rotated label on a horizontal axis. The box rotates around its centre, so only the centre is set:
+        /// horizontally, the edge of the text nearest the axis lines up with anchorX;
+        /// vertically, the rotated bounding box starts at the label gap from the axis line.
+        /// </summary>
+        /// <param name="w">Width of the wrapped label before rotation.</param>
+        /// <param name="h">Height of the wrapped label before rotation.</param>
+        private void PlaceRotatedLabel(DrawingTextContainer tb, double w, double h, double anchorX)
+        {
+            var rad = MathHelper.Radians(tb.InnerRotation);
+            var cos = Math.Cos(rad);
+            var bboxHeight = w * Math.Abs(Math.Sin(rad)) + h * Math.Abs(cos);
+            var isTop = LabelsAbove;
+
+            //Text direction is (cos, sin) in screen coordinates. On a bottom axis, negative rotation reads upwards,
+            //so the end of the text is nearest the axis; positive rotation puts the start nearest. A top axis is the reverse.
+            var endIsNearest = (tb.InnerRotation < 0) != isTop;
+            var centerX = endIsNearest ? anchorX - (w / 2) * cos : anchorX + (w / 2) * cos;
+            var gap = GetLabelGap();
+            var centerY = isTop ? Rectangle.Height - gap - bboxHeight / 2 : gap + bboxHeight / 2;            
+            var bboxWidth = w * Math.Abs(cos) + h * Math.Abs(Math.Sin(rad));
+            LabelOverflowLeft = Math.Max(LabelOverflowLeft, -(centerX - bboxWidth / 2));
+
+            _bandLeft = Math.Min(_bandLeft, centerX - bboxWidth / 2);
+            _bandRight = Math.Max(_bandRight, centerX + bboxWidth / 2);
+            _bandTop = Math.Min(_bandTop, centerY - bboxHeight / 2);
+            _bandBottom = Math.Max(_bandBottom, centerY + bboxHeight / 2);
+
+            tb.Left = centerX - w / 2;
+            tb.Top = centerY - h / 2;
+        }
+        /// <summary>
+        /// Uses the axis rectangle as one filled band behind all diagonal/custom-angle labels, as Excel does.
+        /// Called when rendering, after ChartAxisTextBoxes has moved the rectangle into the label group,
+        /// where it is drawn before (beneath) the labels.
+        /// </summary>
+        internal void ApplyLabelBandFill()
+        {
+            if (FillLabelsAsBand == false || _bandRight <= _bandLeft) return;
+
+            Rectangle.Left = _bandLeft;
+            Rectangle.Width = _bandRight - _bandLeft;
+            //Only behind the labels: the gap between the axis line and the labels stays open, as in Excel.
+            Rectangle.Top = _bandTop;
+            Rectangle.Height = _bandBottom - _bandTop;
+            Rectangle.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, Axis.Fill, GetAxisStyleEntry()?.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, DefaultFillColor);
+        }
         private double GetAxisItemLeft(int i)
         {
             if (Axis.IsVertical)
@@ -1668,7 +1553,7 @@ namespace EPPlusImageRenderer.Svg
                 if (IsCatAx() && IsDateAutoAxis==false) //A text axis
                 {
                     double majorWidth;
-                    if (Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.Between)
+                    if (IsCrossBetween())
                     {
                         majorWidth = Rectangle.Width / count;
                     }
@@ -1677,6 +1562,11 @@ namespace EPPlusImageRenderer.Svg
                         majorWidth = Rectangle.Width / (count - 1);
                     }
                     var majorTickStartingPosition = majorWidth * i;
+                    if (Axis.Orientation == eAxisOrientation.MaxMin)
+                    {
+                        //Reversed: category 0 is at the right. Return the left edge of its slot (Between) or its tick (MidCat).
+                        majorTickStartingPosition = IsCrossBetween() ? Rectangle.Width - majorWidth * (i + 1) : Rectangle.Width - majorWidth * i;
+                    }
                     return majorTickStartingPosition;
                 }
                 else
@@ -1693,7 +1583,7 @@ namespace EPPlusImageRenderer.Svg
                     {
                         if (Axis.Orientation == eAxisOrientation.MinMax)
                         {
-                            if (IsDateAutoAxis || IsDateScale)
+                            if (IsCatAx())   
                             {
                                 majorWidth = Rectangle.Width * (v - Min) / (Max - Min + 1);
                             }
@@ -1731,7 +1621,7 @@ namespace EPPlusImageRenderer.Svg
                     case eTextOrientation.Diagonal:
                         return TopMargin;
                     default:
-                        return Rectangle.Height - height - TopMargin;
+                        return Rectangle.Height - height - GetLabelGap();
                 }
             }
             else if (Axis.ActualAxisPosition == eAxisPosition.Bottom)
@@ -1771,7 +1661,7 @@ namespace EPPlusImageRenderer.Svg
                         }
                         else if (Axis.LabelPosition == eTickLabelPosition.NextTo)
                         {
-                            return BottomMargin;
+                            return GetLabelGap();
                         }
                         else //TODO:Add support for hight.
                         {
@@ -1787,7 +1677,9 @@ namespace EPPlusImageRenderer.Svg
                 if (Axis.AxisType == eAxisType.Cat || Axis.AxisType == eAxisType.Date)
                 {
                     var majorHeight = Rectangle.Height / count;
-                    return majorHeight * (count - i) - ((majorHeight / 2) + height / 2);
+                    //Slot index counted from the top: normally category 0 is at the bottom, reversed (MaxMin) at the top.
+                    var slotFromTop = Axis.Orientation == eAxisOrientation.MaxMin ? i : count - 1 - i;
+                    return majorHeight * (slotFromTop + 0.5) - height / 2;
                 }
                 else
                 {
@@ -1900,7 +1792,7 @@ namespace EPPlusImageRenderer.Svg
                 if (AxisValues != null)
                 {
                     min = 1;
-                    if (Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.Between)
+                    if (IsCrossBetween())
                     {
                         max = AxisValues.Count;
                     }
@@ -2299,7 +2191,7 @@ namespace EPPlusImageRenderer.Svg
                 if (Axis.AxisType == eAxisType.Cat && IsDateAutoAxis == false)
                 {
                     double majorWidth = ChartRenderer.Plotarea.Rectangle.Width / Max;
-                    if (Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.Between)
+                    if (IsCrossBetween())
                     {
                         majorWidth = ChartRenderer.Plotarea.Rectangle.Width / Max;
                     }
@@ -2314,7 +2206,7 @@ namespace EPPlusImageRenderer.Svg
                     }
                     else
                     {
-                        if (Axis.CrossingAxis == null || Axis.CrossingAxis.CrossBetween == eCrossBetween.Between)
+                        if (IsCrossBetween())
                         {
                             return majorWidth * (val - 1) + (majorWidth / 2);
                         }

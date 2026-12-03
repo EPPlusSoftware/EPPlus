@@ -27,12 +27,12 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         public TextContainer(BoundingBox parent, RenderContext context) : base(parent)
         {
             _renderContext = context;
-            init();
+            Init();
         }
 
         public TextContainer(BoundingBox parent) : base(parent)
         {
-            init();
+            Init();
             TextBody = new SvgTextBodyRenderItem(_renderContext, _marginGroup, true);
             TextBody.MaxWidth = Parent.Size.X;
             TextBody.MaxHeight = Parent.Size.Y;
@@ -40,7 +40,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         public TextContainer(BoundingBox parent, double rotation) : base(parent, rotation)
         {
-            init();
+            Init();
         }
 
         //Currently there MUST be a parent or everything will nullref
@@ -51,7 +51,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         public TextContainer(BoundingBox parent, double rotation, Transform rotationPoint = null) : base(parent, rotation, rotationPoint)
         {
-            init();
+            Init();
         }
 
         /// <summary>
@@ -122,7 +122,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        private void init()
+        private void Init()
         {
             Name = "TextContainer";
 
@@ -131,8 +131,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _innerGroup.Name = "innerGroup/Position adjust";
 
             bgFillRect = new RectRenderItem(_innerGroup);
-            bgFillRect.Style.FillColor = "GoldenRod";
-            bgFillRect.Style.FillOpacity = 0.2d;
+            //No background unless the owner sets one (e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
+            bgFillRect.Style.FillColor = "none";
 
             _rotationGroup = new GroupRenderItem(_innerGroup);
             _rotationGroup.Name = "Rotation";
@@ -145,7 +145,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             marginGroupFill.Style.FillOpacity = 0d;
             marginGroupFill.Name = "MarginGroupFill";
             
-
             ptOnCircle.Width = 2.5d;
             ptOnCircle.Height = 2.5d;
             ptOnCircle.Style.FillColor = "green";

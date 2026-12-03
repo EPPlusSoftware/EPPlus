@@ -129,42 +129,14 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetPlotAreaWidth(RectRenderItem rect)
         {
-            var rightActualAxis = GetAxisActualByPosition(eActualAxisPosition.Right, 0);
-            var rightSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Right, 1);
             var lp = ChartRenderer.Chart.Legend?.Position;
             var right = ((lp == eLegendPosition.Right || lp == eLegendPosition.TopRight) && ChartRenderer.Legend != null && ChartRenderer.Legend.Overlay==false ?
                         ChartRenderer.ChartArea.Rectangle.Width - ChartRenderer.Legend.Rectangle.Width - RightMargin :
                         ChartRenderer.ChartArea.Rectangle.Width - RightMargin);
 
-            var leftAxis = GetAxisActualByPosition(eActualAxisPosition.Left, 0);
-            var leftSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Left, 1);
-            var left = (leftAxis?.Rectangle?.Width ?? 0D) + ((leftAxis?.Title?.Rectangle?.RotatedWidth ?? 0D) + (leftAxis?.Title?.LeftMargin ?? 0D)) + LeftMargin +
-                       (leftSecondAxis?.Rectangle?.Width ?? 0D) + ((leftSecondAxis?.Title?.Rectangle?.RotatedWidth ?? 0D) + (leftSecondAxis?.Title?.LeftMargin ?? 0D)) +
-                       (leftAxis?.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D); 
-            if(lp==eLegendPosition.Left)
-            {
-                left += ChartRenderer.Legend.Rectangle.Width;
-            }
-            double rightAxisWidth;
-            if (rightActualAxis == null)
-            {
-                var rightAxis = GetAxisByPosition(eAxisPosition.Right);
-                if (rightAxis == null)
-                {
-                    rightAxisWidth = (rightSecondAxis?.Rectangle?.Width ?? 0D);
-                }
-                else
-                {
-                    rightAxisWidth = (rightAxis.Title?.TextBox.GetActualWidth() ?? 0D) + (rightAxis.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D) + (rightSecondAxis?.Rectangle?.Width ?? 0D);
-                }
-            }
-            else
-            {
-                rightAxisWidth = (rightActualAxis.Title?.TextBox.GetActualWidth() ?? 0D);
-                rightAxisWidth += (rightActualAxis.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D);
-                rightAxisWidth += (rightActualAxis.Rectangle?.Width + rightActualAxis?.RightMargin ?? 0D);
-                rightAxisWidth += (rightSecondAxis?.Rectangle?.Width + rightSecondAxis?.RightMargin ?? 0D);
-            }
+            //The left edge the plot area actually got (GetPlotAreaLeft): includes the legend, the left axes and the rotated-label overflow.
+            var left = rect.GlobalLeft;
+            var rightAxisWidth = GetVerticalAxesSpace(eActualAxisPosition.Right);
 
             if (ChartRenderer.HorizontalAxis != null && ChartRenderer.HorizontalAxis.AxisValues != null)
             {
@@ -202,43 +174,17 @@ namespace EPPlusImageRenderer.Svg
                 left += ChartRenderer.Legend.Rectangle.Width + ChartRenderer.Legend.RightMargin;
             }
 
-            var leftAxis = GetAxisActualByPosition(eActualAxisPosition.Left, 0);
-            var leftSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Left,1);
-            if (leftAxis == null)
+            left += GetVerticalAxesSpace(eActualAxisPosition.Left);
+            if (ChartRenderer.HasDataTable)
             {
-                leftAxis = GetAxisByPosition(eAxisPosition.Left);
-                left += leftAxis?.Title?.TextBox.WidthRotated ?? 0D;
+                var fc = ChartRenderer.DataTable.GetLegendColWidth() + LeftMargin + ChartRenderer.DataTable.RightMargin;
+                if (fc > left) left = fc;
             }
-            else
-            {
-                if (leftAxis.Title!=null && leftAxis.Title.Overlay==false)
-                {
-                    left += leftAxis.Title.TextBox.GetActualWidth();
-                }
-                if (leftAxis.Rectangle != null)
-                {
-                    left += (leftAxis.Rectangle?.Width ?? 0) + 1.5;
-                }
 
-                if (leftAxis.DisplayUnitTitle != null)
-                {
-                    left += leftAxis.DisplayUnitTitle.TextBox.GetActualWidth();
-                }
-
-                if (leftSecondAxis!=null)
-                {
-                    left += leftSecondAxis.Rectangle.Width;
-                }
-                if(ChartRenderer.HasDataTable)
-                {
-                    var fc = ChartRenderer.DataTable.GetLegendColWidth() + LeftMargin + ChartRenderer.DataTable.RightMargin;
-                    if(fc>left)
-                    {
-                        left = fc;
-                    }
-                }
-            }
-            return left;
+            //Rotated bottom/top labels may reach left of the axis start; keep them inside the chart area.
+            var hAxisOverflow = Math.Max(ChartRenderer.HorizontalAxis?.LabelOverflowLeft ?? 0D,
+                                         ChartRenderer.SecondHorizontalAxis?.LabelOverflowLeft ?? 0D);
+            return Math.Max(left, LeftMargin + hAxisOverflow);
         }
         private double GetPlotAreaTop()
         {
@@ -258,7 +204,34 @@ namespace EPPlusImageRenderer.Svg
 
             return (Chart.Legend?.Position == eLegendPosition.Top ? ChartRenderer.Legend.GetBottomOverlay(0) : ChartRenderer.Title?.GetBottomOverlay(TopMargin) ?? TopMargin) + haHeight;
         }
-
+        /// <summary>
+        /// Space needed beside the plot area on the left or right: the label columns drawn on that side
+        /// (AxisTextboxPosition, so tickLblPos high/low is respected), the gap between stacked columns,
+        /// and the axis titles drawn on that side (AxisPosition, as PlaceVerticalAxisTitle uses).
+        /// </summary>
+        private double GetVerticalAxesSpace(eActualAxisPosition side)
+        {
+            var titleSide = side == eActualAxisPosition.Left ? eAxisPosition.Left : eAxisPosition.Right;
+            double space = 0;
+            int columns = 0;
+            foreach (var ax in new[] { ChartRenderer.VerticalAxis, ChartRenderer.SecondVerticalAxis })
+            {
+                if (ax == null) continue;
+                if (ax.Axis.Deleted == false && ax.Rectangle != null && ax.Axis.LabelPosition != eTickLabelPosition.None &&
+                    ax.Axis.AxisTextboxPosition == side)
+                {
+                    if (columns > 0) space += ax.LeftMargin;   //Gap between stacked columns, see AddTickmarksAndValues.
+                    space += ax.Rectangle.Width;
+                    columns++;
+                    if (ax.DisplayUnitTitle != null) space += ax.DisplayUnitTitle.TextBox.GetActualWidth();
+                }
+                if (ax.Title != null && ax.Title.Overlay == false && ax.Axis.AxisPosition == titleSide)
+                {
+                    space += ax.Title.TextBox.GetActualWidth() + 1.5;
+                }
+            }
+            return space;
+        }
         private ChartAxisRenderer GetAxisActualByPosition(eActualAxisPosition pos, int index)
         {
             if (ChartRenderer.HorizontalAxis != null && ChartRenderer.HorizontalAxis.Axis.AxisTextboxPosition == pos)

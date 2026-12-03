@@ -370,7 +370,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             if (ax.TextBody.Rotation.HasValue == false)
             {
                 //Get interval for maximum width with vertical text.
-                while(lockedInterval==false && FitAsVerticalDiagonalText(min, max, interval, unit, textHeight, textHeight * 0.3, plotAreaWidth) == false)
+                while(lockedInterval==false && CanGrowInterval(interval, plotAreaWidth) && FitAsVerticalDiagonalText(min, max, interval, unit, textHeight, textHeight * 0.3, plotAreaWidth) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                 }
@@ -427,7 +427,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 var width = textWidth * cos + textHeight * sin;
 
                 //Get interval for maximum width with vertical text.
-                while(lockedInterval == false && FitAsVerticalDiagonalText(min, max, interval, unit, width, width * 0.3, plotAreaWidth) == false)
+                while(lockedInterval == false && CanGrowInterval(interval, plotAreaWidth) && FitAsVerticalDiagonalText(min, max, interval, unit, width, width * 0.3, plotAreaWidth) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                 }
@@ -667,7 +667,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                     axis_max = max;
                 }
                 //Get interval for maximum width with vertical text.
-                while (FitAsVerticalDiagonalText(axis_min, axis_max, interval, unit, textHeight, textHeight * 0.3, widthOrHeight) == false)
+                while (CanGrowInterval(interval, widthOrHeight) && FitAsVerticalDiagonalText(axis_min, axis_max, interval, unit, textHeight, textHeight * 0.3, widthOrHeight) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                     double days;
@@ -704,6 +704,16 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 Max = max,
                 TextOrientation = eTextOrientation.Horizontal
             };
+        }
+        private const int MaxIntervalSearch = 1000;
+
+        /// <summary>
+        /// Stops the interval search when the plot area has no room, or the interval would
+        /// make dates overflow (AddYears beyond year 9999).
+        /// </summary>
+        private static bool CanGrowInterval(int interval, double plotAreaSize)
+        {
+            return plotAreaSize > 0 && interval < MaxIntervalSearch;
         }
     }
 }
