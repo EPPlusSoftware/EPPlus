@@ -12,6 +12,7 @@
   09/07/2026         EPPlus Software AB           Pen-relative, additive mark offsets
   09/07/2026         EPPlus Software AB           Filter by ScriptList/LangSys, not just tag
   12/04/2026         EPPlus Software AB           Active subtables resolved once per script, marks prefiltered
+  12/04/2026         EPPlus Software AB           Positioned mark written back, ShapedGlyph is a struct
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Scripts;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
@@ -97,8 +98,10 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                 // Try each subtable reachable from the active script until we find positioning
                 foreach (var subtable in activeSubtables)
                 {
-                    if (TryPositionMark(subtable, baseGlyph, markGlyph))
+                    if (TryPositionMark(subtable, baseGlyph, ref markGlyph))
                     {
+                        // ShapedGlyph is a value type: store the positioned copy.
+                        glyphs[i] = markGlyph;
                         break;
                     }
                 }
@@ -187,7 +190,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
         private bool TryPositionMark(
             MarkToBaseSubTableFormat1 subtable,
             ShapedGlyph baseGlyph,
-            ShapedGlyph markGlyph)
+            ref ShapedGlyph markGlyph)
         {
             // Check if base glyph is in base coverage
             int baseIndex = subtable.BaseCoverage?.GetGlyphIndex(baseGlyph.GlyphId) ?? -1;
