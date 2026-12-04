@@ -11,6 +11,7 @@
   01/15/2025         EPPlus Software AB           Initial implementation
   01/24/2026         EPPlus Software AB           Optimized to struct (79% memory reduction)
   01/31/2026         EPPlus Software AB           Added BaseAdvance for kerning optimization
+  12/04/2026         EPPlus Software AB           Struct instead of class, FontId is a field
  *************************************************************************************************/
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -20,10 +21,19 @@ namespace OfficeOpenXml.Interfaces.Fonts
     /// <summary>
     /// Represents a shaped glyph with positioning information.
     /// All measurements are in font units (not PDF points or pixels).
-    /// OPTIMIZED: Changed to struct for 79% memory reduction (56 bytes → 12 bytes).
     /// </summary>
+    /// <remarks>
+    /// A 16 byte value type, so an array of shaped glyphs is one allocation instead of one object
+    /// per glyph. Because it is a value type, reading an element from a list or array gives a copy:
+    /// to change a glyph, change the copy and assign it back
+    /// (<c>var g = glyphs[i]; g.XAdvance += kern; glyphs[i] = g;</c>). Array elements can also be
+    /// changed in place (<c>array[i].XAdvance += kern;</c>).
+    /// <c>new ShapedGlyph()</c> sets <see cref="CharCount"/> to 1, but <c>default(ShapedGlyph)</c>
+    /// and the elements of a new array have every field set to 0.
+    /// </remarks>
     [DebuggerDisplay("GlyphId: {GlyphId}, XAdvance: {XAdvance}, BaseAdvance: {BaseAdvance}, CharCount: {CharCount}")]
-    public class ShapedGlyph
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ShapedGlyph
     {
         /// <summary>
         /// The glyph ID in the font.
@@ -84,14 +94,11 @@ namespace OfficeOpenXml.Interfaces.Fonts
         public byte CharCount;
 
         /// <summary>
-        /// Reserved byte for future use and perfect alignment.
+        /// Index of the font the glyph comes from: 0 = primary, 1+ = fallbacks.
         /// </summary>
-        public byte Reserved;
+        public byte FontId;
 
-        // Total size: 16 bytes (perfectly aligned for 64-bit systems)
-        // Previous version (without BaseAdvance): 14 bytes
-        // Memory cost: +2 bytes per glyph (+14% increase)
-        // Performance gain: 8-10x faster PDF kerning rendering
+        // Total size: 16 bytes.
 
         /// <summary>
         /// Gets the kerning adjustment applied to this glyph.
@@ -99,10 +106,6 @@ namespace OfficeOpenXml.Interfaces.Fonts
         /// </summary>
         public short Kerning => (short)(XAdvance - BaseAdvance);
 
-        /// <summary>
-        /// 0 = primary, 1+ = fallbacks
-        /// </summary>
-        public byte FontId { get; set; }
         /// <summary>
         /// Creates a new shaped glyph with specified glyph ID and advance width.
         /// Other fields are initialized to default values.
@@ -117,7 +120,7 @@ namespace OfficeOpenXml.Interfaces.Fonts
             YOffset = 0;
             ClusterIndex = 0;
             CharCount = 1;
-            Reserved = 0;
+            FontId = 0;
         }
 
         /// <summary>
@@ -134,7 +137,7 @@ namespace OfficeOpenXml.Interfaces.Fonts
             YOffset = 0;
             ClusterIndex = clusterIndex;
             CharCount = charCount;
-            Reserved = 0;
+            FontId = 0;
         }
 
         /// <summary>
@@ -151,7 +154,7 @@ namespace OfficeOpenXml.Interfaces.Fonts
             YOffset = yOffset;
             ClusterIndex = clusterIndex;
             CharCount = charCount;
-            Reserved = 0;
+            FontId = 0;
         }
 
         /// <summary>

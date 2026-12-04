@@ -63,21 +63,19 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
                     return null;
             }
 
-            // Read class matrix
+            // Read class matrix. Cells with equal values share one PairValueRecord: the matrix has
+            // one cell per class pair, but only a few distinct values (most cells are zero).
             table.ClassMatrix = new PairValueRecord[table.Class1Count, table.Class2Count];
+            var pool = new ValueRecordPool();
 
             for (int i = 0; i < table.Class1Count; i++)
             {
                 for (int j = 0; j < table.Class2Count; j++)
                 {
-                    var value1 = ValueRecord.Read(_reader, table.ValueFormat1);
-                    var value2 = ValueRecord.Read(_reader, table.ValueFormat2);
+                    var value1 = pool.Read(_reader, table.ValueFormat1);
+                    var value2 = pool.Read(_reader, table.ValueFormat2);
 
-                    table.ClassMatrix[i, j] = new PairValueRecord
-                    {
-                        Value1 = value1,
-                        Value2 = value2
-                    };
+                    table.ClassMatrix[i, j] = pool.GetPair(value1, value2);
                 }
             }
 

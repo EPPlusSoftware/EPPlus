@@ -34,6 +34,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         internal string LicenseType;
         internal string LicenseHolder;
         internal string Author;
+        internal DateTime ExportTime;
 
         public PdfInfoObject(int objectNumber, PdfDocumentSettings documentSettings, int version = 0) : base(objectNumber, version)
         {
@@ -41,11 +42,12 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             Author = documentSettings.Author;
             LicenseType = documentSettings.LicenseType;
             LicenseHolder = documentSettings.LicenseHolder;
+            ExportTime = documentSettings.ExportTime == default(DateTime) ? DateTime.Now : documentSettings.ExportTime;
         }
 
         private string Body()
         {
-            DateTime now = DateTime.Now;
+            DateTime now = ExportTime;
             TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(now);
             string sign = offset < TimeSpan.Zero ? "-" : "+";
             offset = offset.Duration();
