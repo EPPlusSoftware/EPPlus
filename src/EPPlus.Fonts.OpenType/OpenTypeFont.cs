@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/04/2026         EPPlus Software AB           English name lookup in one pass without allocating
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.FontValidation;
 using EPPlus.Fonts.OpenType.Integration;
@@ -612,44 +613,52 @@ namespace EPPlus.Fonts.OpenType
 
         private string GetNameString(NameRecordTypes recordType)
         {
-            // Priority 1: Windows English (Platform 3, Language 0x0409)
-            var windowsEnglish = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 3 &&
-                x.languageID == 0x0409 &&
-                x.RecordType == recordType);
+            // One pass over the records, without allocating. For each priority the FIRST record
+            // that matches it is used, and its name only if not empty; otherwise the next priority
+            // is tried:
+            //   1. Windows English (platform 3, language 0x0409)
+            //   2. Mac English (platform 1, language 0)
+            //   3. Unicode English (platform 0, language 0)
+            //   4. Any Windows record (platform 3)
+            //   5. Any record, even with an empty name
+            NameRecord windowsEnglish = null, macEnglish = null, unicodeEnglish = null, anyWindows = null, any = null;
+            var records = NameTable.NameRecords;
+            for (int i = 0; i < records.Length; i++)
+            {
+                var record = records[i];
+                if (record.RecordType != recordType)
+                    continue;
+
+                if (any == null)
+                    any = record;
+
+                if (record.platformId == 3)
+                {
+                    if (anyWindows == null)
+                        anyWindows = record;
+                    if (windowsEnglish == null && record.languageID == 0x0409)
+                        windowsEnglish = record;
+                }
+                else if (record.platformId == 1)
+                {
+                    if (macEnglish == null && record.languageID == 0)
+                        macEnglish = record;
+                }
+                else if (record.platformId == 0)
+                {
+                    if (unicodeEnglish == null && record.languageID == 0)
+                        unicodeEnglish = record;
+                }
+            }
 
             if (windowsEnglish != null && !string.IsNullOrEmpty(windowsEnglish.Name))
                 return windowsEnglish.Name;
-
-            // Priority 2: Mac English (Platform 1, Language 0)
-            var macEnglish = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 1 &&
-                x.languageID == 0 &&
-                x.RecordType == recordType);
-
             if (macEnglish != null && !string.IsNullOrEmpty(macEnglish.Name))
                 return macEnglish.Name;
-
-            // Priority 3: Unicode English (Platform 0, Language 0)
-            var unicodeEnglish = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 0 &&
-                x.languageID == 0 &&
-                x.RecordType == recordType);
-
             if (unicodeEnglish != null && !string.IsNullOrEmpty(unicodeEnglish.Name))
                 return unicodeEnglish.Name;
-
-            // Priority 4: ANY Windows record of this type (fallback)
-            var anyWindows = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 3 &&
-                x.RecordType == recordType);
-
             if (anyWindows != null && !string.IsNullOrEmpty(anyWindows.Name))
                 return anyWindows.Name;
-
-            // Priority 5: ANY record of this type (last resort)
-            var any = NameTable.NameRecords.FirstOrDefault(x =>
-                x.RecordType == recordType);
 
             return any?.Name ?? string.Empty;
         }
