@@ -9,6 +9,7 @@ using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Utils.DateUtils;
+using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
@@ -195,6 +196,42 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 {
                     return false;
                 }
+            }
+            return true;
+        }
+        /// <summary>
+        /// The label text as shown: numeric categories (e.g. counted 1..n) are formatted with the axis number format.
+        /// </summary>
+        private static string GetLabelText(object v, AxisOptions options)
+        {
+            if (v == null) return "";
+            if (v is string s) return s;
+            var nf = options.Axis.FormatTranslator;
+            return nf == null ? v.ToString() : ValueToTextHandler.FormatValue(v, false, nf, null, out _);
+        }
+
+        /// <summary>
+        /// Excel wraps horizontal text-category labels after a space or hyphen, as many lines as needed,
+        /// as long as every word fits the slot. Only when a word doesn't fit are the labels rotated.
+        /// </summary>
+        private static bool FitAsWrappedHorizontalText(List<object> labels, int interval, ITextShaper shaper, float fontSize, double plotAreaWidth)
+        {
+            var slotWidth = plotAreaWidth * interval / labels.Count - fontSize * 0.1;
+            for (int i = 0; i < labels.Count; i += interval)
+            {
+                if (WordsFitWidth(labels[i]?.ToString() ?? "", shaper, fontSize, slotWidth) == false) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// True if every word, split after spaces and hyphens with the break character kept on the word, fits within maxWidth.
+        /// </summary>
+        private static bool WordsFitWidth(string text, ITextShaper shaper, float fontSize, double maxWidth)
+        {
+            foreach (var part in System.Text.RegularExpressions.Regex.Split(text, @"(?<=[ \-])"))
+            {
+                if (part.Length > 0 && GetTextWidth(shaper, part.TrimEnd(), fontSize) > maxWidth) return false;
             }
             return true;
         }

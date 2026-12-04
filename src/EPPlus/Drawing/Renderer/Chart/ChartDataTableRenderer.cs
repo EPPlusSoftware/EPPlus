@@ -387,14 +387,14 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var ret = new List<DrawingTextBody>();
             if (string.IsNullOrEmpty(serie.Series)==false)
             {
-                var a = new ExcelAddressBase(serie.Series);
+                var a = new ExcelAddressBase(serie.Series);                
                 ExcelWorksheet ws;
                 if(string.IsNullOrEmpty(a.WorkSheetName))
                 {
                     ws = svgChart.Chart.WorkSheet;
                 }
                 else
-                {
+                {   
                     ws = svgChart.Chart.WorkSheet.Workbook.Worksheets[a.WorkSheetName];
                 }
                 if (ws != null)

@@ -11,6 +11,7 @@ using OfficeOpenXml.DigitalSignatures;
 using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.Database;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Finance;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
@@ -71,29 +72,30 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         {
             if (chartType.DropLine == null) return;
             _dropLines=new List<LineRenderItem>();
-            for (var j = 0; j < coords[0].Count; j++)
+            var categories = GetPointsByCategory(coords);
+
+            var n = 1;
+            foreach (var category in categories)
             {
-                var x = coords[0][j].Left;
-                var y = coords[0][j].Top;
-                for (var i = 1; i < coords.Count; i++)
-                {
-                    if (y > coords[i][j].Top)
-                    {
-                        y = coords[i][j].Top;
-                    }
-                }
+                var y = category.Max(x => x.p.Top);
+
                 var catAxis = chartType.UseSecondaryAxis ? ChartRenderer.SecondHorizontalAxis : ChartRenderer.HorizontalAxis;
                 var valAxis = chartType.UseSecondaryAxis ? ChartRenderer.SecondVerticalAxis : ChartRenderer.VerticalAxis;
                 var yBottom = GetAxisBaseY(catAxis, valAxis);
                 var bb = ChartRenderer.Plotarea.Group;
+
+                var yTop = Math.Min(category.Min(x => x.p.Top), yBottom);      //Highest point, or the axis if all points are below it.
+                var yBottomEnd = Math.Max(category.Max(x => x.p.Top), yBottom); //Lowest point, or the axis if all points are above it.
+
                 var dl = new LineRenderItem(bb)
                 {
-                    X1 = x,
-                    X2 = x,
-                    Y1 = y,
-                    Y2 = yBottom,
+                    X1 = category.Key,
+                    X2 = category.Key,
+                    Y1 = yTop,
+                    Y2 = yBottomEnd,
                 };
-                dl.Name = $"DropLine {j / 2 + 1}";
+
+                dl.Name = $"DropLine {n++}";
                 //TODO: DropLines should actually use the "Other Lines" DefaultDrawingObject
                 dl.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, chartType.DropLine.Border, chartType.StyleManager.Style?.DropLine.BorderReference.Color, true, () => ChartRenderer.Theme.ColorScheme.Dark1.GetColor(), 0.75, DrawingRenderer.UserSpaceSettings.UserSpaceOnUse_Parent);
                 dl.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, chartType.DropLine.Effect);
@@ -101,6 +103,45 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 _dropLines.Add(dl);
             }
         }
+        List<LineRenderItem> _highLowLines = null;
+        private void CreateHighLowLines(ExcelLineChart chartType, List<List<BoundingBox>> coords)
+        {
+            if (chartType.HighLowLine == null || coords.Count < 2) return;
+            _highLowLines = new List<LineRenderItem>();
+            var categories = GetPointsByCategory(coords);
+
+            var n = 1;
+            foreach (var category in categories)
+            {
+                //A line needs values from at least two series in the group; one series alone never gets a high-low line.
+                if (category.Select(x => x.serieIndex).Distinct().Count() < 2) continue;
+
+                var yLow = category.Max(x => x.p.Top);
+                var yHigh = category.Min(x => x.p.Top);
+                var hll = new LineRenderItem(ChartRenderer.Plotarea.Group)
+                {
+                    X1 = category.Key,
+                    X2 = category.Key,
+                    Y1 = yLow,
+                    Y2 = yHigh,
+                };
+                hll.Name = $"HighLowLine {n++}";
+                //TODO: DropLines should actually use the "Other Lines" DefaultDrawingObject
+                hll.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, chartType.HighLowLine.Border, chartType.StyleManager.Style?.HighLowLine.BorderReference.Color, true, () => ChartRenderer.Theme.ColorScheme.Dark1.GetColor(), 0.75, DrawingRenderer.UserSpaceSettings.UserSpaceOnUse_Parent);
+                hll.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, chartType.HighLowLine.Effect);
+
+                _highLowLines.Add(hll);
+            }
+        }
+
+        private static IOrderedEnumerable<IGrouping<double, (int serieIndex, BoundingBox p)>> GetPointsByCategory(List<List<BoundingBox>> coords)
+        {
+            return coords.SelectMany((points, serieIndex) => points.Select(p => (serieIndex, p)))
+                                   .Where(x => double.IsNaN(x.p.Left) == false && double.IsNaN(x.p.Top) == false)
+                                   .GroupBy(x => Math.Round(x.p.Left, 3))
+                                   .OrderBy(g => g.Key);
+        }
+
         internal override int DrawSeries(int startSerie)
         {
             var lct = (ExcelLineChart)_chartType;
@@ -135,7 +176,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
 
             CreateDropLine(lct, coords);
-
+            CreateHighLowLines(lct, coords);
             //Append Trendline render items.
             foreach (var tr in Trendlines)
             {
@@ -359,7 +400,6 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             SeriesRenderItems.Add(linePath);
             SeriesRenderItems.AddRange(dataPointOverrides);
             SeriesRenderItems.AddRange(markerItems);
-            if(_dropLines!=null) SeriesRenderItems.AddRange(_dropLines);
             SeriesRenderItems.AddRange(errorBars);
         }
 

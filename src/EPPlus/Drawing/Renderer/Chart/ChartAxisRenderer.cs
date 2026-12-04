@@ -89,7 +89,7 @@ namespace EPPlusImageRenderer.Svg
 
             IsCount = isCount;
             IsNumeric = isNumeric;
-            IsDateAutoAxis = isDate;
+            IsDateAutoAxis = isDate && isCount == false;
             _isMulti = isMulti;
 
             if (sc.Chart.Series.Count == 0)
@@ -133,6 +133,13 @@ namespace EPPlusImageRenderer.Svg
 
             Min = min ?? 0D;
             Max = max ?? (Values.Count > 0 ? ConvertUtil.GetValueDouble(Values[Values.Count - 1], false, true) : 0D);
+            if (IsDateAutoAxis || IsDateScale)
+            {
+                _snapBaseUnit = null;   //The values can change between layout passes.
+                Min = SnapToBaseUnit(Min);
+                Max = SnapToBaseUnit(Max);
+            }
+
             MajorUnit = majorUnit ?? 1;
             LabelInterval = (AutoAxisType == eAxisType.Cat && IsCount == false) ? Math.Max(1, (int)(majorUnit ?? 1)) : 1;
             if (IsCatAx() && IsDateAutoAxis == false && IsCount == false)
@@ -886,9 +893,15 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    if(LabelOrientation == eTextOrientation.Vertical)
+                    if (LabelOrientation == eTextOrientation.Vertical)
                     {
                         availableTextLength = maxWidth;
+                    }
+                    else if (LabelOrientation == eTextOrientation.Horizontal && IsCatAx() && IsDateAutoAxis == false)
+                    {
+                        //Text categories wrap within their slot(s); the calculator only picks horizontal when every word fits.
+                        var slot = majorTickMarkWidth * labelSkip;
+                        availableTextLength = Math.Min(width + LeftMargin + RightMargin, slot);
                     }
                     else
                     {
@@ -974,9 +987,14 @@ namespace EPPlusImageRenderer.Svg
 
                 foreach (var innerPara in tb.TextBody.Paragraphs)
                 {
+                    if (LabelOrientation == eTextOrientation.Horizontal && IsCatAx() && IsDateAutoAxis == false)
+                    {
+                        innerPara.AddAdditionalWrappingChars(new[] { '-' });   //Excel also breaks category labels after a hyphen.
+                    }
                     //Trigger re-wrap
                     innerPara.HorizontalAlignment = TextAlignment.Center;
                 }
+
                 //calculate bounds
                 //Space-margin makes very close paragraphs look nicer
                 tb.TextBody.RecalculateParagraphs(true);
@@ -2127,6 +2145,7 @@ namespace EPPlusImageRenderer.Svg
         }
         internal double GetPositionInPlotarea(double val, bool startValue=false, double slotSize=1)
         {
+            val = SnapToBaseUnit(val);
             double pos;
             if (Axis.LogBase.HasValue)
             {
@@ -2579,7 +2598,27 @@ namespace EPPlusImageRenderer.Svg
                 }
             }
         }
-
+        eTimeUnit? _snapBaseUnit;
+        /// <summary>
+        /// Excel places a value on a date axis at the start of its base unit: the time of day is ignored for days,
+        /// the day for months, and the month for years. Points with the same date therefore share one position.
+        /// </summary>
+        private double SnapToBaseUnit(double val)
+        {
+            if (double.IsNaN(val) || (IsDateAutoAxis == false && IsDateScale == false)) return val;
+            if (_snapBaseUnit.HasValue == false) _snapBaseUnit = GetBaseUnit();
+            switch (_snapBaseUnit.Value)
+            {
+                case eTimeUnit.Months:
+                    var m = DateTime.FromOADate(val);
+                    return new DateTime(m.Year, m.Month, 1).ToOADate();
+                case eTimeUnit.Years:
+                    var y = DateTime.FromOADate(val);
+                    return new DateTime(y.Year, 1, 1).ToOADate();
+                default:
+                    return Math.Floor(val);
+            }
+        }
         internal eTimeUnit GetBaseUnit()
         {
             if (Axis.BaseTimeUnit.HasValue) return Axis.BaseTimeUnit.Value;
