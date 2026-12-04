@@ -16,6 +16,7 @@ using EPPlus.Export.Pdf.Settings;
 using EPPlus.Fonts.OpenType;
 using EPPlus.Fonts.OpenType.Integration;
 using EPPlus.Fonts.OpenType.Subsetting;
+using EPPlus.Fonts.OpenType.TextShaping;
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,6 +30,10 @@ namespace EPPlus.Export.Pdf.Resources
         internal readonly Dictionary<string, PdfShadingResource> Shadings = new Dictionary<string, PdfShadingResource>();
         internal readonly Dictionary<string, PdfImageResource> Images = new Dictionary<string, PdfImageResource>();
         internal Dictionary<FontKey, IFontProvider> ShapedProviders = new Dictionary<FontKey, IFontProvider>();
+        // Shapers and layout engines are reused within one export only. TextShaper keeps
+        // per-call state and is not thread-safe, so it must not be shared between exports.
+        private readonly Dictionary<IFontProvider, TextShaper> _shapers = new Dictionary<IFontProvider, TextShaper>();
+        private readonly Dictionary<IFontProvider, TextLayoutEngine> _layoutEngines = new Dictionary<IFontProvider, TextLayoutEngine>();
         private DocumentFontSubsetBuilder _subsetBuilder;
         private readonly Dictionary<string, FontKey> _requestedToKey = new Dictionary<string, FontKey>();
 
@@ -50,6 +55,35 @@ namespace EPPlus.Export.Pdf.Resources
             key = new FontKey(font.GetEnglishFontFamilyName(), font.NameTable.GetSubfamilyEnum());
             _requestedToKey[cacheKey] = key;
             return key;
+        }
+
+        /// <summary>
+        /// Returns the shaper for <paramref name="provider"/> in this export, creating it on first use.
+        /// </summary>
+        internal TextShaper GetShaper(IFontProvider provider)
+        {
+            TextShaper shaper;
+            if (!_shapers.TryGetValue(provider, out shaper))
+            {
+                shaper = new TextShaper(provider);
+                _shapers[provider] = shaper;
+            }
+            return shaper;
+        }
+
+        /// <summary>
+        /// Returns the layout engine for <paramref name="provider"/> in this export, built on the
+        /// export's shaper for that provider.
+        /// </summary>
+        internal TextLayoutEngine GetLayoutEngine(IFontProvider provider)
+        {
+            TextLayoutEngine layoutEngine;
+            if (!_layoutEngines.TryGetValue(provider, out layoutEngine))
+            {
+                layoutEngine = new TextLayoutEngine(GetShaper(provider));
+                _layoutEngines[provider] = layoutEngine;
+            }
+            return layoutEngine;
         }
 
         public void AddFont(PdfRenderSettings pageSettings, string fontName, FontSubFamily subFamily, string text)

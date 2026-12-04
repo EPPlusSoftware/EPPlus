@@ -11,6 +11,7 @@
   27/11/2025         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType;
+using System;
 using System.Collections.Generic;
 
 namespace EPPlus.Export.Pdf.Settings
@@ -33,6 +34,7 @@ namespace EPPlus.Export.Pdf.Settings
         internal string BookmarkNamePrefix;
         internal bool SuppressFormFieldDetection;
         internal PdfCompressionLevel CompressionLevel;
+        internal DateTime ExportTime;
 
         internal static PdfDocumentSettings From(PdfRenderSettings s)
         {
@@ -54,6 +56,7 @@ namespace EPPlus.Export.Pdf.Settings
                 BookmarkNamePrefix = s.BookmarkNamePrefix,
                 SuppressFormFieldDetection = s.SuppressFormFieldDetection,
                 CompressionLevel = s.CompressionLevel,
+                ExportTime = s.ExportTime,
             };
         }
 
