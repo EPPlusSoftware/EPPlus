@@ -1,5 +1,16 @@
-﻿using EPPlus.Fonts.OpenType.Tables.Kern;
-using System.Collections.Generic;
+﻿/*************************************************************************************************
+  Required Notice: Copyright (C) EPPlus Software AB.
+  This software is licensed under PolyForm Noncommercial License 1.0.0
+  and may only be used for noncommercial purposes
+  https://polyformproject.org/licenses/noncommercial/1.0.0/
+
+  A commercial license to use this software can be purchased at https://epplussoftware.com
+ *************************************************************************************************
+  Date               Author                       Change
+ *************************************************************************************************
+  12/04/2026         EPPlus Software AB           Pairs shared per font instead of copied per shaper
+ *************************************************************************************************/
+using EPPlus.Fonts.OpenType.Tables.Kern;
 
 namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
 {
@@ -9,77 +20,20 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
     /// </summary>
     internal class LegacyKerningProvider
     {
-        private readonly Dictionary<ulong, short> _kerningPairs;
+        // Shared by every shaper of the font; see KernTable.GetPairLookup.
+        private readonly KernPairLookup _pairs;
 
         public LegacyKerningProvider(KernTable kernTable)
         {
-            _kerningPairs = BuildKerningDictionary(kernTable);
+            _pairs = kernTable != null ? kernTable.GetPairLookup() : KernPairLookup.Empty;
         }
 
         /// <summary>
         /// Gets kerning adjustment for a glyph pair from kern table.
-        /// O(1) lookup via pre-built dictionary.
         /// </summary>
         public short GetKerning(ushort leftGlyph, ushort rightGlyph)
         {
-            ulong key = MakeKey(leftGlyph, rightGlyph);
-
-            if (_kerningPairs.TryGetValue(key, out short value))
-                return value;
-
-            return 0;
-        }
-
-        /// <summary>
-        /// Builds a dictionary of all kerning pairs from the kern table.
-        /// Called once during construction.
-        /// </summary>
-        private Dictionary<ulong, short> BuildKerningDictionary(KernTable kernTable)
-        {
-            var pairs = new Dictionary<ulong, short>();
-
-            if (kernTable?.SubTables == null)
-                return pairs;
-
-            foreach (var subtable in kernTable.SubTables)
-            {
-                // Only support Format 0 (horizontal kerning)
-                if (subtable.coverage.Format == 0 && subtable.Format0Subtable != null)
-                {
-                    AddPairsFromFormat0(pairs, subtable.Format0Subtable);
-                }
-            }
-
-            return pairs;
-        }
-
-        /// <summary>
-        /// Adds all kerning pairs from a Format 0 subtable to the dictionary.
-        /// </summary>
-        private void AddPairsFromFormat0(
-            Dictionary<ulong, short> pairs,
-            KernSubTableFormat0 format0)
-        {
-            if (format0.Pairs == null)
-                return;
-
-            foreach (var pair in format0.Pairs)
-            {
-                ulong key = MakeKey(pair.left, pair.right);
-
-                // Last value wins if duplicate keys
-                // (matches original behavior of returning first non-zero)
-                if (pair.value != 0)
-                {
-                    pairs[key] = pair.value;
-                }
-            }
-        }
-
-        private static ulong MakeKey(ushort leftGlyph, ushort rightGlyph)
-        {
-            // Combine two ushorts into one ulong for fast dictionary lookup
-            return ((ulong)leftGlyph << 16) | rightGlyph;
+            return _pairs.GetKerning(leftGlyph, rightGlyph);
         }
     }
 }
