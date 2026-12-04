@@ -1593,7 +1593,13 @@ namespace EPPlusImageRenderer.Svg
                     }
                     else
                     {
-                        if (Axis.Orientation == eAxisOrientation.MinMax)
+                        if (IsCatAx() && IsDateSlotAxis)
+                        {
+                            majorWidth = Axis.Orientation == eAxisOrientation.MinMax
+                                ? GetDateSlotPosition(v, Rectangle.Width, false)
+                                : Rectangle.Width - GetDateSlotPosition(v, Rectangle.Width, false);
+                        }
+                        else if (Axis.Orientation == eAxisOrientation.MinMax)
                         {
                             if (IsCatAx())   
                             {
@@ -2230,6 +2236,11 @@ namespace EPPlusImageRenderer.Svg
                         }
                     }
                 }
+                else if (IsDateSlotAxis)
+                {
+                    if (val < Min || val > Max) return double.NaN;
+                    return GetDateSlotPosition(val, ChartRenderer.Plotarea.Rectangle.Width, startValue);
+                }
                 else if ((AutoAxisType == eAxisType.Date) && IsDateScale == false)
                 {
                     if (val < Min || val > Max) return double.NaN;
@@ -2714,5 +2725,25 @@ namespace EPPlusImageRenderer.Svg
             }
             return GetPositionInPlotarea(cv);
         }
+        /// <summary>
+        /// Date axis drawn between tick marks: one slot per base unit, a value in the middle of its slot.
+        /// </summary>
+        private double GetDateSlotPosition(double val, double length, bool startValue)
+        {
+            var unit = GetBaseUnit();
+            var slot = ToDateSlot(val, unit) - ToDateSlot(Min, unit);
+            var slots = ToDateSlot(Max, unit) - ToDateSlot(Min, unit) + 1;
+            return (slot + (startValue ? 0D : 0.5D)) / slots * length;
+        }
+        private static double ToDateSlot(double oaDate, eTimeUnit unit)
+        {
+            switch (unit)
+            {
+                case eTimeUnit.Years: return DateTime.FromOADate(oaDate).Year;
+                case eTimeUnit.Months: var d = DateTime.FromOADate(oaDate); return d.Year * 12 + d.Month - 1;
+                default: return Math.Floor(oaDate);
+            }
+        }
+        private bool IsDateSlotAxis => (IsDateAutoAxis || IsDateScale) && Axis.AxisType != eAxisType.Val && IsCrossBetween();
     }
 }

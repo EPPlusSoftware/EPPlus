@@ -29,7 +29,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         List<List<object>> _xValues, _yValues;
 
         List<ChartSerieDataLabelRenderer> serieDataLabels = new List<ChartSerieDataLabelRenderer>();
-        List<List<BoundingBox>> dataPointsPerSerie = new List<List<BoundingBox>>();
+        List<List<BoundingBox>> dataPointsPerSerie = new List<List<BoundingBox>>();   //One entry per value index, null for blanks.
+        int _preSeriesIndex = 0;   //Drop lines, high-low lines and up-down bars are inserted before the series lines, in that order.
         internal override bool SupportsTrendlines => true;
         internal override bool SupportsErrorBars => true;
         internal override bool SupportsDataTable => true;
@@ -67,85 +68,163 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             CreateTrendlines(chartType, _xValues, _yValues);
             CreateErrorBars(chartType, _xValues, _yValues);
         }
-        List<LineRenderItem> _dropLines=null;
-        private void CreateDropLine(ExcelLineChart chartType, List<List<BoundingBox>> coords)
+        private void CreateDropLine(ExcelLineChart chartType)
         {
             if (chartType.DropLine == null) return;
-            _dropLines=new List<LineRenderItem>();
-            var categories = GetPointsByCategory(coords);
+            //Parent is the plot area rectangle, not a group, so the group is only added once, through SeriesRenderItems.
+            var dropLineGroup = new GroupRenderItem(ChartRenderer.Plotarea.Rectangle) { Name = "DropLines" };
+            GetAxes(chartType, out var catAx, out var valAx);
+            var yBottom = GetAxisBaseY(catAx, valAx);
 
             var n = 1;
-            foreach (var category in categories)
+            foreach (var category in GetPointsByCategory(dataPointsPerSerie))
             {
-                var y = category.Max(x => x.p.Top);
-
-                var catAxis = chartType.UseSecondaryAxis ? ChartRenderer.SecondHorizontalAxis : ChartRenderer.HorizontalAxis;
-                var valAxis = chartType.UseSecondaryAxis ? ChartRenderer.SecondVerticalAxis : ChartRenderer.VerticalAxis;
-                var yBottom = GetAxisBaseY(catAxis, valAxis);
-                var bb = ChartRenderer.Plotarea.Group;
-
                 var yTop = Math.Min(category.Min(x => x.p.Top), yBottom);      //Highest point, or the axis if all points are below it.
                 var yBottomEnd = Math.Max(category.Max(x => x.p.Top), yBottom); //Lowest point, or the axis if all points are above it.
 
-                var dl = new LineRenderItem(bb)
+                //Created with the group as parent, the line adds itself to the group.
+                var dl = new LineRenderItem(dropLineGroup)
                 {
                     X1 = category.Key,
                     X2 = category.Key,
                     Y1 = yTop,
                     Y2 = yBottomEnd,
                 };
-
                 dl.Name = $"DropLine {n++}";
                 //TODO: DropLines should actually use the "Other Lines" DefaultDrawingObject
                 dl.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, chartType.DropLine.Border, chartType.StyleManager.Style?.DropLine.BorderReference.Color, true, () => ChartRenderer.Theme.ColorScheme.Dark1.GetColor(), 0.75, DrawingRenderer.UserSpaceSettings.UserSpaceOnUse_Parent);
                 dl.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, chartType.DropLine.Effect);
-
-                _dropLines.Add(dl);
             }
+            SeriesRenderItems.Insert(_preSeriesIndex++, dropLineGroup);
         }
-        List<LineRenderItem> _highLowLines = null;
-        private void CreateHighLowLines(ExcelLineChart chartType, List<List<BoundingBox>> coords)
+
+        private void CreateHighLowLines(ExcelLineChart chartType)
         {
-            if (chartType.HighLowLine == null || coords.Count < 2) return;
-            _highLowLines = new List<LineRenderItem>();
-            var categories = GetPointsByCategory(coords);
+            if (chartType.HighLowLine == null || dataPointsPerSerie.Count < 2) return;
+            var highLowLinesGroup = new GroupRenderItem(ChartRenderer.Plotarea.Rectangle) { Name = "HighLowLines" };
 
             var n = 1;
-            foreach (var category in categories)
+            foreach (var category in GetPointsByCategory(dataPointsPerSerie))
             {
                 //A line needs values from at least two series in the group; one series alone never gets a high-low line.
                 if (category.Select(x => x.serieIndex).Distinct().Count() < 2) continue;
 
-                var yLow = category.Max(x => x.p.Top);
-                var yHigh = category.Min(x => x.p.Top);
-                var hll = new LineRenderItem(ChartRenderer.Plotarea.Group)
+                var hll = new LineRenderItem(highLowLinesGroup)
                 {
                     X1 = category.Key,
                     X2 = category.Key,
-                    Y1 = yLow,
-                    Y2 = yHigh,
+                    Y1 = category.Max(x => x.p.Top),   //Lowest value.
+                    Y2 = category.Min(x => x.p.Top),   //Highest value.
                 };
                 hll.Name = $"HighLowLine {n++}";
-                //TODO: DropLines should actually use the "Other Lines" DefaultDrawingObject
                 hll.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, chartType.HighLowLine.Border, chartType.StyleManager.Style?.HighLowLine.BorderReference.Color, true, () => ChartRenderer.Theme.ColorScheme.Dark1.GetColor(), 0.75, DrawingRenderer.UserSpaceSettings.UserSpaceOnUse_Parent);
                 hll.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, chartType.HighLowLine.Effect);
-
-                _highLowLines.Add(hll);
             }
+            SeriesRenderItems.Insert(_preSeriesIndex++, highLowLinesGroup);
         }
 
-        private static IOrderedEnumerable<IGrouping<double, (int serieIndex, BoundingBox p)>> GetPointsByCategory(List<List<BoundingBox>> coords)
+        private void CreateUpDownBars(ExcelLineChart chartType)
         {
-            return coords.SelectMany((points, serieIndex) => points.Select(p => (serieIndex, p)))
-                                   .Where(x => double.IsNaN(x.p.Left) == false && double.IsNaN(x.p.Top) == false)
-                                   .GroupBy(x => Math.Round(x.p.Left, 3))
-                                   .OrderBy(g => g.Key);
+            if (chartType.HasUpDownBars == false || dataPointsPerSerie.Count < 2) return;
+            var upDownBarsGroup = new GroupRenderItem(ChartRenderer.Plotarea.Rectangle) { Name = "UpDownBars" };
+
+            GetAxes(chartType, out var catAx, out _);
+            var gapWidth = chartType.UpDownBarGapWidth ?? 150D;    //Default 150% (CT_GapAmount).
+            var barWidth = GetCategorySlotWidth(catAx) / (1 + gapWidth / 100D);
+
+            //One bar per data point index, from the first series to the last. Series in between are ignored.
+            //Two points on the same date give two overlapping bars, as in Excel.
+            var firstSerie = dataPointsPerSerie[0];
+            var lastSerie = dataPointsPerSerie[dataPointsPerSerie.Count - 1];
+            var count = Math.Min(firstSerie.Count, lastSerie.Count);
+
+            var n = 1;
+            for (var j = 0; j < count; j++)
+            {
+                var first = firstSerie[j];
+                var last = lastSerie[j];
+                if (first == null || last == null) continue;   //Both the first and the last series need a value.
+
+                var isUp = last.Top <= first.Top;   //Smaller y = higher value. Equal values: check which style Excel uses.
+                var bar = isUp ? chartType.UpBar : chartType.DownBar;
+                var styleEntry = isUp ? chartType.StyleManager.Style?.UpBar : chartType.StyleManager.Style?.DownBar;
+                Color? defaultFill = isUp ? ChartRenderer.Theme.ColorScheme.Light1.GetColor() : ChartRenderer.Theme.ColorScheme.Dark1.GetColor();
+
+                var rect = new RectRenderItem(upDownBarsGroup)
+                {
+                    Left = first.Left - barWidth / 2,
+                    Top = Math.Min(first.Top, last.Top),
+                    Width = barWidth,
+                    Height = Math.Abs(first.Top - last.Top),
+                };
+                rect.Name = (isUp ? "UpBar " : "DownBar ") + n++;
+
+                if (bar == null || bar.Fill.IsEmpty)
+                {
+                    //No c:upBars/c:downBars element or no fill. Use the chart style, then the default color.
+                    rect.Style.SetDrawingPropertiesFillBasic(ChartRenderer.Theme, null, styleEntry?.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, defaultFill);
+                }
+                else
+                {
+                    rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, bar.Fill, styleEntry?.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, defaultFill);
+                }
+                rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, bar?.Border, styleEntry?.BorderReference.Color, true, () => ChartRenderer.Theme.ColorScheme.Dark1.GetColor(), 0.75, DrawingRenderer.UserSpaceSettings.UserSpaceOnUse_Parent);
+                if (bar != null)
+                {
+                    rect.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, bar.Effect);
+                }
+            }
+            SeriesRenderItems.Insert(_preSeriesIndex++, upDownBarsGroup);
+        }
+        private void GetAxes(ExcelLineChart chartType, out ChartAxisRenderer catAx, out ChartAxisRenderer valAx)
+        {
+            if (chartType.UseSecondaryAxis)
+            {
+                valAx = ChartRenderer.SecondVerticalAxis;
+                catAx = ChartRenderer.SecondHorizontalAxis;
+                if (catAx == null || (catAx.Axis.Deleted && catAx.Values == null))
+                {
+                    catAx = ChartRenderer.HorizontalAxis;
+                }
+            }
+            else
+            {
+                valAx = ChartRenderer.VerticalAxis;
+                catAx = ChartRenderer.HorizontalAxis;
+            }
+        }
+        /// <summary>
+        /// The width of one category: the distance between two categories on a text axis, one base unit on a date axis.
+        /// </summary>
+        private static double GetCategorySlotWidth(ChartAxisRenderer catAx)
+        {
+            if (catAx.IsDateAutoAxis || catAx.Axis.IsDate)
+            {
+                var d = DateTime.FromOADate(catAx.Min);
+                DateTime next;
+                switch (catAx.GetBaseUnit())
+                {
+                    case eTimeUnit.Years: next = d.AddYears(1); break;
+                    case eTimeUnit.Months: next = d.AddMonths(1); break;
+                    default: next = d.AddDays(1); break;
+                }
+                return Math.Abs(catAx.GetPositionInPlotarea(next.ToOADate()) - catAx.GetPositionInPlotarea(d.ToOADate()));
+            }
+            //Text axis: AddLine places category i at x = i + 1.
+            return Math.Abs(catAx.GetPositionInPlotarea(2D) - catAx.GetPositionInPlotarea(1D));
+        }
+        private static IOrderedEnumerable<IGrouping<double, (int serieIndex, BoundingBox p)>> GetPointsByCategory(List<List<BoundingBox>> points)
+        {
+            return points.SelectMany((serie, serieIndex) => serie.Select(p => (serieIndex, p)))
+                         .Where(x => x.p != null && double.IsNaN(x.p.Left) == false && double.IsNaN(x.p.Top) == false)
+                         .GroupBy(x => Math.Round(x.p.Left, 3))
+                         .OrderBy(g => g.Key);
         }
 
         internal override int DrawSeries(int startSerie)
         {
             var lct = (ExcelLineChart)_chartType;
-            var coords = new List<List<BoundingBox>>();
+            _preSeriesIndex = 0;
             for (var i = 0; i < _xValues.Count; i++)
             {
                 var xSerie = _xValues[i];
@@ -158,25 +237,25 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     serieDataLabels.Add(datalabel);
                 }
 
-
                 var dataPoints = new List<BoundingBox>();
-                coords.Add(dataPoints);
+                dataPointsPerSerie.Add(dataPoints);
 
                 AddLine(_chartType.As.Chart.LineChart, serie, xSerie, ySerie, dataPoints, i, startSerie);
-
-                dataPointsPerSerie.Add(dataPoints);
 
                 if (serie.HasDataLabel)
                 {
                     for (int j = 0; j < dataPoints.Count; j++)
                     {
-                        serieDataLabels[i].SetParentPoint(dataPoints[j], j);
+                        //j is the value index, so blanks no longer shift the labels after them.
+                        if (dataPoints[j] != null) serieDataLabels[i].SetParentPoint(dataPoints[j], j);
                     }
                 }
             }
 
-            CreateDropLine(lct, coords);
-            CreateHighLowLines(lct, coords);
+            CreateDropLine(lct);
+            CreateHighLowLines(lct);
+            CreateUpDownBars(lct);
+            
             //Append Trendline render items.
             foreach (var tr in Trendlines)
             {
@@ -323,20 +402,16 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 {
                     errorBars.AddRange(ErrorBars.GetErrorBarRenderItem(i, xAxis, yAxis, x, y, xPos, yPos));
                 }
-                if (hasMarker && yValues[i]!=null)
+                if (pt != null)
                 {
-                    SetMarker(serie, serie.Marker, dataPoints, markerItems, xPos, yPos, pt, startSerie+serieIndex);
+                    //Default values in excel, overridden by SetMarker if the point has a marker.
+                    pt.Width = 5;
+                    pt.Height = 5;
+                    pt.Name = $"Line_DataPoint{i}";
                 }
-                else
+                if (hasMarker && yValues[i] != null)
                 {
-                    if (pt != null)
-                    {
-                        //Default values in excel
-                        pt.Width = 5;
-                        pt.Height = 5;
-                        pt.Name = $"Line_DataPoint{dataPoints.Count}";
-                        dataPoints.Add(pt);
-                    }
+                    SetMarker(serie, serie.Marker, markerItems, xPos, yPos, pt, startSerie + serieIndex);
                 }
 
                 //Draw individual formatted lines between points, if the previous point has a different formatting than the current point.
@@ -353,13 +428,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     {
                         if(hasMarker==false)
                         {
-                            SetMarker(serie, dp.Marker, dataPoints, markerItems, xPos, yPos, pt, startSerie + i);
+                            SetMarker(serie, dp.Marker, markerItems, xPos, yPos, pt, startSerie + serieIndex);
                         }
                         else
                         {
                             var mi = markerItems[markerItems.Count - 1];
-                            markerItems[i].Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dp.Marker.Fill, chartType.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, null, serie.Index + startSerie, _totalDataPoints/6, chartType.Series.Count == 1));
-                            markerItems[i].Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, dp.Marker.Border, chartType.StyleManager.Style?.DataPointMarker.FillReference.Color, 
+                            mi.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dp.Marker.Fill, chartType.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, null, serie.Index + startSerie, _totalDataPoints/6, chartType.Series.Count == 1));
+                            mi.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, dp.Marker.Border, chartType.StyleManager.Style?.DataPointMarker.BorderReference.Color, 
                                 serie.Border.Fill.Style != eFillStyle.NoFill, 
                                 ()=> ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, null, serie.Index + startSerie, _totalDataPoints/6, true));
                         }
@@ -368,6 +443,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     lineDp.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, dp.Effect);
                     dataPointOverrides.Add(lineDp);
                 }
+                dataPoints.Add(pt);   //One entry per value index, null for blanks and #N/A.
             }
 
             if (serie.Smooth && coords.Count > 2)
@@ -474,7 +550,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
         }
 
-        private void SetMarker(ExcelLineChartSerie serie, ExcelChartMarker marker, List<BoundingBox> dataPoints, List<RenderItem> markerItems, double xPos, double yPos, BoundingBox pt, int index)
+        private void SetMarker(ExcelLineChartSerie serie, ExcelChartMarker marker, List<RenderItem> markerItems, double xPos, double yPos, BoundingBox pt, int index)
         {
             float mx = (float)xPos;
             float my = (float)yPos;
@@ -496,7 +572,6 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 pt.Width = ls.Width;
                 pt.Height = ls.Height;
-                dataPoints.Add(pt);
             }
         }
 
@@ -511,8 +586,6 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             SerieGroup.Name = "LineChart_SeriesItems";
 
             SeriesRenderItems.ForEach(x => SerieGroup.AddChildItem(x));
-
-            //ChartRenderer.Plotarea.Group.AddChildItem(SerieGroup);
         }
 
         internal override Color? GetDefaultFillColor()

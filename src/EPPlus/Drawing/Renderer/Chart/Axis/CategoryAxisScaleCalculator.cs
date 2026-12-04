@@ -36,18 +36,21 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             else
             {
                 displayValues = uniqueValues.Select(x => (object)x.ToString()).ToList();
-                foreach(var value in displayValues)
+            }
+            //Measure the labels as they are shown; displayValues is still what is returned.
+            var labelTexts = options.IsMulti ? displayValues : uniqueValues.Select(x => (object)GetLabelText(x, options)).ToList();
+            if (options.IsMulti == false)
+            {
+                foreach (var value in labelTexts)
                 {
-                    if(value is string)
+                    var entryWidth = shaper.ExtractCharWidths((string)value, fontSize, new ShapingOptions()).Sum();
+                    if (entryWidth > widestEntry)
                     {
-                        var entryWidth = shaper.ExtractCharWidths((string)value, fontSize, new ShapingOptions()).Sum();
-                        if(entryWidth > widestEntry)
-                        {
-                            widestEntry = entryWidth;
-                        }
+                        widestEntry = entryWidth;
                     }
                 }
             }
+
             var uniqueItems = displayValues.Count;
 
             var textHeight = GetTextHeight(shaper, displayValues[0].ToString(), fontSize);
@@ -95,9 +98,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 var margin = fontSize * 0.2;
 
                 eTextOrientation orientation;
-                if (FitAsHorizontalText(displayValues, interval, shaper, fontSize, plotAreaWidth, options.IsMulti))
+                if (FitAsHorizontalText(labelTexts, interval, shaper, fontSize, plotAreaWidth, options.IsMulti))
                 {
                     orientation = eTextOrientation.Horizontal;
+                }
+                else if (options.IsMulti == false && FitAsWrappedHorizontalText(labelTexts, interval, shaper, fontSize, plotAreaWidth))
+                {
+                    orientation = eTextOrientation.Horizontal;   //The renderer wraps it within the slot.
                 }
                 else if (options.IsMulti || FitAsVerticalDiagonalText(displayValues.Count, interval, diagonalFootprint, margin, plotAreaWidth))
                 {
