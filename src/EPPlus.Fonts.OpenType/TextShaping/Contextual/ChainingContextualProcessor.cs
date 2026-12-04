@@ -9,6 +9,7 @@
  *************************************************************************************************
   01/20/2025         EPPlus Software AB           Initial implementation
   12/04/2026         EPPlus Software AB           Lookups cached per feature, copy glyphs only on substitution
+  12/04/2026         EPPlus Software AB           Positions skipped when no rule's first input glyph matches
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
@@ -33,6 +34,21 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         // FeatureRecord and built a new list and HashSet each time).
         private readonly Dictionary<ScriptLanguageKey, List<LookupTable>> _lookupCache =
             new Dictionary<ScriptLanguageKey, List<LookupTable>>();
+
+        // Per lookup: its Format 3 rules, and the glyphs any of them accepts as first input glyph.
+        private readonly Dictionary<LookupTable, PreparedLookup> _preparedLookups =
+            new Dictionary<LookupTable, PreparedLookup>();
+
+        private sealed class PreparedLookup
+        {
+            internal ChainingContextualSubstFormat3[] Rules;
+
+            // True for every glyph id that is in the first input coverage of at least one rule.
+            // A rule can only match at a position whose glyph is in its first input coverage, so
+            // positions outside this set are skipped without trying any rule. Null when the set
+            // could not be built; every position is then tried.
+            internal bool[] FirstInput;
+        }
 
         public ChainingContextualProcessor(
             OpenTypeFont font,
@@ -158,44 +174,44 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         /// </summary>
         private List<ShapedGlyph> ApplyContextualLookup(List<ShapedGlyph> glyphs, LookupTable lookup)
         {
+            var prepared = GetPreparedLookup(lookup);
+            if (prepared.Rules.Length == 0)
+                return glyphs;
+
+            var firstInput = prepared.FirstInput;
             var result = glyphs;
             int i = 0;
 
             while (i < result.Count)
             {
+                if (firstInput != null)
+                {
+                    ushort glyphId = result[i].GlyphId;
+                    if (glyphId >= firstInput.Length || !firstInput[glyphId])
+                    {
+                        i++;
+                        continue;
+                    }
+                }
+
                 bool substituted = false;
 
-                // Try each subtable
-                foreach (var subtable in lookup.SubTables)
+                // Try each rule
+                foreach (var contextual in prepared.Rules)
                 {
-                    ChainingContextualSubstFormat3 contextual = null;
-
-                    if (subtable is ChainingContextualSubstFormat3 format3)
+                    // Try to match and apply contextual rule at position i
+                    if (TryApplyContextualRule(result, i, contextual, out var newGlyphs, out int glyphsConsumed))
                     {
-                        contextual = format3;
-                    }
-                    else if (subtable is ExtensionSubstSubTable ext &&
-                             ext.ExtendedSubTable is ChainingContextualSubstFormat3 extFormat3)
-                    {
-                        contextual = extFormat3;
-                    }
+                        // Replace glyphs at position i with the result
+                        if (ReferenceEquals(result, glyphs))
+                            result = new List<ShapedGlyph>(glyphs);
+                        result.RemoveRange(i, glyphsConsumed);
+                        result.InsertRange(i, newGlyphs);
 
-                    if (contextual != null)
-                    {
-                        // Try to match and apply contextual rule at position i
-                        if (TryApplyContextualRule(result, i, contextual, out var newGlyphs, out int glyphsConsumed))
-                        {
-                            // Replace glyphs at position i with the result
-                            if (ReferenceEquals(result, glyphs))
-                                result = new List<ShapedGlyph>(glyphs);
-                            result.RemoveRange(i, glyphsConsumed);
-                            result.InsertRange(i, newGlyphs);
-
-                            // Move past the substituted sequence
-                            i += newGlyphs.Count;
-                            substituted = true;
-                            break;
-                        }
+                        // Move past the substituted sequence
+                        i += newGlyphs.Count;
+                        substituted = true;
+                        break;
                     }
                 }
 
@@ -206,6 +222,68 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
             }
 
             return result;
+        }
+
+        private PreparedLookup GetPreparedLookup(LookupTable lookup)
+        {
+            if (_preparedLookups.TryGetValue(lookup, out var prepared))
+                return prepared;
+
+            var rules = new List<ChainingContextualSubstFormat3>();
+            foreach (var subtable in lookup.SubTables)
+            {
+                if (subtable is ChainingContextualSubstFormat3 format3)
+                {
+                    rules.Add(format3);
+                }
+                else if (subtable is ExtensionSubstSubTable ext &&
+                         ext.ExtendedSubTable is ChainingContextualSubstFormat3 extFormat3)
+                {
+                    rules.Add(extFormat3);
+                }
+            }
+
+            prepared = new PreparedLookup
+            {
+                Rules = rules.ToArray(),
+                FirstInput = BuildFirstInputSet(rules)
+            };
+            _preparedLookups[lookup] = prepared;
+            return prepared;
+        }
+
+        private static bool[] BuildFirstInputSet(List<ChainingContextualSubstFormat3> rules)
+        {
+            var covered = new List<ushort[]>(rules.Count);
+            int maxGlyphId = -1;
+            foreach (var rule in rules)
+            {
+                // A rule without input glyphs never matches (see TryApplyContextualRule).
+                if (rule.InputCoverages == null || rule.InputCoverages.Count == 0)
+                    continue;
+
+                var coverage = rule.InputCoverages[0];
+                if (coverage == null)
+                    return null;
+
+                var glyphIds = coverage.GetCoveredGlyphs();
+                covered.Add(glyphIds);
+                foreach (var glyphId in glyphIds)
+                {
+                    if (glyphId > maxGlyphId)
+                        maxGlyphId = glyphId;
+                }
+            }
+
+            var set = new bool[maxGlyphId + 1];
+            foreach (var glyphIds in covered)
+            {
+                foreach (var glyphId in glyphIds)
+                {
+                    set[glyphId] = true;
+                }
+            }
+            return set;
         }
 
         /// <summary>
