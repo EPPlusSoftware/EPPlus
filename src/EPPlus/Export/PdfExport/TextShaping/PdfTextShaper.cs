@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
+  12/04/2026         EPPlus Software AB           Reuse the unsubset font provider within an export
  *************************************************************************************************/
 using EPPlus.Export.Pdf.Layout;
 using EPPlus.Export.Pdf.Resources;
@@ -42,8 +43,7 @@ namespace OfficeOpenXml.Export.PdfExport.TextShaping
                 IFontProvider provider;
                 if (!dictionaries.ShapedProviders.TryGetValue(key, out provider))
                 {
-                    var font = pageSettings.FontEngine.LoadFont(tf.Font.Family, tf.Font.SubFamily);
-                    provider = new DefaultFontProvider(pageSettings.FontEngine, font);
+                    provider = dictionaries.GetUnsubsetProvider(pageSettings, tf.Font.Family, tf.Font.SubFamily);
                 }
                 st.FontProvider = provider;
                 var shaper = dictionaries.GetShaper(st.FontProvider);

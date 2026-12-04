@@ -11,6 +11,7 @@
   27/11/2025         EPPlus Software AB           EPPlus 9
   08/17/2026         EPPlus Software AB           Canonical FontKey + resolve cache
   08/20/2026         EPPlus Software AB           Document-wide subsetting via DocumentFontSubsetBuilder
+  12/04/2026         EPPlus Software AB           One unsubset font provider per requested font and export
  *************************************************************************************************/
 using EPPlus.Export.Pdf.Settings;
 using EPPlus.Fonts.OpenType;
@@ -36,6 +37,7 @@ namespace EPPlus.Export.Pdf.Resources
         private readonly Dictionary<IFontProvider, TextLayoutEngine> _layoutEngines = new Dictionary<IFontProvider, TextLayoutEngine>();
         private DocumentFontSubsetBuilder _subsetBuilder;
         private readonly Dictionary<string, FontKey> _requestedToKey = new Dictionary<string, FontKey>();
+        private readonly Dictionary<string, IFontProvider> _unsubsetProviders = new Dictionary<string, IFontProvider>();
 
         private static string BuildRequestCacheKey(string family, FontSubFamily subFamily)
         {
@@ -55,6 +57,25 @@ namespace EPPlus.Export.Pdf.Resources
             key = new FontKey(font.GetEnglishFontFamilyName(), font.NameTable.GetSubfamilyEnum());
             _requestedToKey[cacheKey] = key;
             return key;
+        }
+
+        /// <summary>
+        /// Returns a provider for the full (not subset) font, for text shaped before the subsets
+        /// exist. One provider per requested font and export: the shaper and layout engine are
+        /// cached per provider, so a new provider per text fragment would build a new shaper, with
+        /// its kerning data, for every fragment.
+        /// </summary>
+        internal IFontProvider GetUnsubsetProvider(PdfRenderSettings pageSettings, string family, FontSubFamily subFamily)
+        {
+            var cacheKey = BuildRequestCacheKey(family, subFamily);
+            IFontProvider provider;
+            if (!_unsubsetProviders.TryGetValue(cacheKey, out provider))
+            {
+                var font = pageSettings.FontEngine.LoadFont(family, subFamily);
+                provider = new DefaultFontProvider(pageSettings.FontEngine, font);
+                _unsubsetProviders[cacheKey] = provider;
+            }
+            return provider;
         }
 
         /// <summary>
