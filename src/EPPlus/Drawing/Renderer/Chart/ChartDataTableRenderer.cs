@@ -131,11 +131,14 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var defaultFont = new MeasurementFont() { Size = 10 };
             var count = svgChart.GetMaxSerieCount();
             entryWidth = _maxWidth / count;
-            foreach(var v in values[0])
+            //Date axis: columns in date order, as Excel plots them. columnOrder is also used for the series rows below.
+            var columnOrder = GetDateColumnOrder(svgChart, values[0]);
+            var headerValues = columnOrder == null ? values[0] : columnOrder.Select(i => values[0][i]).ToList();
+            foreach (var v in headerValues)
             {
                 var tb = new DrawingTextBody(RenderContext, svgChart.Chart, Rectangle, defaultFont, true);
                 object value;
-                if(v is object[] arr)
+                if (v is object[] arr)
                 {
                     value = arr[3];
                 }
@@ -143,8 +146,13 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 {
                     value = v;
                 }
+                //Date cells are read as DateTime: format them with the axis format, as the axis labels are, not with DateTime.ToString().
+                if (value is DateTime dt)
+                {
+                    value = dt.ToOADate();
+                }
 
-                if(ConvertUtil.IsExcelNumeric(v))
+                if (ConvertUtil.IsExcelNumeric(value))
                 {
                     tb.AddParagraph(ConvertUtil.GetValueDouble(value), nf, entryWidth, paragraph);
                 }
@@ -213,24 +221,10 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     {
                         _columnsWidth = (_dataTableWidth - (GetLegendColWidth() + ChartRenderer.ChartArea.LeftMargin + ChartRenderer.ChartArea.RightMargin)) / headers.Count;
                     }
-                    var rows = AddSerieValues(svgChart, paragraph, _columnsWidth, entryHeight, serie, nf);
-                    //pSls = sls;
-                    //var formattedValues = serie.GetValues(false, false, ct.ShowHiddenData, out bool isMultiLevel);
-                    //var l=new List<DrawingTextBody>();
-                    //foreach (var v in formattedValues)
-                    //{
-                    //    var tb = new DrawingTextBody(RenderContext, ChartRenderer.Chart, Rectangle, DefaultFonts2007Style.DataTable, true);
-                        
-                    //    if (paragraph == null)
-                    //    {
-                    //        tb.AddParagraph(v.ToString());
-                    //    }
-                    //    else
-                    //    {
-                    //        tb.ImportParagraph(paragraph, 0, v.ToString());
-                    //    }
-                    //    l.Add(tb);
-                    //}
+                    
+                    //Series values use the format of their value axis (source-linked: the series' cell format), not the category format.
+                    var valueNf = ct.YAxis?.FormatTranslator ?? nf; 
+                    var rows = AddSerieValues(svgChart, paragraph, _columnsWidth, entryHeight, serie, valueNf, columnOrder); 
                     DataTableRenderItems.Add(rows);
                 }
                 seriesIndex+=ct.Series.Count;
@@ -342,6 +336,23 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 return width - svgChart.Legend.Rectangle.Width - svgChart.Legend.RightMargin;
             }
         }
+        /// <summary>
+        /// On a date axis Excel shows the points in date order, so the data table columns are sorted by date.
+        /// Returns null when the columns should follow the source order.
+        /// </summary>
+        private int[] GetDateColumnOrder(ChartRenderer svgChart, List<object> categories)
+        {
+            var catAxis = Chart.IsTypeBar() ? svgChart.VerticalAxis : svgChart.HorizontalAxis;
+            if (catAxis == null || (catAxis.IsDateAutoAxis == false && catAxis.IsDateScale == false)) return null;
+            var keys = categories.Select(GetDateKey).ToList();
+            return Enumerable.Range(0, keys.Count).OrderBy(i => keys[i]).ToArray();   //OrderBy is stable: equal dates keep the source order.
+        }
+
+        private static double GetDateKey(object v)
+        {
+            var o = v is object[] arr ? arr[3] : v;
+            return o is DateTime dt ? dt.ToOADate() : ConvertUtil.GetValueDouble(o, false, true);
+        }
         private ExcelFormatTranslator GetFormatTranslator(ChartRenderer svgChart)
         {
             var nf = svgChart.HorizontalAxis.Axis.FormatTranslator;
@@ -371,7 +382,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             return nf;
         }
 
-        private List<DrawingTextBody> AddSerieValues(ChartRenderer svgChart, ExcelDrawingParagraph paragraph, double maxWidth, double maxHeight, ExcelChartSerie serie, ExcelFormatTranslator nf)
+        private List<DrawingTextBody> AddSerieValues(ChartRenderer svgChart, ExcelDrawingParagraph paragraph, double maxWidth, double maxHeight, ExcelChartSerie serie, ExcelFormatTranslator nf, int[] columnOrder)
         {
             var ret = new List<DrawingTextBody>();
             if (string.IsNullOrEmpty(serie.Series)==false)
@@ -389,16 +400,25 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 if (ws != null)
                 {
                     var range = ws.Cells[a.Address];
+                    var styles = ws.Workbook.Styles;
+                    var cellFormats = new Dictionary<int, ExcelFormatTranslator>();   //Per style id; most cells share a few styles.
                     foreach (var cell in range)
                     {
                         var tb = new DrawingTextBody(RenderContext, svgChart.Chart, Rectangle, DefaultFonts2007Style.DataTable, true);
                         if (ConvertUtil.IsExcelNumeric(cell.Value))
-                        { 
-                            tb.AddParagraph(ConvertUtil.GetValueDouble(cell.Value), nf, maxWidth, paragraph);
+                        {
+                            //Source-linked values keep the number format of their own cell (Excel stores it per point as c:pt/@formatCode).
+                            //Still added as a number, so it is rounded to the column width.
+                            if (cellFormats.TryGetValue(cell.StyleID, out var cellNf) == false)
+                            {
+                                cellNf = ValueToTextHandler.GetNumberFormat(cell.StyleID, styles)?.FormatTranslator ?? nf;
+                                cellFormats.Add(cell.StyleID, cellNf);
+                            }
+                            tb.AddParagraph(ConvertUtil.GetValueDouble(cell.Value), cellNf, maxWidth, paragraph);
                         }
                         else
                         {
-                            tb.AddParagraph(cell.Value.ToString(), paragraph);
+                            tb.AddParagraph(cell.Value?.ToString() ?? "", paragraph);
                         }
                         ret.Add(tb);
                     }
@@ -421,6 +441,11 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     tb.AddParagraph(nl, nf, maxWidth);
                     ret.Add(tb);
                 }
+            }
+
+            if (columnOrder != null && ret.Count == columnOrder.Length)
+            {
+                ret = columnOrder.Select(i => ret[i]).ToList();
             }
 
             return ret;
