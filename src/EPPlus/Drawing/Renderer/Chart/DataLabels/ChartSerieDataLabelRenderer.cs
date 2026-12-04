@@ -1,6 +1,8 @@
 ﻿using EPPlus.DrawingRenderer.RenderItems;
+using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Graphics;
 using EPPlus.Graphics.Geometry;
+using EPPlus.Graphics.TransformPrimitives;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
 using EPPlusImageRenderer.Svg;
@@ -220,7 +222,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             throw new InvalidOperationException("Index larger than collection");
         }
 
-        internal void SetDimensions(int index, Transform basePoint, Transform endPoint, BoundingBox maxBoundsPieSlice = null)
+        internal void SetDimensions(int index, Transform basePoint, Transform endPoint, PieSliceTransform maxBoundsPieSlice = null)
         {
             if (dataLabels.Count > index)
             {
