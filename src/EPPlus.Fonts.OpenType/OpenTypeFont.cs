@@ -221,10 +221,11 @@ namespace EPPlus.Fonts.OpenType
                 {
                     var gpos = GposTable;  // Forces full GPOS parse (incl. MarkToBase subtables)
                 }
-                if (_glyfTableLoader != null)
-                {
-                    var glyf = GlyfTable;  // Forces full glyph outline parse
-                }
+                // glyf is not loaded here. Glyph outlines are only needed for subsetting and
+                // embedding, while measuring and shaping use cmap, hmtx, GSUB, GPOS and kern.
+                // Parsing all outlines costs several MB per font (over 100 MB for large CJK fonts).
+                // GlyfTable loads on first access through its TableLoader, which serializes reader
+                // access with the same font-level lock, and the table is never modified after loading.
                 if (_kernTableLoader != null)
                 {
                     var kern = KernTable;  // Forces legacy kern table parse
