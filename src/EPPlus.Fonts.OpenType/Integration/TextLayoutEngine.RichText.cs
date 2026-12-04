@@ -126,7 +126,7 @@ namespace EPPlus.Fonts.OpenType.Integration
                 if (string.IsNullOrEmpty(fragment.Text)) continue;
 
                 var shaper = GetShaperForFont((IFontFormatBase)fragment.RichTextOptions);
-                var options = fragment.Options ?? ShapingOptions.Default;
+                var options = fragment.Options ?? DefaultOptions;
                 int len = fragment.Text.Length;
 
                 var charWidths = GetCharWidthBuffer(len);
@@ -349,7 +349,7 @@ namespace EPPlus.Fonts.OpenType.Integration
         {
             state.CharIdxRt = 0;
             var shaper = GetShaperForFont((IFontFormatBase)fragment.RichTextOptions);
-            var options = fragment.Options ?? ShapingOptions.Default;
+            var options = fragment.Options ?? DefaultOptions;
             int len = fragment.Text.Length;
             var charWidths = GetCharWidthBuffer(len);
             Array.Clear(charWidths, 0, len);

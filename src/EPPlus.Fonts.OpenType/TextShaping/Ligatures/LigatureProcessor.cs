@@ -14,6 +14,7 @@
                                                    hardcoded "liga"; unwrap extension-wrapped (Type
                                                    7) ligature lookups, which GSUB does not flatten
                                                    the way GPOS does
+  12/04/2026         EPPlus Software AB           Ligature sets sorted once, not per glyph
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Scripts;
@@ -47,7 +48,12 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         // for every tag the font defines, not just "liga" - which tags are actually applied is
         // decided per call via the featureTags parameter, driven by ShapingOptions.GsubFeatures.
         private readonly Dictionary<string, List<IndexedLookup>> _lookupsByFeatureTag;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
+
+        // Ligature set -> its ligatures with the longest first. Sorted once per set instead of on
+        // every glyph that starts a possible ligature.
+        private readonly Dictionary<LigatureSetTable, LigatureTable[]> _sortedLigatures =
+            new Dictionary<LigatureSetTable, LigatureTable[]>();
 
         public LigatureProcessor(OpenTypeFont font)
         {
@@ -168,7 +174,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {
@@ -197,9 +203,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                 return false;
 
             // Try longer ligatures first, as recommended by the OpenType spec
-            var sortedLigs = ligSet.Ligatures
-                .OrderByDescending(l => 1 + (l.Components?.Length ?? 0))
-                .ToList();
+            var sortedLigs = GetLigaturesLongestFirst(ligSet);
 
             foreach (var lig in sortedLigs)
             {
@@ -230,6 +234,22 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Returns the ligatures of <paramref name="ligSet"/> with the longest first. The sort is
+        /// stable, so ligatures of the same length keep the font's order of preference.
+        /// </summary>
+        private LigatureTable[] GetLigaturesLongestFirst(LigatureSetTable ligSet)
+        {
+            if (!_sortedLigatures.TryGetValue(ligSet, out var sorted))
+            {
+                sorted = ligSet.Ligatures
+                    .OrderByDescending(l => 1 + (l.Components?.Length ?? 0))
+                    .ToArray();
+                _sortedLigatures[ligSet] = sorted;
+            }
+            return sorted;
         }
 
         /// <summary>

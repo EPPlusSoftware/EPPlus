@@ -8,6 +8,7 @@
   Date               Author                       Change
  *************************************************************************************************
   01/20/2025         EPPlus Software AB           Initial implementation
+  12/04/2026         EPPlus Software AB           Lookups cached per feature, copy glyphs only on substitution
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
@@ -26,6 +27,12 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         private readonly OpenTypeFont _font;
         private readonly SingleSubstitutionProcessor _singleSubstProcessor;
         private readonly LigatureProcessor _ligatureProcessor;
+
+        // Feature tag + script + language -> the Type 6 lookups to apply. The result only depends
+        // on the font, so it is resolved once instead of on every Shape call (which walked every
+        // FeatureRecord and built a new list and HashSet each time).
+        private readonly Dictionary<ScriptLanguageKey, List<LookupTable>> _lookupCache =
+            new Dictionary<ScriptLanguageKey, List<LookupTable>>();
 
         public ChainingContextualProcessor(
             OpenTypeFont font,
@@ -57,7 +64,12 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                 return glyphs;
 
             // Find all Type 6 lookups for this feature
-            var contextualLookups = FindContextualLookupsForFeature(gsub, featureTag, script, language);
+            var cacheKey = new ScriptLanguageKey(featureTag, script, language);
+            if (!_lookupCache.TryGetValue(cacheKey, out var contextualLookups))
+            {
+                contextualLookups = FindContextualLookupsForFeature(gsub, featureTag, script, language);
+                _lookupCache[cacheKey] = contextualLookups;
+            }
             if (contextualLookups.Count == 0)
                 return glyphs;
 
@@ -140,11 +152,13 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         }
 
         /// <summary>
-        /// Applies a single chaining contextual lookup to the glyph sequence.
+        /// Applies a single chaining contextual lookup to the glyph sequence. Returns
+        /// <paramref name="glyphs"/> itself when nothing matched; the list is copied only before
+        /// the first substitution, so the input list is never modified.
         /// </summary>
         private List<ShapedGlyph> ApplyContextualLookup(List<ShapedGlyph> glyphs, LookupTable lookup)
         {
-            var result = new List<ShapedGlyph>(glyphs);
+            var result = glyphs;
             int i = 0;
 
             while (i < result.Count)
@@ -172,6 +186,8 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                         if (TryApplyContextualRule(result, i, contextual, out var newGlyphs, out int glyphsConsumed))
                         {
                             // Replace glyphs at position i with the result
+                            if (ReferenceEquals(result, glyphs))
+                                result = new List<ShapedGlyph>(glyphs);
                             result.RemoveRange(i, glyphsConsumed);
                             result.InsertRange(i, newGlyphs);
 

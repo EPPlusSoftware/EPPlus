@@ -578,7 +578,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping
         /// </summary>
         private void ApplySingleAdjustment(List<ShapedGlyph> glyphs, ShapingOptions options)
         {
-            List<string> features = options.GposFeatures ?? new List<string>();
+            List<string> features = options.GposFeatures; // null is treated as no features
 
             for (int i = 0; i < glyphs.Count; i++)
             {
