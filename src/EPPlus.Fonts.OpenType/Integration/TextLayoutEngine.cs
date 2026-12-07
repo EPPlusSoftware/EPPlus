@@ -42,6 +42,20 @@ namespace EPPlus.Fonts.OpenType.Integration
 
         // ArrayPool buffer - only ONE buffer for entire class
         private double[] _charWidthBuffer = null;
+
+        // ShapingOptions.Default creates a new instance with two new lists on every access. Layout
+        // never modifies the options, so one instance per engine is used when the caller gives none.
+        private ShapingOptions _defaultOptions;
+
+        private ShapingOptions DefaultOptions
+        {
+            get
+            {
+                if (_defaultOptions == null)
+                    _defaultOptions = ShapingOptions.Default;
+                return _defaultOptions;
+            }
+        }
         private int _charWidthBufferCapacity = 0;
 
         // StringBuilder pooling - reuse between wrapping operations
@@ -145,7 +159,7 @@ namespace EPPlus.Fonts.OpenType.Integration
                 return new List<string> { string.Empty };
             }
 
-            options = options ?? ShapingOptions.Default;
+            options = options ?? DefaultOptions;
             var lines = new List<string>();
 
             var paragraphs = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);

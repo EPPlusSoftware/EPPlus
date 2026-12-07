@@ -22,7 +22,6 @@
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
-using EPPlus.Export.Pdf.Settings;
 using EPPlus.Export.Pdf.Helpers;
 using System;
 
@@ -30,12 +29,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
 {
     internal class PdfInfoObject : PdfObject
     {
-        private PdfDocumentInfo _info;
-
-        internal string Title;
-        internal string LicenseType;
-        internal string LicenseHolder;
-        internal string Author;
+        private readonly PdfDocumentInfo _info;
 
         public PdfInfoObject(int objectNumber, PdfDocumentInfo documentInfo, int version = 0) : base(objectNumber, version)
         {

@@ -18,7 +18,7 @@ namespace EPPlusTest.PDF
                 LicenseHolder = "Holder) ("
             };
 
-            string body = new PdfInfoObject(1, settings).RenderBody();
+            string body = new PdfInfoObject(1, PdfDocumentInfo.From(settings)).RenderBody();
 
             // Title/Author are hex strings now, not literals -> the payload cannot appear as tokens.
             StringAssert.Contains(body, "/Title <FEFF", "Title should be emitted as a hex string.");

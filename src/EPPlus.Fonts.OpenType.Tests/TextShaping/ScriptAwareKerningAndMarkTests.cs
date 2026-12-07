@@ -85,6 +85,34 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
                 + "reachable through the 'arab' script's LangSys");
         }
 
+        [TestMethod]
+        public void MarkPositioning_SameProvider_ResolvesEachScriptSeparately()
+        {
+            var font = TestFolderEngine.LoadFont("BIZUDGothic", FontSubFamily.Regular, ignoreCache: true);
+            Assert.IsNotNull(font, "BIZUDGothic must be present in the test font folder");
+
+            font.AddOrReplaceTable(BuildMarkGposTable());
+
+            // The active subtables are cached per script, so one provider is used for all calls.
+            var provider = new MarkToBaseProvider(font);
+
+            Assert.AreEqual(0, PositionMark(provider, "latn"), "latn before arab");
+            Assert.AreNotEqual(0, PositionMark(provider, "arab"), "arab");
+            Assert.AreEqual(0, PositionMark(provider, "latn"), "latn after arab");
+        }
+
+        private static int PositionMark(MarkToBaseProvider provider, string script)
+        {
+            var glyphs = new List<ShapedGlyph>
+            {
+                new ShapedGlyph { GlyphId = GlyphA, XAdvance = 500, BaseAdvance = 500 },
+                new ShapedGlyph { GlyphId = MarkGlyph, XAdvance = 0, BaseAdvance = 0 }
+            };
+
+            provider.ApplyMarkPositioning(glyphs, script, null);
+            return glyphs[1].YOffset;
+        }
+
         /// <summary>
         /// Two "kern" FeatureRecords: index 0 -> 'latn', covers a pair NOT involving A/B.
         /// Index 1 -> 'arab', covers A+B with a large adjustment. Index 1 is last, so it is the

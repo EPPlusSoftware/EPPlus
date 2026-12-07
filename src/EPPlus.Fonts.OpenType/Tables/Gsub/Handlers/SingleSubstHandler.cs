@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Glyph closure and rewrite: work list, subset-sized loops, work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
@@ -25,27 +26,27 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
 
         public void Discover(FontSubsettingContext context, LookupTable lookup, GsubSubsetProcessor processor)
         {
-            // Loop until no new glyphs are added to capture transitive substitution chains
-            bool glyphsAdded;
-            do
+            // Transitive substitution chains (a -> b -> c) are followed with a work list: every glyph
+            // is examined once, and a substitute is examined when it is added. Re-examining every
+            // glyph until nothing changes would grow with the square of the chain length.
+            var subtables = lookup.SubTables.OfType<SingleSubstSubTable>().ToList();
+            if (subtables.Count == 0)
+                return;
+
+            var pending = new Stack<ushort>(context.IncludedGlyphs);
+            while (pending.Count > 0)
             {
-                glyphsAdded = false;
-                var currentGlyphs = context.IncludedGlyphs.ToArray();
+                if (!context.CountLayoutSubsetWork(subtables.Count))
+                    return; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
 
-                foreach (var subtable in lookup.SubTables.OfType<SingleSubstSubTable>())
+                ushort gid = pending.Pop();
+                foreach (var subtable in subtables)
                 {
-                    foreach (ushort gid in currentGlyphs)
-                    {
-                        ushort substitute = subtable.GetSubstitution(gid);
-
-                        if (substitute != 0 && !context.IncludedGlyphs.Contains(substitute))
-                        {
-                            context.IncludedGlyphs.Add(substitute);
-                            glyphsAdded = true;
-                        }
-                    }
+                    ushort substitute = subtable.GetSubstitution(gid);
+                    if (substitute != 0 && context.IncludedGlyphs.Add(substitute))
+                        pending.Push(substitute);
                 }
-            } while (glyphsAdded);
+            }
         }
 
         public LookupTable Rewrite(FontSubsettingContext context, LookupTable oldLookup)
@@ -54,7 +55,10 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
 
             foreach (var subtable in oldLookup.SubTables.OfType<SingleSubstSubTable>())
             {
-                var oldMappings = GetMappings(subtable);
+                if (!context.CountSubtableRewrite())
+                    break; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
+
+                var oldMappings = GetMappings(context, subtable);
                 var validMappings = new List<GsubRewriteEntry>();
 
                 // Remap to subset glyph IDs, keeping only mappings where both input and output glyphs are included
@@ -83,12 +87,15 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
             return newLookup.SubTables.Count > 0 ? newLookup : null;
         }
 
-        private Dictionary<ushort, ushort> GetMappings(SingleSubstSubTable subtable)
+        /// <summary>
+        /// The substitutions of the subtable whose input glyph is in the subset. The subset's glyphs
+        /// are examined instead of every glyph the coverage lists, so the cost follows the subset size.
+        /// </summary>
+        private Dictionary<ushort, ushort> GetMappings(FontSubsettingContext context, SingleSubstSubTable subtable)
         {
             var mappings = new Dictionary<ushort, ushort>();
-            var inputGids = subtable.Coverage.GetCoveredGlyphs();
 
-            foreach (var oldGid in inputGids)
+            foreach (var oldGid in context.NewToOldGlyphId)
             {
                 ushort substitutedGid = subtable.GetSubstitution(oldGid);
 

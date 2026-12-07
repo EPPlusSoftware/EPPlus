@@ -54,7 +54,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
         // FeatureList index lets ApplySubstitutions filter down to what the requested script can
         // actually reach.
         private readonly Dictionary<string, List<IndexedSubtable>> _featureSubtables;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
 
         public MultipleSubstitutionProcessor(OpenTypeFont font)
         {
@@ -155,7 +155,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {

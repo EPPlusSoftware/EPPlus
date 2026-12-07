@@ -10,6 +10,8 @@
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
+using System;
+
 namespace OfficeOpenXml.Export.PdfExport
 {
     /// <summary>
@@ -74,5 +76,12 @@ namespace OfficeOpenXml.Export.PdfExport
         /// hidden form-field marker it adds is not valid PDF/A. Default is <see cref="PdfArchiveFormat.None"/>.
         /// </summary>
         public PdfArchiveFormat ArchiveFormat { get; set; } = PdfArchiveFormat.None;
+
+        /// <summary>
+        /// The timestamp written as the document's creation and modification dates, and used for the
+        /// header/footer date (&amp;D) and time (&amp;T) codes. When null (the default), the moment the
+        /// export starts is used. Set it to produce a deterministic, reproducible timestamp.
+        /// </summary>
+        public DateTime? ExportDate { get; set; }
     }
 }

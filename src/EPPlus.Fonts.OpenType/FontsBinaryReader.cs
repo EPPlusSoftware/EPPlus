@@ -1,4 +1,4 @@
-﻿/*************************************************************************************************
+/*************************************************************************************************
   Required Notice: Copyright (C) EPPlus Software AB. 
   This software is licensed under PolyForm Noncommercial License 1.0.0 
   and may only be used for noncommercial purposes 
@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/04/2026         EPPlus Software AB           Big-endian reads without allocations
  *************************************************************************************************/
 using System;
 using System.IO;
@@ -67,42 +68,68 @@ namespace EPPlus.Fonts.OpenType
                 throw new FontReadBudgetExceededException(_readBudget);
         }
 
+        /// <summary>Holds the bytes of one big-endian value, so reading a number allocates nothing.</summary>
+        private readonly byte[] _valueBuffer = new byte[8];
+
+        /// <summary>
+        /// Reads exactly <paramref name="count"/> bytes into the value buffer, with the same read budget
+        /// and byte count as <see cref="ReadBytes"/>.
+        /// </summary>
+        /// <exception cref="EndOfStreamException">Fewer than <paramref name="count"/> bytes remain.</exception>
+        private byte[] ReadValueBytes(int count)
+        {
+            CheckReadBudget(count);
+            int read = 0;
+            while (read < count)
+            {
+                int n = BaseStream.Read(_valueBuffer, read, count - read);
+                if (n <= 0)
+                {
+                    _totalBytesRead += read;
+                    throw new EndOfStreamException("Unexpected end of font data.");
+                }
+                read += n;
+            }
+            _totalBytesRead += count;
+            return _valueBuffer;
+        }
+
         internal ushort ReadUInt16BigEndian()
         {
-            var b = ReadBytes(2);
-            return BitConverter.ToUInt16(new byte[] { b[1], b[0] }, 0);
+            var b = ReadValueBytes(2);
+            return (ushort)((b[0] << 8) | b[1]);
         }
+
         internal short ReadInt16BigEndian()
         {
-            var b = ReadBytes(2);
-            return BitConverter.ToInt16(new byte[] { b[1], b[0] }, 0);
+            var b = ReadValueBytes(2);
+            return (short)((b[0] << 8) | b[1]);
         }
 
         internal uint ReadUInt24BigEndian()
         {
-            var b = ReadBytes(3);
+            var b = ReadValueBytes(3);
             return (uint)((b[0] << 16) | (b[1] << 8) | b[2]);
         }
 
-
         internal int ReadInt32BigEndian()
         {
-            var b = ReadBytes(4);
-            return BitConverter.ToInt32(new byte[] { b[3], b[2], b[1], b[0] }, 0);
+            var b = ReadValueBytes(4);
+            return (b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3];
         }
 
         internal uint ReadUInt32BigEndian()
         {
-            var b = ReadBytes(4);
-            return BitConverter.ToUInt32(new byte[] { b[3], b[2], b[1], b[0] }, 0);
+            return unchecked((uint)ReadInt32BigEndian());
         }
 
         internal long ReadInt64BigEndian()
         {
-            var b = ReadBytes(8);
-            return BitConverter.ToInt64(new byte[] { b[7], b[6], b[5], b[4], b[3], b[2], b[1], b[0] }, 0);
+            var b = ReadValueBytes(8);
+            uint high = (uint)((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]);
+            uint low = (uint)((b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7]);
+            return unchecked((long)(((ulong)high << 32) | low));
         }
-
 
         internal ushort[] ReadUInt16ArrayBigEndian(int count)
         {

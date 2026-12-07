@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Subset coverages from the subset's glyphs, with a work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
@@ -116,15 +117,16 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Data.Lookups
             var newCoverages = new List<CoverageTable>();
             foreach (var cov in oldCoverages)
             {
-                var oldGids = cov.GetCoveredGlyphs();
-                var validNewGids = new List<ushort>();
+                // The subset's glyphs are examined instead of every glyph the coverage lists, so the
+                // cost follows the subset size.
+                if (!context.CountSubtableRewrite())
+                    return null; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
 
-                foreach (var oldGid in oldGids)
+                var validNewGids = new List<ushort>();
+                foreach (var oldGid in context.NewToOldGlyphId)
                 {
-                    if (context.OldToNewGlyphId.TryGetValue(oldGid, out ushort newGid))
-                    {
-                        validNewGids.Add(newGid);
-                    }
+                    if (cov.GetGlyphIndex(oldGid) >= 0)
+                        validNewGids.Add(context.OldToNewGlyphId[oldGid]);
                 }
 
                 // Om en hel position i sekvensen försvinner, blir regeln ogiltig

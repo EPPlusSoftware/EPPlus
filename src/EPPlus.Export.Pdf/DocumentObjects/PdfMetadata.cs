@@ -52,7 +52,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             sb.Append("  <rdf:Description rdf:about=\"\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\">\n");
             sb.Append("   <pdf:Producer>").Append(Xml(_info.Producer)).Append("</pdf:Producer>\n");
             sb.Append("   <pdf:Keywords>").Append(Xml(_info.Keywords)).Append("</pdf:Keywords>\n");
-            sb.Append("   <pdf:Trapped>").Append(Xml(_info.Trapped)).Append("</pdf:Trapped>\n");
             sb.Append("  </rdf:Description>\n");
 
             sb.Append(" </rdf:RDF>\n");

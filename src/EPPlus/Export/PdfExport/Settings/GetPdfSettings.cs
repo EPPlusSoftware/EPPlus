@@ -88,6 +88,10 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
                 s.EmbeddFonts = true;
                 s.SuppressFormFieldDetection = false;
             }
+            if (e.ExportDate.HasValue)
+            {
+                s.ExportTime = e.ExportDate.Value;
+            }
         }
 
         internal static PdfRenderSettings GetPdfSettingsForSheet(PdfRenderSettings baseSettings, ExcelPrinterSettings eps, PdfExportSettingsWorksheetOverrides overrides)

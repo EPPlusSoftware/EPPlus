@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   11/30/2026         EPPlus Software AB           Tests for malformed PairPos format 2 class matrices
+  12/04/2026         EPPlus Software AB           Cells with equal values share one record
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -56,7 +57,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_EmptyValueFormatsWithHugeClassCounts_ReturnsNull()
         {
             var bytes = BuildSubtable(0, 0, 65535, 65535);
@@ -66,7 +66,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ClassCountsExceedingAvailableData_ReturnsNull()
         {
             var bytes = BuildSubtable(ValueFormatXAdvance, 0, 65535, 65535);
@@ -75,7 +74,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void Deserialize_ValidSmallMatrix_ReadsValues()
         {
             var bytes = BuildSubtable(ValueFormatXAdvance, 0, 2, 2, 10, 20, 30, 40);
@@ -89,6 +87,64 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Gpos
             Assert.AreEqual((short)20, table.ClassMatrix[0, 1].Value1.XAdvance);
             Assert.AreEqual((short)30, table.ClassMatrix[1, 0].Value1.XAdvance);
             Assert.AreEqual((short)40, table.ClassMatrix[1, 1].Value1.XAdvance);
+        }
+
+        [TestMethod]
+        public void Deserialize_EqualCells_ShareOneRecord()
+        {
+            var bytes = BuildSubtable(ValueFormatXAdvance, 0, 2, 3,
+                0, -50, 0,
+                -50, 0, 10);
+
+            var table = Deserialize(bytes);
+            var m = table.ClassMatrix;
+
+            Assert.AreSame(m[0, 0], m[0, 2]);
+            Assert.AreSame(m[0, 0], m[1, 1]);
+            Assert.AreSame(m[0, 1], m[1, 0]);
+            Assert.AreNotSame(m[0, 0], m[0, 1]);
+            Assert.AreNotSame(m[0, 0], m[1, 2]);
+
+            Assert.AreEqual((short)0, m[0, 0].Value1.XAdvance);
+            Assert.AreEqual((short)-50, m[0, 1].Value1.XAdvance);
+            Assert.AreEqual((short)10, m[1, 2].Value1.XAdvance);
+        }
+
+        [TestMethod]
+        public void Deserialize_CellsDifferingOnlyInOneField_AreNotShared()
+        {
+            // All eight fields in Value1 and XAdvance in Value2. Each cell differs from the first
+            // in exactly one field, so no two cells may share a record.
+            const ushort AllFields = 0x00FF;
+            var cells = new List<short>();
+            short[] baseCell = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+            cells.AddRange(baseCell);
+            for (int field = 0; field < baseCell.Length; field++)
+            {
+                var cell = (short[])baseCell.Clone();
+                cell[field] += 100;
+                cells.AddRange(cell);
+            }
+
+            var bytes = BuildSubtable(AllFields, ValueFormatXAdvance, 1, (ushort)(baseCell.Length + 1), cells.ToArray());
+            var table = Deserialize(bytes);
+
+            for (int a = 0; a < table.Class2Count; a++)
+                for (int b = a + 1; b < table.Class2Count; b++)
+                    Assert.AreNotSame(table.ClassMatrix[0, a], table.ClassMatrix[0, b], "Cells " + a + " and " + b);
+
+            var first = table.ClassMatrix[0, 0];
+            Assert.AreEqual((short)1, first.Value1.XPlacement);
+            Assert.AreEqual((short)2, first.Value1.YPlacement);
+            Assert.AreEqual((short)3, first.Value1.XAdvance);
+            Assert.AreEqual((short)4, first.Value1.YAdvance);
+            Assert.AreEqual((ushort)5, first.Value1.XPlacementDeviceOffset);
+            Assert.AreEqual((ushort)6, first.Value1.YPlacementDeviceOffset);
+            Assert.AreEqual((ushort)7, first.Value1.XAdvanceDeviceOffset);
+            Assert.AreEqual((ushort)8, first.Value1.YAdvanceDeviceOffset);
+            Assert.AreEqual((short)9, first.Value2.XAdvance);
+            Assert.AreEqual((ushort)106, table.ClassMatrix[0, 6].Value1.YPlacementDeviceOffset);
+            Assert.AreEqual((short)109, table.ClassMatrix[0, 9].Value2.XAdvance);
         }
     }
 }

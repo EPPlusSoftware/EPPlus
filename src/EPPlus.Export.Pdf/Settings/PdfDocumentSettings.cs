@@ -11,6 +11,7 @@
   27/11/2025         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType;
+using System;
 using System.Collections.Generic;
 
 namespace EPPlus.Export.Pdf.Settings
@@ -34,6 +35,7 @@ namespace EPPlus.Export.Pdf.Settings
         internal bool SuppressFormFieldDetection;
         internal PdfCompressionLevel CompressionLevel;
         internal PdfArchiveFormat ArchiveFormat;
+        internal DateTime ExportTime;
 
         internal static PdfDocumentSettings From(PdfRenderSettings s)
         {
@@ -56,6 +58,7 @@ namespace EPPlus.Export.Pdf.Settings
                 SuppressFormFieldDetection = s.SuppressFormFieldDetection,
                 CompressionLevel = s.CompressionLevel,
                 ArchiveFormat = s.ArchiveFormat,
+                ExportTime = s.ExportTime,
             };
         }
 

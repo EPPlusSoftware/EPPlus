@@ -1,7 +1,7 @@
 ﻿/*************************************************************************************************
-  Required Notice: Copyright (C) EPPlus Software AB. 
-  This software is licensed under PolyForm Noncommercial License 1.0.0 
-  and may only be used for noncommercial purposes 
+  Required Notice: Copyright (C) EPPlus Software AB.
+  This software is licensed under PolyForm Noncommercial License 1.0.0
+  and may only be used for noncommercial purposes
   https://polyformproject.org/licenses/noncommercial/1.0.0/
 
   A commercial license to use this software can be purchased at https://epplussoftware.com
@@ -9,14 +9,16 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Composite glyph closure examines each glyph once
+  12/04/2026         EPPlus Software AB           Glyphs are read one at a time on first access
  *************************************************************************************************/
-using EPPlus.Fonts.OpenType.Tables.Loca;
+using EPPlus.Fonts.OpenType.Tables.Glyph.Serialization;
 using EPPlus.Fonts.OpenType.Tables.Post;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using static System.Net.Mime.MediaTypeNames;
+using System.Threading;
 
 namespace EPPlus.Fonts.OpenType.Tables.Glyph
 {
@@ -24,65 +26,165 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
     /// This table contains information that describes the glyphs in the font in the TrueType outline format
     /// https://docs.microsoft.com/en-us/typography/opentype/spec/glyf
     /// </summary>
+    /// <remarks>
+    /// For a font read from data, each glyph is parsed the first time it is accessed and then kept.
+    /// Measuring and subsetting only touch the glyphs they use, so a large font (for example a CJK
+    /// font with tens of thousands of glyphs) is never parsed in full unless all glyphs are enumerated.
+    /// The table is safe to read from several threads: each first-time read uses its own reader over
+    /// the immutable font data, and the parsed glyph is published atomically, so all callers get the
+    /// same instance.
+    /// </remarks>
     public class GlyfTable : FontTableBase
     {
-        internal GlyfTable(TableLoaderSettings settings)
+        /// <summary>Stored in a slot whose glyph was read and is empty or malformed, so it is not read again.</summary>
+        private static readonly object NoGlyph = new object();
+
+        // Font read from data: glyphs are read on first access.
+        private readonly FontTableReaderFactory _readerFactory;
+        private readonly long _glyfOffset;
+        private readonly uint _glyfLength;
+        private readonly uint[] _locaOffsets;
+        private readonly object[] _slots;
+        private int _parsedGlyphCount;
+
+        // Table built in memory (e.g. a subset): glyphs are given as a list.
+        private readonly List<Glyph> _glyphList;
+
+        private readonly GlyphCollection _glyphs;
+
+        /// <summary>
+        /// Creates a table that reads glyphs from the font data on first access.
+        /// </summary>
+        /// <param name="readerFactory">Creates readers over the font data.</param>
+        /// <param name="glyfOffset">Offset of the glyf table in the font data.</param>
+        /// <param name="glyfLength">Length of the glyf table according to the table directory.</param>
+        /// <param name="locaOffsets">The loca offsets, one more than the number of glyphs.</param>
+        internal GlyfTable(FontTableReaderFactory readerFactory, uint glyfOffset, uint glyfLength, uint[] locaOffsets)
         {
-            _tableLoaderSettings = settings;
+            _readerFactory = readerFactory ?? throw new ArgumentNullException(nameof(readerFactory));
+            _glyfOffset = glyfOffset;
+            _glyfLength = glyfLength;
+            _locaOffsets = locaOffsets ?? new uint[0];
+            _slots = new object[_locaOffsets.Length > 0 ? _locaOffsets.Length - 1 : 0];
+            _glyphs = new GlyphCollection(this);
         }
 
         internal GlyfTable(List<Glyph> glyphs)
         {
-            Glyphs = glyphs ?? new List<Glyph>();
+            _glyphList = glyphs ?? new List<Glyph>();
+            _glyphs = new GlyphCollection(this);
         }
-
-        private readonly TableLoaderSettings _tableLoaderSettings;
 
         public override string Name => TableNames.Glyf;
 
         public override bool IsEssentialTable => true;
 
         /// <summary>
-        /// All glyphs in the font, indexed by glyph ID.
+        /// All glyphs in the font, indexed by glyph ID. An empty glyph (for example a space) is null.
+        /// For a font read from data, glyphs are parsed as they are accessed: enumerating the whole
+        /// list parses every glyph, so use <see cref="GetGlyph(ushort)"/> when only some are needed.
         /// </summary>
-        public List<Glyph> Glyphs { get; set; }
+        public IReadOnlyList<Glyph> Glyphs => _glyphs;
+
+        private bool ReadsFromFontData => _slots != null;
+
+        private int GlyphCount => ReadsFromFontData ? _slots.Length : _glyphList.Count;
+
+        /// <summary>Number of glyphs parsed from the font data so far (for tests and diagnostics).</summary>
+        internal int ParsedGlyphCount => Volatile.Read(ref _parsedGlyphCount);
+
+        /// <summary>
+        /// Returns the glyph with the given ID, or null if the glyph is empty, malformed or out of range.
+        /// </summary>
+        public Glyph GetGlyph(ushort glyphId)
+        {
+            if (glyphId >= GlyphCount)
+                return null;
+
+            return GetGlyphAt(glyphId, null);
+        }
+
+        /// <param name="index">A valid glyph index.</param>
+        /// <param name="sharedReader">A reader to parse with, or null to create one for this call.
+        /// A shared reader must only be used by one thread.</param>
+        private Glyph GetGlyphAt(int index, FontsBinaryReader sharedReader)
+        {
+            if (!ReadsFromFontData)
+                return _glyphList[index];
+
+            object slot = Volatile.Read(ref _slots[index]);
+            if (slot == null)
+            {
+                object parsed = (object)ReadGlyph(index, sharedReader) ?? NoGlyph;
+                // If another thread stored the glyph first, use its instance.
+                slot = Interlocked.CompareExchange(ref _slots[index], parsed, null) ?? parsed;
+            }
+            return slot as Glyph;
+        }
+
+        private Glyph ReadGlyph(int index, FontsBinaryReader sharedReader)
+        {
+            uint start = _locaOffsets[index];
+            uint end = _locaOffsets[index + 1];
+
+            if (start == end)
+                return null;
+
+            // Spec: loca offsets must be ascending and point inside the glyf table.
+            // A malformed entry is treated as an empty glyph.
+            if (end < start || end > _glyfLength)
+                return null;
+
+            Interlocked.Increment(ref _parsedGlyphCount);
+
+            FontsBinaryReader reader = sharedReader ?? _readerFactory.CreateReader();
+            try
+            {
+                reader.BaseStream.Position = _glyfOffset + start;
+                return GlyphDeserializer.Deserialize(reader, _glyfOffset + end);
+            }
+            catch (InvalidDataException)
+            {
+                // The glyph data does not fit within its loca range - treat as empty glyph.
+                return null;
+            }
+            finally
+            {
+                if (sharedReader == null)
+                    reader.Dispose();
+            }
+        }
 
         internal override void SerializeInternal(FontsBinaryWriter writer, FontSerializationContext context)
         {
-            if (Glyphs == null || Glyphs.Count == 0)
+            int count = GlyphCount;
+            if (count == 0)
                 return;
 
-            if (_tableLoaderSettings != null)
+            if (ReadsFromFontData)
             {
-                // Originalfont: use locaOffsets from loader
-                var locaOffsets = TableLoaders.GetLocaTableLoader(_tableLoaderSettings).Load().Offsets;
-                for (int i = 0; i < Glyphs.Count; i++)
+                // Font read from data: keep the original glyph positions by padding each glyph to its loca length.
+                using (var reader = _readerFactory.CreateReader())
                 {
-                    long glyphStart = writer.BaseStream.Position;
-                    Glyph glyph = Glyphs[i];
-
-                    if (glyph != null)
-                        glyph.Serialize(writer);
-
-                    long glyphEnd = writer.BaseStream.Position;
-                    int writtenLength = (int)(glyphEnd - glyphStart);
-
-                    if (i + 1 < locaOffsets.Count)
+                    for (int i = 0; i < count; i++)
                     {
-                        int expectedLength = (int)(locaOffsets[i + 1] - locaOffsets[i]);
-                        if (expectedLength > writtenLength)
-                        {
-                            int padding = expectedLength - writtenLength;
-                            for (int p = 0; p < padding; p++)
-                                writer.Write((byte)0);
-                        }
+                        long glyphStart = writer.BaseStream.Position;
+                        Glyph glyph = GetGlyphAt(i, reader);
+
+                        if (glyph != null)
+                            glyph.Serialize(writer);
+
+                        int writtenLength = (int)(writer.BaseStream.Position - glyphStart);
+                        int expectedLength = (int)(_locaOffsets[i + 1] - _locaOffsets[i]);
+                        for (int p = writtenLength; p < expectedLength; p++)
+                            writer.Write((byte)0);
                     }
                 }
             }
             else
             {
                 // Subset-font: align every glyph to 4 bytes
-                foreach (var glyph in Glyphs)
+                foreach (var glyph in _glyphList)
                 {
                     long start = writer.BaseStream.Position;
                     glyph.Serialize(writer);
@@ -98,51 +200,102 @@ namespace EPPlus.Fonts.OpenType.Tables.Glyph
 
         internal override void Clear()
         {
-            Glyphs.Clear();
+            if (ReadsFromFontData)
+            {
+                // The glyphs can be read again from the font data, so this only releases parsed glyphs.
+                for (int i = 0; i < _slots.Length; i++)
+                    Volatile.Write(ref _slots[i], null);
+            }
+            else
+            {
+                _glyphList.Clear();
+            }
         }
 
-        public Glyph GetGlyph(ushort glyphId)
+        /// <summary>
+        /// Read-only view of the glyphs. Reading an element parses that glyph if needed; enumerating
+        /// parses the glyphs in order with one reader.
+        /// </summary>
+        private sealed class GlyphCollection : IReadOnlyList<Glyph>
         {
-            if (Glyphs == null || glyphId >= Glyphs.Count)
-                return null;
+            private readonly GlyfTable _table;
 
-            return Glyphs[glyphId];
+            internal GlyphCollection(GlyfTable table)
+            {
+                _table = table;
+            }
+
+            public int Count => _table.GlyphCount;
+
+            public Glyph this[int index]
+            {
+                get
+                {
+                    if (index < 0 || index >= _table.GlyphCount)
+                        throw new ArgumentOutOfRangeException(nameof(index));
+                    return _table.GetGlyphAt(index, null);
+                }
+            }
+
+            public IEnumerator<Glyph> GetEnumerator()
+            {
+                if (!_table.ReadsFromFontData)
+                {
+                    foreach (Glyph glyph in _table._glyphList)
+                        yield return glyph;
+                    yield break;
+                }
+
+                using (var reader = _table._readerFactory.CreateReader())
+                {
+                    for (int i = 0; i < _table._slots.Length; i++)
+                        yield return _table.GetGlyphAt(i, reader);
+                }
+            }
+
+            IEnumerator IEnumerable.GetEnumerator()
+            {
+                return GetEnumerator();
+            }
         }
-
 
         /// <summary>
         /// Recursively adds all component glyph IDs used by composite glyphs in the given set.
-        /// Uses GetGlyph() to ensure lazy-loaded glyphs are properly resolved.
+        /// Uses GetGlyph(), so only the glyphs in the set and their components are parsed.
         /// Critical for correct subsetting of fonts with composite glyphs (å, ä, ö, ﬁ, ﬂ, etc.).
         /// </summary>
         /// <param name="glyphSet">Set of glyph IDs to expand with component dependencies</param>
         public void ResolveCompositeGlyphs(HashSet<ushort> glyphSet)
         {
+            ResolveCompositeGlyphsCountingExamined(glyphSet);
+        }
+
+        /// <summary>
+        /// Adds the components of the composite glyphs in <paramref name="glyphSet"/>, and their
+        /// components in turn, and returns the number of glyphs examined. Every glyph is examined
+        /// once: only glyphs that were just added are examined again, so a long chain of composite
+        /// glyphs costs time in proportion to its length instead of its square.
+        /// </summary>
+        internal int ResolveCompositeGlyphsCountingExamined(HashSet<ushort> glyphSet)
+        {
             if (glyphSet == null) throw new ArgumentNullException("glyphSet");
 
-            bool addedNew;
-            do
+            var pending = new Stack<ushort>(glyphSet);
+            int examined = 0;
+            while (pending.Count > 0)
             {
-                addedNew = false;
-                ushort[] currentGlyphs = new List<ushort>(glyphSet).ToArray(); // Snapshot for iteration
+                examined++;
+                Glyph glyph = this.GetGlyph(pending.Pop());
+                if (glyph == null || glyph.Header.numberOfContours >= 0 || glyph.CompositeData == null)
+                    continue;
 
-                foreach (ushort gid in currentGlyphs)
+                foreach (GlyphComponent component in glyph.CompositeData.Components)
                 {
-                    Glyph glyph = this.GetGlyph(gid);
-                    if (glyph != null &&
-                        glyph.Header.numberOfContours < 0 &&
-                        glyph.CompositeData != null)
-                    {
-                        foreach (GlyphComponent component in glyph.CompositeData.Components)
-                        {
-                            if (glyphSet.Add(component.GlyphIndex))
-                            {
-                                addedNew = true;
-                            }
-                        }
-                    }
+                    if (glyphSet.Add(component.GlyphIndex))
+                        pending.Push(component.GlyphIndex);
                 }
-            } while (addedNew);
+            }
+            return examined;
         }
 
         public string GetGlyphName(ushort glyphId, OpenTypeFont font)

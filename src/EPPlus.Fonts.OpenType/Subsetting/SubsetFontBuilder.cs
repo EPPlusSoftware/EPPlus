@@ -9,8 +9,11 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Pass the layout subsetting work limit
+  12/04/2026         EPPlus Software AB           NotSupportedException for fonts without glyf outlines
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting.Processors;
+using EPPlus.Fonts.OpenType.Tables;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -63,8 +66,27 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         /// <param name="removeHinting">True to create an unhinted subset, see <see cref="SubsetOptions.RemoveHinting"/>.</param>
         public OpenTypeFont CreateSubset(OpenTypeFont originalFont, IEnumerable<int> unicodeChars, bool removeHinting)
         {
+            return CreateSubset(originalFont, unicodeChars, removeHinting, FontSubsettingContext.DefaultMaxLayoutSubsetWork);
+        }
+
+        /// <summary>
+        /// Creates a subset, see <see cref="CreateSubset(OpenTypeFont, IEnumerable{int}, bool)"/>, with
+        /// the given limit for subsetting GSUB and GPOS, see <see cref="FontSubsettingContext.MaxLayoutSubsetWork"/>.
+        /// </summary>
+        /// <exception cref="NotSupportedException">
+        /// The font has no TrueType outlines (glyf and loca), for example a font with CFF or CFF2
+        /// outlines. Only TrueType outlines can be subset.
+        /// </exception>
+        internal OpenTypeFont CreateSubset(OpenTypeFont originalFont, IEnumerable<int> unicodeChars, bool removeHinting, long maxLayoutSubsetWork)
+        {
+            if (originalFont == null)
+                throw new ArgumentNullException(nameof(originalFont));
+
+            EnsureTrueTypeOutlines(originalFont);
+
             var context = new FontSubsettingContext(originalFont, unicodeChars);
             context.RemoveHinting = removeHinting;
+            context.MaxLayoutSubsetWork = maxLayoutSubsetWork;
             var processors = Processors;
 
             // Step 1: Discovery Phase - All processors identify required glyphs
@@ -87,6 +109,21 @@ namespace EPPlus.Fonts.OpenType.Subsetting
             context.SubsetFont.SubsetGlyphMapping = new Dictionary<ushort, ushort>(context.OldToNewGlyphId);
 
             return context.SubsetFont;
+        }
+
+        private static void EnsureTrueTypeOutlines(OpenTypeFont font)
+        {
+            var tables = font.TableRecords;
+            if (tables.ContainsKey(TableNames.Glyf) && tables.ContainsKey(TableNames.Loca))
+                return;
+
+            string outlines = tables.ContainsKey(TableNames.Cff2) ? "CFF2"
+                : tables.ContainsKey(TableNames.Cff) ? "CFF"
+                : null;
+
+            throw new NotSupportedException(outlines != null
+                ? string.Format("Font '{0}' has {1} outlines. Only fonts with TrueType outlines (glyf) can be subset.", font.GetEnglishFontFamilyName(), outlines)
+                : string.Format("Font '{0}' has no glyf and loca tables. Only fonts with TrueType outlines (glyf) can be subset.", font.GetEnglishFontFamilyName()));
         }
 
         // Creates a deterministic mapping between old and new Glyph IDs.

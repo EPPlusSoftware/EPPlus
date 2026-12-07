@@ -9,11 +9,13 @@
   Date               Author                       Change
  *************************************************************************************************
   09/02/2026         EPPlus Software AB           Extracted from OpenTypeFontEngine
+  12/02/2026         EPPlus Software AB           Per-instance thread-local storage, released on Dispose
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.TextShaping;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace EPPlus.Fonts.OpenType.FontCache
 {
@@ -29,16 +31,16 @@ namespace EPPlus.Fonts.OpenType.FontCache
     /// Rendering and measurement shapers are kept in separate dictionaries. A measurement request
     /// may store a metrics-only shaper, and a shared dictionary keyed only on font name and
     /// subfamily would let a later rendering request find it.
+    ///
+    /// The storage is a <see cref="ThreadLocal{T}"/> owned by this instance, not a static
+    /// thread-static field. <see cref="Dispose"/> releases the shapers on every thread, and if the
+    /// engine is abandoned without Dispose, the ThreadLocal's finalizer does the same. A static
+    /// per-thread map kept every engine's shapers, and so its fonts, alive for as long as each
+    /// thread lived, which for thread-pool threads is the life of the process.
     /// </summary>
     internal class ShaperCache
     {
-        /// <summary>
-        /// Keyed on the cache instance rather than the engine. Keying on the engine would leave
-        /// this class depending on the one it was extracted from, and the engine already owns
-        /// exactly one of these.
-        /// </summary>
-        [System.ThreadStatic]
-        private static Dictionary<ShaperCache, Entries> _threadLocal;
+        private readonly ThreadLocal<Entries> _entries = new ThreadLocal<Entries>(() => new Entries());
 
         private class Entries
         {
@@ -51,48 +53,41 @@ namespace EPPlus.Fonts.OpenType.FontCache
 
         internal bool TryGetRendering(string key, out TextShaper shaper)
         {
-            return GetOrCreateEntries().Rendering.TryGetValue(key, out shaper);
+            return _entries.Value.Rendering.TryGetValue(key, out shaper);
         }
 
         internal void AddRendering(string key, TextShaper shaper)
         {
-            GetOrCreateEntries().Rendering[key] = shaper;
+            _entries.Value.Rendering[key] = shaper;
         }
 
         internal bool TryGetMeasurement(string key, out ITextShaper shaper)
         {
-            return GetOrCreateEntries().Measurement.TryGetValue(key, out shaper);
+            return _entries.Value.Measurement.TryGetValue(key, out shaper);
         }
 
         internal void AddMeasurement(string key, ITextShaper shaper)
         {
-            GetOrCreateEntries().Measurement[key] = shaper;
+            _entries.Value.Measurement[key] = shaper;
         }
 
         /// <summary>
-        /// Clears this cache for the calling thread only. Other threads see no entry for this
-        /// cache on their next access and rebuild from scratch.
+        /// Clears this cache for the calling thread only. Shapers cached on other threads are kept:
+        /// clearing them while those threads may be using them would not be thread-safe.
         /// </summary>
         internal void ClearCurrentThread()
         {
-            if (_threadLocal != null)
-                _threadLocal.Remove(this);
+            if (_entries.IsValueCreated)
+                _entries.Value = new Entries();
         }
 
-        private Entries GetOrCreateEntries()
+        /// <summary>
+        /// Releases the shapers cached on every thread. Called from the engine's Dispose; the cache
+        /// cannot be used afterwards.
+        /// </summary>
+        internal void Dispose()
         {
-            // [ThreadStatic] field initializers only run on the primary thread. Every other
-            // thread sees null and must initialize on first use.
-            if (_threadLocal == null)
-                _threadLocal = new Dictionary<ShaperCache, Entries>();
-
-            Entries entries;
-            if (!_threadLocal.TryGetValue(this, out entries))
-            {
-                entries = new Entries();
-                _threadLocal[this] = entries;
-            }
-            return entries;
+            _entries.Dispose();
         }
     }
 }

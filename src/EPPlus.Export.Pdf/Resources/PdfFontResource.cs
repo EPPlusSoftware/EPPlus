@@ -186,14 +186,11 @@ namespace EPPlus.Export.Pdf.Resources
         {
             if (!fontData.IsSubset || Gids.Count == 0)
                 return null;
-            int maxGid = Gids.Max();
-            int numBytes = (maxGid / 8) + 1;
-            var cidSet = new byte[numBytes];
-            foreach (var gid in Gids)
+            int numGlyphs = fontData.MaxpTable.numGlyphs;
+            var cidSet = new byte[(numGlyphs + 7) / 8];
+            for (int gid = 0; gid < numGlyphs; gid++)
             {
-                int byteIndex = gid / 8;
-                int bitIndex = 7 - (gid % 8);
-                cidSet[byteIndex] |= (byte)(1 << bitIndex);
+                cidSet[gid / 8] |= (byte)(1 << (7 - (gid % 8)));
             }
             cidSetObjectNumber = objectNumber;
             return new PdfCidSet(objectNumber, cidSet, version);

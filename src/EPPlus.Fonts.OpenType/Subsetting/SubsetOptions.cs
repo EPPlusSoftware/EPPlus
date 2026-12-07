@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   11/23/2026         EPPlus Software AB           Unhinted subsets for web output
+  12/03/2026         EPPlus Software AB           Limit for the work of subsetting GSUB and GPOS
  *************************************************************************************************/
 namespace EPPlus.Fonts.OpenType.Subsetting
 {
@@ -31,5 +32,11 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         /// functions in a missing fpgm make the font invalid.
         /// </summary>
         internal bool RemoveHinting { get; set; }
+
+        /// <summary>
+        /// Maximum work for subsetting GSUB and GPOS, see
+        /// <see cref="FontSubsettingContext.MaxLayoutSubsetWork"/>.
+        /// </summary>
+        internal long MaxLayoutSubsetWork { get; set; } = FontSubsettingContext.DefaultMaxLayoutSubsetWork;
     }
 }

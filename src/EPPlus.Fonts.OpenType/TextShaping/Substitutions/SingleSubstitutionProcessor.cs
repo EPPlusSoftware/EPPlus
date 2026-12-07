@@ -46,7 +46,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
         // requested script can actually reach - unlike the tag alone, which collapses every
         // script's data for the same tag into one bucket.
         private readonly Dictionary<string, List<IndexedSubtable>> _featureSubtables;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
 
         public SingleSubstitutionProcessor(OpenTypeFont font)
         {
@@ -135,7 +135,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {

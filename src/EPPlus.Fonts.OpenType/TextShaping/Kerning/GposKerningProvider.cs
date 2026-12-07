@@ -27,7 +27,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
     /// </summary>
     internal class GposKerningProvider
     {
-        private readonly struct IndexedSubtable
+        internal readonly struct IndexedSubtable
         {
             public readonly int FeatureIndex;
             public readonly PairPosSubTable Subtable;
@@ -41,7 +41,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
 
         private readonly GposTable _gpos;
         private readonly List<IndexedSubtable> _subtables;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
 
         public GposKerningProvider(GposTable gposTable)
         {
@@ -84,7 +84,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {
@@ -100,7 +100,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Kerning
         /// index, across all scripts, so GetKerning can filter by script later. Two FeatureRecords
         /// can legitimately share the "kern" tag (one per script); both are kept.
         /// </summary>
-        private List<IndexedSubtable> FindAllKerningSubtables(GposTable gpos)
+        internal static List<IndexedSubtable> FindAllKerningSubtables(GposTable gpos)
         {
             var subtables = new List<IndexedSubtable>();
 

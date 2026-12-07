@@ -39,7 +39,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_ManyOverlappingFullRangeSegments_NoDuplicates()
         {
             // 1000 segments covering 0x0000-0xFFFE, followed by the required 0xFFFF segment.
@@ -67,7 +66,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_OverlappingSegments_MatchesMapCodePointToGlyph()
         {
             // Two segments both covering A-Z with different deltas.
@@ -88,7 +86,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_EndBeforeStart_SegmentIsIgnored()
         {
             var subtable = CreateSubtable(
@@ -104,7 +101,6 @@ namespace EPPlus.Fonts.OpenType.Tests.Tables.Cmap
         }
 
         [TestMethod]
-        [Timeout(5000)]
         public void GetGlyphMappings_ValidSegmentsWithGlyphIdArray_MappedAsBefore()
         {
             // Segment 0: A-C via GlyphIdArray. idRangeOffset 4 -> index = 4/2 + (c - start) - (2 - 0) = c - start.

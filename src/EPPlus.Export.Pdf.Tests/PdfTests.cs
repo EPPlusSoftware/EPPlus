@@ -364,10 +364,19 @@ namespace EPPlusTest.PDF
             string tempFile = Path.GetTempFileName();
             try
             {
-                wb.SaveAsPdf(tempFile);
+                // Builds the same settings as ExcelWorkbook.SaveAsPdf, with the export time pinned:
+                // PDFTest.xlsx has &D and &T in a header, so two exports in different minutes
+                // produce different content and can differ in length.
+                PdfRenderSettings Settings()
+                {
+                    var s = GetPdfSettings.BuildBase(wb, wb.Worksheets[wb.View.ActiveTab].PrinterSettings, null);
+                    s.ExportTime = PdfParallelExportTests.FixedExportTime;
+                    return s;
+                }
+                new EPPlusToPdfWriter(Settings(), wb).Save(tempFile);
                 long fileLength = new FileInfo(tempFile).Length;
                 using var ms = new MemoryStream();
-                wb.SaveAsPdf(ms);
+                new EPPlusToPdfWriter(Settings(), wb).Save(ms);
                 Assert.AreEqual(fileLength, ms.Length, "Stream output length differs from file output length.");
             }
             finally

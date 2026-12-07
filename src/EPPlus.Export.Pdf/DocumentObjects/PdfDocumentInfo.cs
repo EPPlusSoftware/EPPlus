@@ -29,7 +29,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 Creator = "EPPlus Software " + s.LicenseType + ", " + s.LicenseHolder,
                 Producer = "EPPlus Software PDF Exporter",
                 Trapped = "False",
-                Date = DateTimeOffset.Now,
+                Date = new DateTimeOffset(s.ExportTime == default(DateTime) ? DateTime.Now : s.ExportTime),
             };
         }
     }
