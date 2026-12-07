@@ -17,6 +17,17 @@ namespace EPPlusTest.PDF
         [TestMethod]
         public void ExportPdfA()
         {
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
+            var wb = p.Workbook;
+            var pdfsettings = new PdfExportSettings();
+            pdfsettings.ArchiveFormat = PdfArchiveFormat.PdfA2b;
+            var path = _pdfPath + "ArchivedPdfText2.pdf";
+            wb.SaveAsPdf(path, pdfsettings);
+        }
+
+        [TestMethod]
+        public void ExportPdfA2()
+        {
             using var p = OpenTemplatePackage("PdfConditionalFormattingTest.xlsx");
             var wb = p.Workbook;
             var pdfsettings = new PdfExportSettings();

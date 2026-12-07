@@ -34,6 +34,7 @@ namespace EPPlus.Export.Pdf
         private PdfDocumentSettings _documentSettings;
         private PdfDictionaries _dictionaries;
         internal List<PdfObject> _document = new List<PdfObject>();
+        private int _cmykIccObjectNumber;
 
         // Only created when Debug && PrintAsText; null otherwise, so no debug text is built in normal use.
         private StringBuilder _debugText;
@@ -137,6 +138,7 @@ namespace EPPlus.Export.Pdf
         //Add Image Data
         private void AddImageData()
         {
+            bool pdfA = _documentSettings.ArchiveFormat != PdfArchiveFormat.None;
             foreach (var image in _dictionaries.Images)
             {
                 var img = image.Value.GetImageObject(_document.Count + 1, _documentSettings.BlackAndWhite, _documentSettings.CompressionLevel);
@@ -149,7 +151,22 @@ namespace EPPlus.Export.Pdf
                     image.Value.objectNumber = img.objectNumber;
                 }
                 _document.Add(img);
+                if (pdfA && img.IsDeviceCmyk)
+                {
+                    img.UseIccBasedColorSpace(EnsureCmykIccObjectNumber());
+                }
             }
+        }
+
+        private int EnsureCmykIccObjectNumber()
+        {
+            if (_cmykIccObjectNumber == 0)
+            {
+                var icc = PdfIccProfileStream.CreateCmyk(_document.Count + 1);
+                _document.Add(icc);
+                _cmykIccObjectNumber = icc.objectNumber;
+            }
+            return _cmykIccObjectNumber;
         }
 
         //Create Page

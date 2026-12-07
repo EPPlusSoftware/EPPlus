@@ -27,7 +27,12 @@
     <EmbeddedResource Include="Resources\sRGB.icc">
       <LogicalName>EPPlus.Export.Pdf.Resources.sRGB.icc</LogicalName>
     </EmbeddedResource>
+	<None Remove="Resources\CGATS001Compat-v2-micro.icc" />
+	<EmbeddedResource Include="Resources\CGATS001Compat-v2-micro.icc">
+	  <LogicalName>EPPlus.Export.Pdf.Resources.CGATS001Compat.icc</LogicalName>
+	</EmbeddedResource>
   </ItemGroup>
+	
 
 	<ItemGroup>
 		<Compile Remove="Core\Worksheet\Fonts\Tables\**" />

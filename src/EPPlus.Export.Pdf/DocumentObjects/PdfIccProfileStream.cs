@@ -8,7 +8,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects
     {
         internal const string SRgbOutputConditionIdentifier = "sRGB IEC61966-2.1";
         private const string SRgbResourceName = "EPPlus.Export.Pdf.Resources.sRGB.icc";
+        private const string CmykResourceName = "EPPlus.Export.Pdf.Resources.CGATS001Compat.icc";
         private static byte[] _sRgbBytes;
+        private static byte[] _cmykBytes;
 
         private readonly byte[] _profile;
         private readonly int _components;
@@ -20,17 +22,23 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             _components = components;
         }
 
-        internal static PdfIccProfileStream CreateSRgb(int objectNumber, int version = 0) => new PdfIccProfileStream(objectNumber, LoadSRgb(), 3, version);
+        // sRGB IEC61966-2.1 (3 components) - the PDF/A output intent's destination profile.
+        internal static PdfIccProfileStream CreateSRgb(int objectNumber, int version = 0)
+            => new PdfIccProfileStream(objectNumber, Load(SRgbResourceName, ref _sRgbBytes), 3, version);
 
-        private static byte[] LoadSRgb()
+        // CGATS001Compat / SWOP CMYK (4 components) - the ICCBased colour space for CMYK images.
+        internal static PdfIccProfileStream CreateCmyk(int objectNumber, int version = 0)
+            => new PdfIccProfileStream(objectNumber, Load(CmykResourceName, ref _cmykBytes), 4, version);
+
+        private static byte[] Load(string resourceName, ref byte[] cache)
         {
-            if (_sRgbBytes != null) return _sRgbBytes;
+            if (cache != null) return cache;
             var asm = typeof(PdfIccProfileStream).GetTypeInfo().Assembly;
-            using (var s = asm.GetManifestResourceStream(SRgbResourceName))
+            using (var s = asm.GetManifestResourceStream(resourceName))
             {
                 if (s == null)
                 {
-                    throw new InvalidOperationException( $"Embedded ICC profile '{SRgbResourceName}' was not found. Ensure Resources\\sRGB.icc is included as an EmbeddedResource.");
+                    throw new InvalidOperationException($"Embedded ICC profile '{resourceName}' was not found. Ensure the matching .icc is included as an EmbeddedResource.");
                 }
                 var buf = new byte[s.Length];
                 int read = 0, n;
@@ -38,9 +46,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 {
                     read += n;
                 }
-                _sRgbBytes = buf;
+                cache = buf;
             }
-            return _sRgbBytes;
+            return cache;
         }
 
         protected override void WriteBody(PdfWriter w)
