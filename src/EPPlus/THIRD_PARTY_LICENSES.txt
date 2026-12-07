@@ -1,4 +1,4 @@
-Noto Emoji Font
+﻿Noto Emoji Font
 Copyright 2013 Google LLC
 Licensed under the SIL Open Font License, Version 1.1
 
@@ -28,3 +28,17 @@ This license is available with a FAQ at: https://openfontlicense.org
 
 The font and its source code are available at:
 https://github.com/Omnibus-Type/ArchivoNarrow
+
+sRGB IEC61966-2.1 ICC color profile  (Resources/sRGB.icc)
+Author: Graeme W. Gill (Argyll CMS)
+License: Public domain
+Notice (from the profile's embedded copyright tag):
+  "Created by Graeme W. Gill. Released into the public domain.
+   No Warranty, Use at your own risk."
+Used as the PDF/A sRGB output-intent destination profile.
+
+CGATS001Compat-v2 CMYK ICC color profile  (Resources/CGATS001Compat-v2-micro.icc)
+Source: Mozilla pdf.js project
+License: CC0 1.0 Universal (public domain dedication)
+          https://creativecommons.org/publicdomain/zero/1.0/
+Used as the ICCBased CMYK color space for CMYK images in PDF/A export.
