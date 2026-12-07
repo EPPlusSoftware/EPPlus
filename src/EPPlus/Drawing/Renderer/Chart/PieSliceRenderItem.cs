@@ -374,7 +374,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             //var txtBoxHeight = maxY - minY;
 
 
-            //if (ExistWithinRange(0.1, slice.StartDegrees,slice.EndDegrees) || ExistWithinRange( 90, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(180, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(270, slice.StartDegrees, slice.EndDegrees))
+            //if (ExistWithinRange(0.1, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(90, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(180, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(270, slice.StartDegrees, slice.EndDegrees))
             //{
             //    //When passing over those points a direct line can be drawn to the center
             //    //Which means we could have a larger space available
@@ -390,7 +390,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             //        maxX = Math.Max(maxX, circlePos.X);
             //    }
 
-            //    if(slice.Degrees >= 180 && slice.StartDegrees <= 0.1)
+            //    if (slice.Degrees >= 180 && slice.StartDegrees <= 0.1)
             //    {
             //        minY = circlePos.Y - _radius;
             //        maxY = circlePos.Y + _radius;
@@ -408,15 +408,15 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             //    txtBoxWidth = maxX - minX;
             //    txtBoxHeight = maxY - minY;
             //}
-           
+
             //largestInscribedRectangleOuter = new RectRenderItem();
             //largestInscribedRectangleOuter.Parent = _innerGroup;
             //largestInscribedRectangleOuter.Top = minY;
             //largestInscribedRectangleOuter.Left = minX;
-            //largestInscribedRectangleOuter.Width = txtBoxWidth;
-            //largestInscribedRectangleOuter.Height = txtBoxHeight;
+            ////largestInscribedRectangleOuter.Width = txtBoxWidth;
+            ////largestInscribedRectangleOuter.Height = txtBoxHeight;
 
-            ////largestInscribedRectangleOuter.Style.FillColor = "blue";
+            //////largestInscribedRectangleOuter.Style.FillColor = "blue";
             //largestInscribedRectangleOuter.Style.FillOpacity = 0.0d;
 
             _innerItems = new GroupRenderItem(_innerGroup, 0);
@@ -933,6 +933,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         internal PieSliceTransform GetSlice()
         {
+            //sliceBase.Parent = ExtremePoints.Parent;
+            //sliceBase.Position = new Vector2(largestInscribedRectangleOuter.Position.X, largestInscribedRectangleOuter.Position.Y);
             return sliceBase;
         }
 

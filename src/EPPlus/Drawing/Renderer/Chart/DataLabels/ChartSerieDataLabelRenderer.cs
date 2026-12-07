@@ -284,29 +284,42 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     //    var overlap = limitBot - currentLabel.GlobalTextBounds.Bottom;
                     //    currentLabel.DataLabelPointContainer.Top -= overlap + currentLabel.BottomMargin;
                     //}
-
-                    //for (int j = 0; j < i; j++)
-                    //{
-                    //    var bbCurrent = currentLabel.GlobalTextBounds;
-                    //    var bbCompare = dataLabels[j].GlobalTextBounds;
-
-                    //    if (Transform.Intersects(bbCurrent, bbCompare))
-                    //    {
-                    //        var adjustVector = Transform.GetIntersectAdjustVector(bbCurrent, bbCompare);
-
-                    //        if((adjustVector.X == 0 && adjustVector.Y == 0) == false)
-                    //        {
-                    //            currentLabel.DataLabelPointContainer.Left += adjustVector.X;
-                    //            currentLabel.DataLabelPointContainer.Top += adjustVector.Y;
-                    //        }
-                    //    }
-                    //}
+                    if(CollisionPass(currentLabel, i))
+                    {
+                        //If there was a collision attempt to solve at least one more time
+                        CollisionPass(currentLabel, i);
+                    }
                 }
             }
 
             renderItems.Add(DatalabelsGroup);
         }
 
+
+        internal bool CollisionPass(SvgDataLabelPoint currentLabel, int i)
+        {
+            bool adjustedCollision = false;
+
+            for (int j = 0; j < i; j++)
+            {
+                var bbCurrent = currentLabel.GlobalTextBounds;
+                var bbCompare = dataLabels[j].GlobalTextBounds;
+
+                if (Transform.Intersects(bbCurrent, bbCompare))
+                {
+                    var adjustVector = Transform.GetIntersectAdjustVector(bbCurrent, bbCompare);
+
+                    if ((adjustVector.X == 0 && adjustVector.Y == 0) == false)
+                    {
+                        currentLabel.DataLabelPointContainer.Left += adjustVector.X;
+                        currentLabel.DataLabelPointContainer.Top += adjustVector.Y;
+                        adjustedCollision = true;
+                    }
+                }
+            }
+
+            return adjustedCollision;
+        }
         internal override Color? GetDefaultFillColor()
         {
             return DefaultFillColor;
