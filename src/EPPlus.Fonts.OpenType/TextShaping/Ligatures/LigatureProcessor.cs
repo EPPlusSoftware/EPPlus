@@ -15,6 +15,8 @@
                                                    7) ligature lookups, which GSUB does not flatten
                                                    the way GPOS does
   12/04/2026         EPPlus Software AB           Ligature sets sorted once, not per glyph
+  12/07/2026         EPPlus Software AB           Ligature CharCount is the sum of its components'
+                                                   CharCount; FontId taken from the components
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Scripts;
@@ -222,7 +224,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
 
                 if (match)
                 {
-                    var ligGlyph = CreateLigatureGlyph(glyphs, startIndex, (byte)compCount, lig.LigatureGlyph);
+                    var ligGlyph = CreateLigatureGlyph(glyphs, startIndex, compCount, lig.LigatureGlyph);
 
                     // MUTATE IN PLACE
                     glyphs.RemoveRange(startIndex, compCount);
@@ -318,7 +320,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         private ShapedGlyph CreateLigatureGlyph(
             List<ShapedGlyph> glyphs,
             int startIndex,
-            byte componentCount,
+            int componentCount,
             ushort ligatureGlyphId)
         {
             var baseAdvance = (short)_font.HmtxTable.GetAdvanceWidth(ligatureGlyphId);
@@ -333,8 +335,27 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                 XOffset = 0,
                 YOffset = 0,
                 ClusterIndex = clusterIndex,
-                CharCount = componentCount
+                CharCount = SumCharCount(glyphs, startIndex, componentCount),
+                FontId = glyphs[startIndex].FontId
             };
+        }
+
+        /// <summary>
+        /// The number of characters a ligature over <paramref name="count"/> glyphs from
+        /// <paramref name="startIndex"/> covers: the sum of the components' CharCount, so a
+        /// component that is a surrogate pair (2) or a continuation of a decomposed character (0)
+        /// is counted right. Saturates at 255, the most a CharCount can hold, instead of wrapping
+        /// around - only a malformed font can build a ligature over that many characters, and then
+        /// the glyphs' CharCount no longer adds up to the text length.
+        /// </summary>
+        internal static byte SumCharCount(List<ShapedGlyph> glyphs, int startIndex, int count)
+        {
+            int sum = 0;
+            for (int i = startIndex; i < startIndex + count; i++)
+            {
+                sum += glyphs[i].CharCount;
+            }
+            return (byte)System.Math.Min(sum, byte.MaxValue);
         }
     }
 }
