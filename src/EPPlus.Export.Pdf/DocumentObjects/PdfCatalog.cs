@@ -21,6 +21,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         internal int OutlinesObjectNumber = 0;
         internal int AcroFormObjectNumber = 0;
         internal int MetadataObjectNumber = 0;
+        internal int OutputIntentObjectNumber = 0;
 
         public PdfCatalog(int objectNumber, int pagesObjectNumber, int version = 0)
             : base(objectNumber, version)
@@ -36,6 +37,10 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             if (MetadataObjectNumber > 0)
             {
                 sb.Append($"\n   /Metadata {MetadataObjectNumber.ToPdfStringF0()} 0 R");
+            }
+            if (OutputIntentObjectNumber > 0)
+            {
+                sb.Append($"\n   /OutputIntents [ {OutputIntentObjectNumber.ToPdfStringF0()} 0 R ]");
             }
             if (AcroFormObjectNumber > 0)
             {

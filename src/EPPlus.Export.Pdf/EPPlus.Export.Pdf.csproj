@@ -21,6 +21,13 @@
     <ProjectReference Include="..\EPPlus.Fonts.OpenType\EPPlus.Fonts.OpenType.csproj" />
 	  <ProjectReference Include="..\EPPlus.Graphics\EPPlus.Graphics.csproj" />
   </ItemGroup>
+	
+  <ItemGroup>
+    <None Remove="Resources\sRGB.icc" />
+    <EmbeddedResource Include="Resources\sRGB.icc">
+      <LogicalName>EPPlus.Export.Pdf.Resources.sRGB.icc</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 
 	<ItemGroup>
 		<Compile Remove="Core\Worksheet\Fonts\Tables\**" />

@@ -503,12 +503,22 @@ namespace EPPlus.Export.Pdf
             return info;
         }
 
-        //Add XMP metadata stream and link it from the catalog (PDF/A).
+        //Add XMP metadata stream and link it from the catalog.
         private void AddMetadata(PdfCatalog catalog, PdfDocumentInfo docInfo)
         {
             var metadata = new PdfMetadata(_document.Count + 1, docInfo, 2, "B");
             _document.Add(metadata);
             catalog.MetadataObjectNumber = metadata.objectNumber;
+        }
+
+        //Add the sRGB output intent and its embedded ICC profile.
+        private void AddOutputIntent(PdfCatalog catalog)
+        {
+            var profile = PdfIccProfileStream.CreateSRgb(_document.Count + 1);
+            _document.Add(profile);
+            var intent = new PdfOutputIntent(_document.Count + 1, profile.objectNumber, PdfIccProfileStream.SRgbOutputConditionIdentifier);
+            _document.Add(intent);
+            catalog.OutputIntentObjectNumber = intent.objectNumber;
         }
 
         //Creates the Pdf document and writes it to a file.
@@ -618,6 +628,7 @@ namespace EPPlus.Export.Pdf
             if (_documentSettings.ArchiveFormat != PdfArchiveFormat.None)
             {
                 AddMetadata(catalog, docInfo);
+                AddOutputIntent(catalog);
             }
         }
 
