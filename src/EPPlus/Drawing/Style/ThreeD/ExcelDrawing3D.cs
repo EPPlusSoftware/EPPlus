@@ -56,6 +56,26 @@ namespace OfficeOpenXml.Drawing.Style.ThreeD
             _contourColor = new ExcelDrawingColorManager(nameSpaceManager, TopNode, _contourColorPath, SchemaNodeOrder, InitContourColor);
             _extrusionColor = new ExcelDrawingColorManager(nameSpaceManager, TopNode, _extrusionColorPath, SchemaNodeOrder, InitExtrusionColor);
         }
+        /// <summary>
+        /// If the shape has 3D properties (sp3d element)
+        /// </summary>
+        internal bool HasShape3D
+        {
+            get
+            {
+                return ExistsNode(_sp3dPath);
+            }
+        }
+        /// <summary>
+        /// If the shape has a top bevel (sp3d/bevelT element)
+        /// </summary>
+        internal bool HasTopBevel
+        {
+            get
+            {
+                return ExistsNode(_bevelTPath);
+            }
+        }
         ExcelDrawingScene3D _scene3D = null;
         /// <summary>
         /// Defines scene-level 3D properties to apply to an object

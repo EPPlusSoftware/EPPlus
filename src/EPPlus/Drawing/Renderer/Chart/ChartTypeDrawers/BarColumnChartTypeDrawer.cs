@@ -417,7 +417,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     SetFillSerie(Chart, chartType, serie, seriesStart + position, i, rect.Style, serie.NumberOfItems);
                 }
 
-                rect.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, serie.Effect);
+                SetEffects(Chart, ChartRenderer.Theme, serie, i >= 0 && serie.DataPoints.ContainsKey(i) ? serie.DataPoints[i] : null, rect.Style);
 
                 if(serie.InvertIfNegative && y < 0)
                 {

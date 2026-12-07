@@ -125,6 +125,11 @@ namespace EPPlus.DrawingRenderer.RenderItems
         }
         public override RenderItemType Type => RenderItemType.Rect;
         public double RoundedCornerRadius { get; set; }
+        /// <summary>
+        /// The ids of the gradients shading the top, bottom, left and right facets of the top bevel. 
+        /// Set by the renderer when the definitions are written.
+        /// </summary>
+        internal string[] BevelGradientIds { get; set; }
         public override RenderItem Clone()
         {
             var clone = new RectRenderItem(Parent)
@@ -405,6 +410,10 @@ namespace EPPlus.DrawingRenderer.RenderItems
         public double? GlowOpacity { get; set; }
         public string GlowColor { get; set; }
         public RenderShadowEffect OuterShadowEffect { get; set; }
+        /// <summary>
+        /// A bevel on the top face of the shape. Currently only rendered for rectangles.
+        /// </summary>
+        public RenderBevelEffect TopBevel { get; set; }
         internal void GetOuterShadowColor(out string shadowColor, out double opacity)
         {
             if (OuterShadowEffect == null)
@@ -446,6 +455,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
             item.LineJoin = LineJoin;
             item.LineCap = LineCap;
             item.FillColorSource = FillColorSource;
+            item.TopBevel = TopBevel?.Clone();
             return item;
         }
     }

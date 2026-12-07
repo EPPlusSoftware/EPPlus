@@ -327,7 +327,47 @@ namespace EPPlus.DrawingRenderer
             {
                 defSb.Append(filter + "</filter>");
             }
+            if (style.TopBevel != null && item is RectRenderItem rect)
+            {
+                WriteBevelDefs(defSb, hs, rect);
+            }
             ix++;
+        }
+
+        static readonly BevelFacet[] _bevelFacets = new BevelFacet[] { BevelFacet.Top, BevelFacet.Bottom, BevelFacet.Left, BevelFacet.Right };
+        /// <summary>
+        /// Writes the gradients shading the four facets of a top bevel on a rectangle. 
+        /// The gradients only depend on the bevel preset and the slope, so rectangles of similar size share them.
+        /// </summary>
+        private void WriteBevelDefs(StringBuilder defSb, HashSet<string> hs, RectRenderItem rect)
+        {
+            var bevel = rect.Style.TopBevel;
+            var inset = BevelShading.GetInset(bevel, rect.Width, rect.Height);
+            if (inset <= 0)
+            {
+                rect.BevelGradientIds = null;
+                return;
+            }
+            var ratio = BevelShading.GetSlopeRatio(bevel, inset);
+            var ids = new string[_bevelFacets.Length];
+            for (int i = 0; i < _bevelFacets.Length; i++)
+            {
+                var facet = _bevelFacets[i];
+                var id = $"Bevel{bevel.BevelType}{facet}{Math.Round(ratio * 100).ToString(CultureInfo.InvariantCulture)}";
+                if (hs.Contains(id) == false)
+                {
+                    hs.Add(id);
+                    BevelShading.GetGradientVector(facet, out int x1, out int y1, out int x2, out int y2);
+                    defSb.Append($"<linearGradient id=\"{id}\" x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\">");
+                    foreach (var stop in BevelShading.GetStops(bevel.BevelType, facet, ratio))
+                    {
+                        defSb.Append($"<stop offset=\"{stop.Offset.ToString("0.###", CultureInfo.InvariantCulture)}\" stop-color=\"{(stop.Lighten ? "#ffffff" : "#000000")}\" stop-opacity=\"{stop.Opacity.ToString("0.###", CultureInfo.InvariantCulture)}\"/>");
+                    }
+                    defSb.Append("</linearGradient>");
+                }
+                ids[i] = id;
+            }
+            rect.BevelGradientIds = ids;
         }
 
         private static string GetFilterName(int ix)

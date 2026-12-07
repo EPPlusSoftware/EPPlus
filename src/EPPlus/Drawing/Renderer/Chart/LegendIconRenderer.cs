@@ -387,6 +387,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             {
                 ChartTypeDrawer.SetFillSerie(chart.Chart, ct, chartSerie, serieIndex, index, item.Style, chartSerie.NumberOfItems);
             }
+            ChartTypeDrawer.SetEffects(chart.Chart, chart.Theme, chartSerie, index >= 0 && chartSerie.DataPoints.ContainsKey(index) ? chartSerie.DataPoints[index] : null, item.Style);
 
             return item;
         }

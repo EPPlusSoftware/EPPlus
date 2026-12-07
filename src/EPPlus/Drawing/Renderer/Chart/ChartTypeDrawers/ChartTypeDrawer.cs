@@ -305,6 +305,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             style.SetDrawingPropertiesFill(theme, dp.Fill.IsEmpty ? cStandardSerie.Fill : dp.Fill, entry?.FillReference.Color, spaceSettings, color);
             style.SetDrawingPropertiesBorder(theme, dp.Border.IsEmpty ? cStandardSerie.Border : dp.Border, entry?.BorderReference.Color, dp.Border.Fill.Style != eFillStyle.NoFill, () => Color.Transparent, 0.75);
         }
+        /// <summary>
+        /// Sets the effects (glow, shadow) and the top bevel of a data point, from the data point, the serie or the legacy chart style.
+        /// </summary>
+        internal static void SetEffects(ExcelChart chart, ExcelTheme theme, ExcelChartSerie serie, ExcelChartDataPoint dp, RenderItemStyle style)
+        {
+            var effect = DefaultChartEffect.GetEffect(chart, theme, serie.Effect, dp?.Effect);
+            if (effect != null)
+            {
+                style.SetDrawingPropertiesEffects(theme, effect);
+            }
+            style.TopBevel = DefaultChartEffect.GetTopBevel(chart, theme, serie.ThreeD, dp?.ThreeD);
+        }
         internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries)
         {
             var isSingleSeries = ct.Series.Count == 1;

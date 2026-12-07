@@ -845,9 +845,14 @@ namespace OfficeOpenXml.Drawing.Chart
                 if (int.TryParse(node.Value, NumberStyles.Number, CultureInfo.InvariantCulture, out int v))
                 {
                     //Default
-                    if(v == 102)
+                    if (v == 102)
                     {
                         return eChartStyle.Style102;
+                    }
+                    //c14:style is c:style + 100 (MS-ODRAWXML 2.7.3.5)
+                    if (v > 100 && v <= 148)
+                    {
+                        v -= 100;
                     }
                     return (eChartStyle)v;
                 }
@@ -858,6 +863,9 @@ namespace OfficeOpenXml.Drawing.Chart
             }
             set
             {
+                const string alternateContentPath = "c:chartSpace/mc:AlternateContent[mc:Choice/c14:style]";
+                var alternateContent = ChartXml.SelectSingleNode(alternateContentPath, NameSpaceManager) as XmlElement;
+
                 if (value == eChartStyle.None)
                 {
                     XmlElement element = ChartXml.SelectSingleNode("c:chartSpace/c:style", NameSpaceManager) as XmlElement;
@@ -865,20 +873,35 @@ namespace OfficeOpenXml.Drawing.Chart
                     {
                         element.ParentNode.RemoveChild(element);
                     }
+                    alternateContent?.ParentNode.RemoveChild(alternateContent);
+                    return;
+                }
+
+                //Style102 is the c14 value of style 2.
+                var styleId = value == eChartStyle.Style102 ? 2 : (int)value;
+
+                if (alternateContent != null)
+                {
+                    //Excel 2010+ writes c14:style (c:style + 100) with c:style as fallback. Both must be updated (MS-ODRAWXML 2.7.3.5).
+                    var c14Style = alternateContent.SelectSingleNode("mc:Choice/c14:style", NameSpaceManager) as XmlElement;
+                    c14Style?.SetAttribute("val", (styleId + 100).ToString(CultureInfo.InvariantCulture));
+                    var fallbackStyle = alternateContent.SelectSingleNode("mc:Fallback/c:style", NameSpaceManager) as XmlElement;
+                    fallbackStyle?.SetAttribute("val", styleId.ToString(CultureInfo.InvariantCulture));
+
+                    //A direct c:style must not exist alongside the alternate content.
+                    var direct = ChartXml.SelectSingleNode("c:chartSpace/c:style", NameSpaceManager) as XmlElement;
+                    direct?.ParentNode.RemoveChild(direct);
+                }
+                else if (!_chartXmlHelper.ExistsNode("../../../c:style"))
+                {
+                    XmlElement element = ChartXml.CreateElement("c:style", ExcelPackage.schemaChart);
+                    element.SetAttribute("val", styleId.ToString(CultureInfo.InvariantCulture));
+                    XmlElement parent = ChartXml.SelectSingleNode("c:chartSpace", NameSpaceManager) as XmlElement;
+                    parent.InsertBefore(element, parent.SelectSingleNode("c:chart", NameSpaceManager));
                 }
                 else
                 {
-                    if (!_chartXmlHelper.ExistsNode("../../../c:style"))
-                    {
-                        XmlElement element = ChartXml.CreateElement("c:style", ExcelPackage.schemaChart);
-                        element.SetAttribute("val", ((int)value).ToString());
-                        XmlElement parent = ChartXml.SelectSingleNode("c:chartSpace", NameSpaceManager) as XmlElement;
-                        parent.InsertBefore(element, parent.SelectSingleNode("c:chart", NameSpaceManager));
-                    }
-                    else
-                    {
-                        _chartXmlHelper.SetXmlNodeString("../../../ c:style/@val", ((int)value).ToString(CultureInfo.InvariantCulture));
-                    }
+                    _chartXmlHelper.SetXmlNodeString("../../../c:style/@val", styleId.ToString(CultureInfo.InvariantCulture));
                 }
             }
         }
