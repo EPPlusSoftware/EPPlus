@@ -276,14 +276,6 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                 if(currentLabel.labelPosition == eLabelPosition.BestFit)
                 {
-                    //var limitBot = currentLabel.limitBottom;
-                    //var limitTop = currentLabel.limitTop;
-                    ////Adjust txtbox to not go outside inner maxBounds
-                    //if (currentLabel.GlobalTextBounds.Bottom > limitBot)
-                    //{
-                    //    var overlap = limitBot - currentLabel.GlobalTextBounds.Bottom;
-                    //    currentLabel.DataLabelPointContainer.Top -= overlap + currentLabel.BottomMargin;
-                    //}
                     if(CollisionPass(currentLabel, i))
                     {
                         //If there was a collision attempt to solve at least one more time
