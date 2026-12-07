@@ -13,6 +13,7 @@
   09/07/2026         EPPlus Software AB           Filter by ScriptList/LangSys, not just tag
   12/04/2026         EPPlus Software AB           Active subtables resolved once per script, marks prefiltered
   12/04/2026         EPPlus Software AB           Positioned mark written back, ShapedGlyph is a struct
+  12/07/2026         EPPlus Software AB           Only marks and bases from the primary font
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Scripts;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
@@ -89,11 +90,18 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
             {
                 var markGlyph = glyphs[i];
 
+                // The GPOS table belongs to the primary font. A fallback glyph's id means nothing
+                // in it, so neither the mark nor its base may come from another font.
+                if (markGlyph.FontId != 0)
+                    continue;
+
                 // A glyph outside every mark coverage cannot be positioned by any subtable.
                 if (markGlyph.GlyphId >= _isMark.Length || !_isMark[markGlyph.GlyphId])
                     continue;
 
                 var baseGlyph = glyphs[i - 1];
+                if (baseGlyph.FontId != 0)
+                    continue;
 
                 // Try each subtable reachable from the active script until we find positioning
                 foreach (var subtable in activeSubtables)
