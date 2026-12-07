@@ -129,6 +129,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
         {
             if (_shouldShrink == true)
             {
+                //_shrinkFactor = 1;
                 _shrinkFactor = 0.8632625d;
             }
 
@@ -318,13 +319,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                             var startPt = new Transform();
                             startPt.Parent = innerGroup.Parent;
 
-                            //This technically places the debug points in wrong position when shrinking but the result looks more similar to excel
-                            innerGroup.Position = innerGroup.Position - ((ctrToMid * -1) * (_shrinkFactor - 1)*_sliceScaleFactor);
+                            //innerGroup.Position = innerGroup.Position - ((ctrToMid * -1));
+                            ////This technically places the debug points in wrong position when shrinking but the result looks more similar to excel
+                            //innerGroup.Position = innerGroup.Position - ((ctrToMid * -1) * (_shrinkFactor - 1)*_sliceScaleFactor);
 
                             startPt.Position = innerGroup.Position + (ctrToMid * -1);
 
-
-                            var bounds = Slices[j].GetBounds();
+                            var bounds = Slices[j].GetSlice();
 
                             serieDataLabels[i].SetDimensions(j, startPt, innerGroup, bounds);
                         }

@@ -1,20 +1,25 @@
 ﻿using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
+using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Graphics;
 using EPPlus.Graphics.Geometry;
+using EPPlus.Graphics.TransformPrimitives;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
 using EPPlusImageRenderer.Svg;
 using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
+using OfficeOpenXml.Drawing.Renderer.Chart.DataLabels;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.Logical;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.Utilities;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Style.XmlAccess;
+using OfficeOpenXml.Utils.Drawing;
 using OfficeOpenXml.Utils.EnumUtils;
 using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
@@ -196,9 +201,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
         string _dlblSeparator;
 
+        List<string> dlblStrings = new List<string>();
+
         internal void ImportDataLabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, ExcelDrawingParagraph defaultParagraph, BoundingBox maxBounds, BoundingBox defaultMargins, double? summedYValue)
         {
-            List<string> dlblStrings = new List<string>();
             string finalString = "";
 
             _dlblSeparator = string.IsNullOrEmpty(dataLabel.Separator) ? ", " : dataLabel.Separator;
@@ -645,7 +651,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         /// <summary>
         /// 
         /// </summary>
-        internal void SetShapeDimensions(Transform basePoint, Transform endPoint, BoundingBox maxBoundsPieSlice = null)
+        internal void SetShapeDimensions(Transform basePoint, Transform endPoint, PieSliceTransform maxBoundsPieSlice = null)
         {
             if(basePoint.Parent != endPoint.Parent)
             {
@@ -713,97 +719,138 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                     limitTop = maxBoundsPieSlice.GlobalTop;
                     limitBottom = maxBoundsPieSlice.GlobalBottom;
+
+                    var startDegrees = maxBoundsPieSlice.StartDegrees - 90;
+                    var endDegrees = startDegrees + maxBoundsPieSlice.Degrees;
+
                     //var labelVector = new Vector2(_txtBox.Width, _txtBox.Height);
                     //bool CanFitWidth = _txtBox.Width < Math.Abs(endToBaseVector.X);
                     //bool CanFitHeight = _txtBox.Height < Math.Abs(endToBaseVector.Y);
 
-                    //Subtract standard excel margin of 2pt
-                    bool canFitWidth = _txtBox.TextBody.Width -2d < maxBoundsPieSlice.Width;
-                    bool canFitHeight = _txtBox.TextBody.Height -2d < maxBoundsPieSlice.Height;
+                    double txtBodyWidth = _txtBox.TextBody.Width;
 
-                    bool shouldWrap = _txtBox.TextBody.Width + LeftMargin > maxBoundsPieSlice.Width;
+                    var res = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, txtBodyWidth, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
 
+                    bool textFits = res.Fits;
 
-                    //if(_txtBox.TextBody.Paragraphs != null && _txtBox.TextBody.Paragraphs[0].Lines[0].Text.Contains("Epsilon"))
-                    //{
-                    //    string test = "wait";
-                    //}
-                    if (canFitWidth && canFitHeight)
+                    double maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit);
+
+                    if (!res.Fits)
                     {
-                        double netChangeTxtBoxWidth = 0;
-
-                        //The text by itself fits but it may be shoved outside by legend/may need to be wrapped
-                        var originalTxtBoxWidth = _txtBox.TextBody.Width;
-                        if (shouldWrap)
+                        if (maxW > 0)
                         {
-                            ////The text by itself fits but it may be shoved outside by legend/may need to be wrapped
-                            _txtBox.TextBody.MaxWidth = maxBoundsPieSlice.Width;
-                            _txtBox.TextBody.MaxHeight = maxBoundsPieSlice.Height;
+                            var originalTxtBoxHeight = _txtBox.TextBody.Height;
+                            var originalTxtBoxWidth = _txtBox.TextBody.Width;
+                            double netChangeTextBoxHeight = 0;
+                            double netChangeTextBoxWidth = 0;
 
-                            if (_seriesIcon != null)
-                            {
-                                var txtBoxWidth = Math.Abs(_txtBox.TextBody.GlobalLeft - _txtBox.TextBody.GlobalRight);
-                                _txtBox.TextBody.MaxWidth = _txtBox.TextBody.MaxWidth - (_seriesIcon.Width + 0.75d + LeftMargin + _txtBox.RightMargin);
-                            }
+                            //Excel fix
+                            maxW += 2d;
+
+                            var origMaxW = _txtBox.TextBody.MaxWidth;
+                            _txtBox.TextBody.MaxWidth = maxW;
                             //Setting horizontalAlignment forces recalc of wrap
                             _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
                             _txtBox.TextBody.RecalculateParagraphs();
-                            netChangeTxtBoxWidth = _txtBox.TextBody.Width - originalTxtBoxWidth;
+
+                            netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
+
+                            var maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit2);
+
+
+                            if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
+                            {
+                                //try another iteration
+                                maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit3);
+                                //Excel fix
+                                maxW += 2d;
+
+                                _txtBox.TextBody.MaxWidth = maxW;
+                                //Setting horizontalAlignment forces recalc of wrap
+                                _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
+                                _txtBox.TextBody.RecalculateParagraphs();
+
+                                maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit4);
+
+                                netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
+                            }
+
+                            if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
+                            {
+                                textFits = false;
+
+                                //Reset and wrap to original max width
+                                _txtBox.TextBody.MaxWidth = origMaxW;
+                                //Setting horizontalAlignment forces recalc of wrap
+                                _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
+                                _txtBox.TextBody.RecalculateParagraphs();
+                            }
+                            else
+                            {
+                                //res = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
+
+                                if (_seriesIcon != null)
+                                {
+                                    maxW = maxW - (_seriesIcon.Width + 0.75d + LeftMargin + _txtBox.RightMargin);
+
+                                    _txtBox.TextBody.MaxWidth = maxW;
+                                    //Setting horizontalAlignment forces recalc of wrap
+                                    _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
+                                    _txtBox.TextBody.RecalculateParagraphs();
+
+
+                                    maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit5);
+
+                                    if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
+                                    {
+                                        //try another iteration
+                                        maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit6);
+
+                                        _txtBox.TextBody.MaxWidth = maxW;
+                                        //Setting horizontalAlignment forces recalc of wrap
+                                        _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
+                                        _txtBox.TextBody.RecalculateParagraphs();
+
+                                        maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit7);
+
+                                        netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
+                                    }
+                                }
+
+                                res = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
+                                textFits = res.Fits;
+                            }
                         }
+                    }
 
-                        //if (_seriesIcon != null)
-                        //{
-                        //    var txtBoxWidth = Math.Abs(_txtBox.TextBody.GlobalLeft - _txtBox.TextBody.GlobalRight);
-                        //    _txtBox.TextBody.MaxWidth = _txtBox.TextBody.MaxWidth - (_seriesIcon.Width + 0.75d + LeftMargin + _txtBox.RightMargin);
-                        //}
-                        ////Setting horizontalAlignment forces recalc of wrap
-                        //_txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
-                        //_txtBox.TextBody.RecalculateParagraphs();
-                        //netChangeTxtBoxWidth = _txtBox.TextBody.Width - originalTxtBoxWidth;
+                    bool shouldWrap = _txtBox.TextBody.Width > maxW;
 
-                        //contentGroup.Left -= netChangeTxtBoxWidth;
+                    if (textFits)
+                    {
+                        double netChangeTxtBoxWidth = 0;
 
-                        //bool canFitHalfWidth = _txtBox.TextBody.Width < maxBoundsPieSlice.Width/2d;
-                        //bool canFitHalfHeight = _txtBox.TextBody.Height < maxBoundsPieSlice.Height/2d;
-                        //maxBoundsPieSlice.Width
-                        //_txtBox.TextBody.Width
-                        //var startLeft =  maxBoundsPieSlice.LocalPosition.X;
-                        //var startY = maxBoundsPieSlice.LocalPosition.Y;
-
-                        //var endRight = maxBoundsPieSlice.LocalPosition.X - maxBoundsPieSlice.Width;
-                        //var endY = maxBoundsPieSlice.LocalPosition.Y - maxBoundsPieSlice.Height;
-
-                        //TODO: make input parameter in pie chart
-                        bool canFitInCenter = false;
-                        if (canFitInCenter)
+                        if(_seriesIcon != null)
                         {
-                            _contentGroup.Left += centerPoint.LocalPosition.X;
-                            _contentGroup.Top += centerPoint.LocalPosition.Y;
-                        }
-                        else
-                        {
-                            //Set inside End
-                            SetInOut(endToBaseVector, endPoint.LocalPosition, false);
-                            //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
+                            netChangeTxtBoxWidth = LeftMargin -_txtBox.RightMargin;
                         }
 
-                        _contentGroup.Width += netChangeTxtBoxWidth;
-                        //////The text by itself fits but it may be shoved outside by legend/may need to be wrapped
-                        //var originalTxtBoxWidth = _txtBox.TextBody.Width;
+                        _contentGroup.Left = -_contentGroup.Parent.Position.X + netChangeTxtBoxWidth - _txtBox.LeftMargin + res.CenterX - _txtBox.TextBody.Width / 2;
+                        _contentGroup.Top = -_contentGroup.Parent.Position.Y - _txtBox.TopMargin + res.CenterY - _txtBox.TextBody.Height / 2;
 
-                        //_txtBox.TextBody.MaxWidth = maxBoundsPieSlice.Width;
-                        //_txtBox.TextBody.MaxHeight = maxBoundsPieSlice.Height;
 
-                        //if (_seriesIcon != null)
+                        ////TODO: make input parameter in pie chart
+                        //bool canFitInCenter = false;
+                        //if (canFitInCenter)
                         //{
-                        //    var txtBoxWidth = Math.Abs(_txtBox.TextBody.GlobalLeft - _txtBox.TextBody.GlobalRight);
-                        //    _txtBox.TextBody.MaxWidth = _txtBox.TextBody.MaxWidth - (_seriesIcon.Width + 0.75d);
+                        //    _contentGroup.Left += centerPoint.LocalPosition.X;
+                        //    _contentGroup.Top += centerPoint.LocalPosition.Y;
                         //}
-                        ////Setting horizontalAlignment forces recalc of wrap
-                        //_txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
-                        //_txtBox.TextBody.RecalculateParagraphs();
-                        //var netChangeTxtBoxWidth = _txtBox.TextBody.Width - originalTxtBoxWidth;
-                        //_contentGroup.Width += netChangeTxtBoxWidth;
+                        //else
+                        //{
+                        //    //Set inside End
+                        //    SetInOut(endToBaseVector, endPoint.LocalPosition, false);
+                        //    //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
+                        //}
                     }
                     else
                     {
