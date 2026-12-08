@@ -1068,7 +1068,7 @@ namespace OfficeOpenXml.Drawing.Chart
                     isDate = (fv is DateTime) || (fv is object[] a && a[3] is DateTime);
                 }
 
-                if (isNumeric)
+                if (isNumeric && (AxisType == eAxisType.Val || isDate))
                 {
                     if (dl[0] is object[])
                     {
@@ -1111,7 +1111,9 @@ namespace OfficeOpenXml.Drawing.Chart
                         {
                             if (ct.XAxis.Id == Id || ct.YAxis.Id == Id)
                             {
-                                serie.AddFromSerie(l, true, true, new string[] { serie.HeaderAddress?.Address, serie.GetHeaderText(ix) }, showHidden, out isMultiLevel);
+                                var headerText = serie.GetHeaderText(ix);
+                                serie.AddFromSerie(l, true, true, new string[] { serie.HeaderAddress?.Address, headerText }, showHidden, out isMultiLevel);
+                                AddBlankCategories(l, serie, headerText, isMultiLevel);
                             }
                             else
                             {
@@ -1151,7 +1153,40 @@ namespace OfficeOpenXml.Drawing.Chart
                 CalculateStacked(values, true, _chart.IsTypeLine());
             }
         }
+        internal const string BlankCategoryKey = "#BlankCategory";
+        private static void AddBlankCategories(List<object> l, ExcelChartSerie serie, string headerText, bool isMultiLevel)
+        {
+            var categoryCount = serie.SeriesCount(true);
+            var slotCount = serie.SeriesCount(false);   //max(category count, value count)
+            if (slotCount <= categoryCount) return;
 
+            var isArrayEntry = l.Count == 0 || l[0] is object[];
+            var levels = isMultiLevel && l.Count > 0 ? ((object[])l[0]).Length : 0;
+            for (int i = categoryCount; i < slotCount; i++)
+            {
+                //GetUniqueValues keys on text + address, so each blank needs its own key, or they collapse into one slot.
+                //The key is positional, so series that share the same ranges still share the blank slots.
+                var key = serie.XSeries + BlankCategoryKey + i;
+                if (isMultiLevel)
+                {
+                    if (levels == 0) return;
+                    var arr = new object[levels];
+                    for (int lvl = 0; lvl < levels; lvl++)
+                    {
+                        arr[lvl] = new object[] { "", key, headerText, null };
+                    }
+                    l.Add(arr);
+                }
+                else if (isArrayEntry)
+                {
+                    l.Add(new object[] { "", key, headerText, null });
+                }
+                else
+                {
+                    l.Add("");   //Literal categories are not deduplicated.
+                }
+            }
+        }
         internal static void CalculateStacked(List<List<object>> values, bool isPercent, bool isLine)
         {
             for (int i = 0; i < values[0].Count; i++)

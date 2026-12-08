@@ -434,7 +434,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
 
         internal string GetFilterKey()
         {
-            return $"{GlowColor} {GlowRadius} {OuterShadowEffect?.GetKey()} {TopBevel?.GetKey()}";
+            return $"{GlowColor} {GlowRadius} {GlowOpacity} {OuterShadowEffect?.GetKey()} {TopBevel?.GetKey()}";
         }
         internal RenderItemStyle Clone()
         {
@@ -449,6 +449,10 @@ namespace EPPlus.DrawingRenderer.RenderItems
             item.LineJoin = LineJoin;
             item.LineCap = LineCap;
             item.FillColorSource = FillColorSource;
+            item.GlowColor = GlowColor;
+            item.GlowRadius = GlowRadius;
+            item.GlowOpacity = GlowOpacity;
+            item.OuterShadowEffect = OuterShadowEffect;   //Never changed after it is created, so it can be shared.
             item.TopBevel = TopBevel?.Clone();
             return item;
         }

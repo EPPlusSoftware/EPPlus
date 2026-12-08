@@ -15,6 +15,7 @@ using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Style.Effect;
 using OfficeOpenXml.Drawing.Style.ThreeD;
 using OfficeOpenXml.Drawing.Theme;
+using System;
 using System.Drawing;
 
 namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
@@ -122,7 +123,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
             {
                 return GetBevel(effectStyles[IntenseStyleIndex].ThreeD);
             }
-            return new RenderBevelEffect() { Width = 5, Height = 2, BevelType = RenderBevelType.Circle };
+            return new RenderBevelEffect() { Width = 5, Height = 2, BevelType = RenderBevelType.Circle, LightRotation = 20 };
         }
 
         private static RenderBevelEffect GetBevel(ExcelDrawing3D threeD)
@@ -130,14 +131,29 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
             if (threeD.HasTopBevel == false) return null;
             var bevel = threeD.TopBevel;
             if (bevel.BevelType == eBevelPresetType.None || bevel.Width <= 0) return null;
-            return new RenderBevelEffect()
+            var ret = new RenderBevelEffect()
             {
                 Width = bevel.Width,
                 Height = bevel.Height,
                 BevelType = ToRenderBevelType(bevel.BevelType)
             };
+            SetScene(ret, threeD);
+            return ret;
         }
 
+        /// <summary>
+        /// Sets the light rig, direction, rotation and material. Without a light rig Excel uses threePt from the top.
+        /// The getters do not create any xml.
+        /// </summary>
+        private static void SetScene(RenderBevelEffect bevel, ExcelDrawing3D threeD)
+        {
+            if (Enum.TryParse(threeD.MaterialType.ToString(), out RenderMaterialType material)) bevel.Material = material;
+            if (threeD.HasLightRig == false) return;
+            var lightRig = threeD.Scene.LightRig;
+            if (Enum.TryParse(lightRig.RigType.ToString(), out RenderLightRigType rig)) bevel.LightRig = rig;
+            if (Enum.TryParse(lightRig.Direction.ToString(), out RenderLightDirection direction)) bevel.LightDirection = direction;
+            bevel.LightRotation = lightRig.Rotation.Revolution;
+        }
         private static RenderBevelType ToRenderBevelType(eBevelPresetType type)
         {
             switch (type)

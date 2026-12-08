@@ -76,6 +76,7 @@ namespace OfficeOpenXml.Drawing.Style.ThreeD
                 return ExistsNode(_bevelTPath);
             }
         }
+        internal bool HasLightRig => ExistsNode($"{_scene3dPath}/a:lightRig");
         ExcelDrawingScene3D _scene3D = null;
         /// <summary>
         /// Defines scene-level 3D properties to apply to an object

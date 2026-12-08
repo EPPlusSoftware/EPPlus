@@ -306,7 +306,7 @@ namespace EPPlus.DrawingRenderer
             var source = "SourceGraphic";
             if (style.TopBevel != null)
             {
-                sb.Append(SvgBevelFilter.GetPrimitives(style.TopBevel, BevelLightRig.ThreePoint, "bevel"));
+                sb.Append(SvgBevelFilter.GetPrimitives(style.TopBevel, BevelLightRig.Get(style.TopBevel), "bevel"));
                 source = "bevel";
             }
             if (style.GlowColor != null)
