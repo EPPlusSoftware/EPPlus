@@ -125,11 +125,6 @@ namespace EPPlus.DrawingRenderer.RenderItems
         }
         public override RenderItemType Type => RenderItemType.Rect;
         public double RoundedCornerRadius { get; set; }
-        /// <summary>
-        /// The ids of the gradients shading the top, bottom, left and right facets of the top bevel. 
-        /// Set by the renderer when the definitions are written.
-        /// </summary>
-        internal string[] BevelGradientIds { get; set; }
         public override RenderItem Clone()
         {
             var clone = new RectRenderItem(Parent)
@@ -439,9 +434,8 @@ namespace EPPlus.DrawingRenderer.RenderItems
 
         internal string GetFilterKey()
         {
-            return $"{GlowColor} {GlowRadius} {OuterShadowEffect?.GetKey()}";
+            return $"{GlowColor} {GlowRadius} {OuterShadowEffect?.GetKey()} {TopBevel?.GetKey()}";
         }
-
         internal RenderItemStyle Clone()
         {
             var item = new RenderItemStyle();

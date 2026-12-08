@@ -227,7 +227,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                 ChartRenderer.Plotarea.Rectangle, ChartRenderer.Bounds,
                 _sliceScaleFactor, explosion, _pieExplosionPercent, position);
 
-            Slices[position].ImportStlyeInfo(serie, chartType, position);
+            Slices[position].ImportStyleInfo(serie, chartType, position);
             Slices[position].AppendGroupItem(_groupItem);
         }
 

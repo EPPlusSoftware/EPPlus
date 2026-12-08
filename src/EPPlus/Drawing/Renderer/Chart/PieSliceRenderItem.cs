@@ -561,21 +561,31 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         }
 
 
-        internal void ImportStlyeInfo(ExcelPieChartSerie serie, ExcelPieChart chartType, int position)
+        internal void ImportStyleInfo(ExcelPieChartSerie serie, ExcelPieChart chartType, int position)
         {
             _position = position;
 
             var defaultFill = GetDefaultFillColor();
 
 
+            var dp = position >= 0 && serie.DataPoints.ContainsKey(position) ? serie.DataPoints[position] : null;
             if (position >= 0 && serie.DataPoints.ContainsKey(position))
             {
-                var dp = serie.DataPoints[position];
                 ChartTypeDrawer.SetFillDataPoint(Chart, serie, position, _slicePath.Style, dp, Chart.StyleManager.Style?.SeriesLine, serie.NumberOfItems, UserSpaceSettings.ObjectBoundingBox);
             }
             else
             {
                 ChartTypeDrawer.SetFillSerie(Chart, chartType, serie, totalSliceCount, position, _slicePath.Style, serie.NumberOfItems);
+            }
+            var theme = Chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            ChartTypeDrawer.SetEffects(Chart, theme, serie, dp, _slicePath.Style);
+
+            //The slice is drawn in a scaled group, and the filter works in the group's local units.
+            var bevel = _slicePath.Style.TopBevel;
+            if (bevel != null && _sliceScaleFactor > 0)
+            {
+                bevel.Width /= _sliceScaleFactor;
+                bevel.Height /= _sliceScaleFactor;
             }
         }
 

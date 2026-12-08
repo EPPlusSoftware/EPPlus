@@ -15,22 +15,36 @@ using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Style.Effect;
 using OfficeOpenXml.Drawing.Style.ThreeD;
 using OfficeOpenXml.Drawing.Theme;
+using System.Drawing;
 
 namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
 {
+    /// <summary>
+    /// Defaults for the legacy (Excel 2007) chart styles (c:style) that use the intense effect: row 4 (25-32) and row 6 (41-48) of the style gallery.
+    /// Verified against Excel for style 26 and 42.
+    /// </summary>
     internal static class DefaultChartEffect
     {
         /// <summary>
-        /// The index of the intense effect style in the theme's effect style list.
+        /// The index of the intense style in the theme's fill and effect style lists.
         /// </summary>
-        const int IntenseEffectStyleIndex = 2;
+        const int IntenseStyleIndex = 2;
 
         /// <summary>
-        /// Gets the effects (glow, shadow etc.) for a data point or serie. 
-        /// An effect list on the data point or the serie overrides the default of the legacy chart style (c:style), even if it is empty.
+        /// If the chart uses a legacy chart style with the intense effect.
         /// </summary>
-        /// <returns>The effects to apply or null if there are none</returns>
-        internal static ExcelDrawingEffectStyle GetEffect(ExcelChart chart, ExcelTheme theme, ExcelDrawingEffectStyle serieEffect, ExcelDrawingEffectStyle dataPointEffect = null)
+        internal static bool IsIntenseLegacyStyle(ExcelChart chart)
+        {
+            var chartStyle = (int)chart.Style;
+            return (chartStyle >= 25 && chartStyle <= 32) || (chartStyle >= 41 && chartStyle <= 48);
+        }
+
+        /// <summary>
+        /// Gets the explicit effects (glow, shadow etc.) of a data point or serie. 
+        /// An effect list on the data point or the serie overrides the default of the legacy chart style, even if it is empty.
+        /// </summary>
+        /// <returns>The effects or null if neither the data point nor the serie has an effect list</returns>
+        internal static ExcelDrawingEffectStyle GetEffect(ExcelDrawingEffectStyle serieEffect, ExcelDrawingEffectStyle dataPointEffect = null)
         {
             if (dataPointEffect != null && dataPointEffect.HasEffectList)
             {
@@ -40,7 +54,41 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
             {
                 return serieEffect;
             }
-            return GetIntenseThemeEffectStyle(chart, theme)?.Effect;
+            return null;
+        }
+
+        /// <summary>
+        /// The outer shadow of the legacy chart styles with the intense effect.
+        /// Excel uses the Office 2007 intense effect (black 35%, blurRad 40000, dist 23000, dir 90 degrees), not the theme's effect style.
+        /// Verified against Excel's svg export of style 26: alpha 0.349, blur standard deviation 1.05pt (blurRad / 3) and about 1.8pt down.
+        /// </summary>
+        /// <returns>The shadow or null if the chart style has no default shadow</returns>
+        internal static RenderShadowEffect GetDefaultOuterShadow(ExcelChart chart)
+        {
+            if (IsIntenseLegacyStyle(chart) == false) return null;
+            return new RenderShadowEffect()
+            {
+                OuterShadowEffectColor = Color.FromArgb(89, 0, 0, 0),   //35%
+                BlurRadius = 40000D / ExcelDrawing.EMU_PER_POINT,       //3.15pt
+                Distance = 23000D / ExcelDrawing.EMU_PER_POINT,         //1.81pt
+                Direction = 90
+            };
+        }
+
+        /// <summary>
+        /// The default fill of data points in the legacy chart styles with the intense effect: the theme's intense fill style, 
+        /// with the data point color as placeholder color (phClr). In the Office 2013+ themes this is a vertical gradient.
+        /// </summary>
+        /// <returns>The fill or null if the chart style has no default fill</returns>
+        internal static ExcelDrawingFill GetDefaultFill(ExcelChart chart, ExcelTheme theme)
+        {
+            if (IsIntenseLegacyStyle(chart) == false) return null;
+            var fillStyles = theme?.FormatScheme?.FillStyle;
+            if (fillStyles != null && fillStyles.Count > IntenseStyleIndex)
+            {
+                return fillStyles[IntenseStyleIndex];
+            }
+            return null;
         }
 
         /// <summary>
@@ -62,37 +110,19 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
         }
 
         /// <summary>
-        /// The legacy (Excel 2007) chart styles in row 4 (25-32) and row 6 (41-48) of the style gallery uses the intense effect, which has a top bevel.
+        /// The top bevel of the legacy chart styles with the intense effect.
         /// If the theme's intense effect style has a bevel (as in the Office 2007 theme) it is used. 
         /// Otherwise Excel applies a circle bevel of 5pt x 2pt, as the Office 2013+ themes have no 3D properties. 
-        /// Verified against Excel for style 26 and 42.
         /// </summary>
         internal static RenderBevelEffect GetDefaultTopBevel(ExcelChart chart, ExcelTheme theme)
         {
-            var themeStyle = GetIntenseThemeEffectStyle(chart, theme);
-            if (themeStyle == null) return null;
-            if (themeStyle.ThreeD.HasTopBevel)
+            if (IsIntenseLegacyStyle(chart) == false) return null;
+            var effectStyles = theme?.FormatScheme?.EffectStyle;
+            if (effectStyles != null && effectStyles.Count > IntenseStyleIndex && effectStyles[IntenseStyleIndex].ThreeD.HasTopBevel)
             {
-                return GetBevel(themeStyle.ThreeD);
+                return GetBevel(effectStyles[IntenseStyleIndex].ThreeD);
             }
             return new RenderBevelEffect() { Width = 5, Height = 2, BevelType = RenderBevelType.Circle };
-        }
-
-        /// <summary>
-        /// Returns the theme's intense effect style if the chart uses a legacy chart style with the intense effect.
-        /// </summary>
-        private static ExcelThemeEffectStyle GetIntenseThemeEffectStyle(ExcelChart chart, ExcelTheme theme)
-        {
-            var chartStyle = (int)chart.Style;
-            if ((chartStyle >= 25 && chartStyle <= 32) || (chartStyle >= 41 && chartStyle <= 48))
-            {
-                var effectStyles = theme?.FormatScheme?.EffectStyle;
-                if (effectStyles != null && effectStyles.Count > IntenseEffectStyleIndex)
-                {
-                    return effectStyles[IntenseEffectStyleIndex];
-                }
-            }
-            return null;
         }
 
         private static RenderBevelEffect GetBevel(ExcelDrawing3D threeD)

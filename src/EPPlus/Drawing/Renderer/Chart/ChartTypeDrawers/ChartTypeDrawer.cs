@@ -310,12 +310,35 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         /// </summary>
         internal static void SetEffects(ExcelChart chart, ExcelTheme theme, ExcelChartSerie serie, ExcelChartDataPoint dp, RenderItemStyle style)
         {
-            var effect = DefaultChartEffect.GetEffect(chart, theme, serie.Effect, dp?.Effect);
+            var effect = DefaultChartEffect.GetEffect(serie.Effect, dp?.Effect);
             if (effect != null)
             {
                 style.SetDrawingPropertiesEffects(theme, effect);
             }
+            else
+            {
+                style.OuterShadowEffect = DefaultChartEffect.GetDefaultOuterShadow(chart);
+            }
             style.TopBevel = DefaultChartEffect.GetTopBevel(chart, theme, serie.ThreeD, dp?.ThreeD);
+        }
+        /// <summary>
+        /// Sets the fill of a data point or serie. If there is no fill and no chart style part, 
+        /// a legacy chart style with the intense effect uses the theme's intense fill with the data point color as placeholder color (phClr).
+        /// </summary>
+        private static void SetDataPointFill(ExcelChart chart, ExcelTheme theme, RenderItemStyle style, ExcelDrawingFill fill, ExcelDrawingColorManager styleReference, UserSpaceSettings spaceSettings, Color? color)
+        {
+            if (color.HasValue && (fill == null || fill.IsEmpty) && chart.StyleManager.Style == null)
+            {
+                var themeFill = DefaultChartEffect.GetDefaultFill(chart, theme);
+                if (themeFill != null && themeFill.Style == eFillStyle.GradientFill)
+                {
+                    style.GradientFill = new DrawingRenderGradientFill(theme, themeFill.GradientFill, spaceSettings, color.Value);
+                    style.FillType = FillType.GradientFill;
+                    style.FillColor = null;
+                    return;
+                }
+            }
+            style.SetDrawingPropertiesFill(theme, fill, styleReference, spaceSettings, color);
         }
         internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries)
         {
@@ -327,7 +350,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 var chartStyle =(int)chart.Style;
                 //Get the color based on the index, if no style is set. Accent1, Accent2, Accent3...
                 var color = GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, isSingleSeries);
-                style.SetDrawingPropertiesFill(theme, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
+                SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
             }
             else
             {
