@@ -14,27 +14,49 @@ namespace EPPlusTest.PDF
     {
         private static readonly DateTime FixedExportTime = new DateTime(2026, 1, 2, 3, 4, 5);
 
+        //SAVE PDF FILES TESTS
+
         [TestMethod]
-        public void ExportPdfA()
+        public void ExportPdfA2b()
         {
             using var p = OpenTemplatePackage("PDFTest.xlsx");
             var wb = p.Workbook;
-            var pdfsettings = new PdfExportSettings();
-            pdfsettings.ArchiveFormat = PdfArchiveFormat.PdfA2b;
-            var path = _pdfPath + "ArchivedPdfText2.pdf";
+            var pdfsettings = new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA2b
+            };
+            var path = _pdfPath + "ArchivedPdfA2b.pdf";
             wb.SaveAsPdf(path, pdfsettings);
         }
 
         [TestMethod]
-        public void ExportPdfA2()
+        public void ExportPdfA3b()
         {
-            using var p = OpenTemplatePackage("PdfConditionalFormattingTest.xlsx");
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
             var wb = p.Workbook;
-            var pdfsettings = new PdfExportSettings();
-            pdfsettings.ArchiveFormat = PdfArchiveFormat.PdfA2b;
-            var path = _pdfPath + "ArchivedPdfText.pdf";
+            var pdfsettings = new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA3b
+            };
+            var path = _pdfPath + "ArchivedPdfA3b.pdf";
             wb.SaveAsPdf(path, pdfsettings);
         }
+
+        [TestMethod]
+        public void ExportPdfA2u()
+        {
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
+            var wb = p.Workbook;
+            var pdfsettings = new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA2u
+            };
+            var path = _pdfPath + "ArchivedPdfA2u.pdf";
+            wb.SaveAsPdf(path, pdfsettings);
+        }
+
+
+        //VERIFY TESTS
 
         private static byte[] Export(PdfExportSettings export)
         {
@@ -100,6 +122,16 @@ namespace EPPlusTest.PDF
                     return true;
             }
             return false;
+        }
+
+        [TestMethod]
+        public void PdfA3b_Export_HasPart3Identification()
+        {
+            var s = AsLatin1(Export(new PdfExportSettings { ArchiveFormat = PdfArchiveFormat.PdfA3b }));
+            StringAssert.Contains(s, "pdfaid:part>3", "PDF/A-3b must declare pdfaid:part = 3.");
+            StringAssert.Contains(s, "pdfaid:conformance>B", "PDF/A-3b must declare conformance = B.");
+            // Everything else is identical to 2b, so the structural checks already cover it.
+            StringAssert.Contains(s, "/S /GTS_PDFA1", "OutputIntent must still be present for 3b.");
         }
     }
 }

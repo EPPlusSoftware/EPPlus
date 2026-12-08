@@ -3,6 +3,9 @@
     internal enum PdfArchiveFormat
     {
         None,
-        PdfA2b
+        PdfA2b,
+        PdfA3b,
+        PdfA2u,
+        PdfA3u,
     }
 }

@@ -523,9 +523,24 @@ namespace EPPlus.Export.Pdf
         //Add XMP metadata stream and link it from the catalog.
         private void AddMetadata(PdfCatalog catalog, PdfDocumentInfo docInfo)
         {
-            var metadata = new PdfMetadata(_document.Count + 1, docInfo, 2, "B");
+            GetPdfAIdentification(_documentSettings.ArchiveFormat, out int part, out string conformance);
+            var metadata = new PdfMetadata(_document.Count + 1, docInfo, part, conformance);
             _document.Add(metadata);
             catalog.MetadataObjectNumber = metadata.objectNumber;
+        }
+
+        // Maps the archival format to its PDF/A identification (pdfaid:part / pdfaid:conformance).
+        private static void GetPdfAIdentification(PdfArchiveFormat format, out int part, out string conformance)
+        {
+            switch (format)
+            {
+                case PdfArchiveFormat.PdfA2b: part = 2; conformance = "B"; break;
+                case PdfArchiveFormat.PdfA3b: part = 3; conformance = "B"; break;
+                case PdfArchiveFormat.PdfA2u: part = 2; conformance = "U"; break;
+                case PdfArchiveFormat.PdfA3u: part = 3; conformance = "U"; break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported archival PDF format.");
+            }
         }
 
         //Add the sRGB output intent and its embedded ICC profile.
