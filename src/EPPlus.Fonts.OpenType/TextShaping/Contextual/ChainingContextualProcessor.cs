@@ -10,6 +10,8 @@
   01/20/2025         EPPlus Software AB           Initial implementation
   12/04/2026         EPPlus Software AB           Lookups cached per feature, copy glyphs only on substitution
   12/04/2026         EPPlus Software AB           Positions skipped when no rule's first input glyph matches
+  12/07/2026         EPPlus Software AB           Ligature CharCount is the sum of its components'
+                                                  CharCount; FontId kept on substituted glyphs
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
@@ -490,7 +492,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                         {
                             // Create ligature
                             var result = new List<ShapedGlyph>(glyphs);
-                            var ligatureGlyph = CreateLigatureGlyph(glyphs, position, (byte)componentCount, ligature.LigatureGlyph);
+                            var ligatureGlyph = CreateLigatureGlyph(glyphs, position, componentCount, ligature.LigatureGlyph);
 
                             result.RemoveRange(position, componentCount);
                             result.Insert(position, ligatureGlyph);
@@ -517,14 +519,15 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                 XOffset = 0,
                 YOffset = 0,
                 ClusterIndex = original.ClusterIndex,
-                CharCount = original.CharCount
+                CharCount = original.CharCount,
+                FontId = original.FontId
             };
         }
 
         private ShapedGlyph CreateLigatureGlyph(
             List<ShapedGlyph> glyphs,
             int startIndex,
-            byte componentCount,
+            int componentCount,
             ushort ligatureGlyphId)
         {
             var baseAdvance = (short)_font.HmtxTable.GetAdvanceWidth(ligatureGlyphId);
@@ -539,7 +542,8 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                 XOffset = 0,
                 YOffset = 0,
                 ClusterIndex = clusterIndex,
-                CharCount = componentCount
+                CharCount = LigatureProcessor.SumCharCount(glyphs, startIndex, componentCount),
+                FontId = glyphs[startIndex].FontId
             };
         }
     }
