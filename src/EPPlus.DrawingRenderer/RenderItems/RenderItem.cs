@@ -179,6 +179,10 @@ namespace EPPlus.DrawingRenderer.RenderItems
         /// If the group should clip the content to the group bounding box
         /// </summary>
         public bool ClipToBounds { get; set; } = false;
+        /// <summary>
+        /// Extends the clipping rectangle by this many points on each side, so strokes centred on the edge (gridlines) are not cut in half.
+        /// </summary>
+        public double ClipMargin { get; set; } = 0;
         public RectRenderItem ClippingRecangle
         {
             get

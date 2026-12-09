@@ -371,6 +371,12 @@ namespace EPPlusImageRenderer.Svg
 
             if ((ChartElement.Axis | ChartElement.MajorGridLines).HasFlag(element))
             {
+                if (ChartStyleId == (int)eChartStyle.None)
+                {
+                    //No c:style element: Excel draws axis lines, tick marks and gridlines in text 1 without tint (black with the default theme).
+                    //Only the chart area border keeps the 75% tint (#898989), see GetThemedLine.
+                    return GetSchemeColorTint(theme, eSchemeColor.Text1);
+                }
                 //There's only really two options in this particular case
                 if (ChartStyleId <= 32)
                 {

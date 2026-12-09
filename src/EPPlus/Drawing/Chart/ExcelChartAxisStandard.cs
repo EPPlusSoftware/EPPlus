@@ -1067,6 +1067,11 @@ namespace OfficeOpenXml.Drawing.Chart
                     var fv = dl.FirstOrDefault(x => x != null && !(x is object[] a && a[3] == null));
                     isDate = (fv is DateTime) || (fv is object[] a && a[3] is DateTime);
                 }
+                
+                if (isDate)
+                {
+                    dl.RemoveAll(IsBlankCategory);   //Date axes place points by value; a blank slot has no date.
+                }
 
                 if (isNumeric && (AxisType == eAxisType.Val || isDate))
                 {
@@ -1154,6 +1159,8 @@ namespace OfficeOpenXml.Drawing.Chart
             }
         }
         internal const string BlankCategoryKey = "#BlankCategory";
+        private static bool IsBlankCategory(object v)
+                => v is object[] a && a[1] is string key && key.Contains(BlankCategoryKey);
         private static void AddBlankCategories(List<object> l, ExcelChartSerie serie, string headerText, bool isMultiLevel)
         {
             var categoryCount = serie.SeriesCount(true);

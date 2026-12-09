@@ -657,7 +657,7 @@ namespace EPPlusImageRenderer
                 Chart.Border,
                 reference?.Color,
                 true/*Chart.Border.Fill.Style != eFillStyle.NoFill*/,
-                () => item.GetDefaultBorderColor(), 0.75d);
+                () => item.GetDefaultBorderColor(), Chart.Style == eChartStyle.None ? 1d : 0.75d);   //Without c:style Excel draws the default chart area border 1 pt wide.
 
             item.Rectangle.RoundedCornerRadius = Chart.RoundedCorners ? 9 : 0;
             item.AppendRenderItems(RenderItems);

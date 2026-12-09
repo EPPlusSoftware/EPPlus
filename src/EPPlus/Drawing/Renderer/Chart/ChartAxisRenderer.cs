@@ -1774,7 +1774,7 @@ namespace EPPlusImageRenderer.Svg
                 tm.Y1 = y1;
                 tm.X2 = x2;
                 tm.Y2 = y2;
-                tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, Axis.Border, axisStyle?.BorderReference.Color, true, GetDefaultBorderColor, 0.75);
+                tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, Axis.Border, axisStyle?.BorderReference.Color, true, GetDefaultBorderColor, GetDefaultLineWidth());
                 if (tm.Style.BorderWidth < 0.75) //Excel seems to have this as minimum width for tick marks, so we enforce it here to make sure they are visible.
                 {
                     tm.Style.BorderWidth = 0.75;
@@ -1876,7 +1876,7 @@ namespace EPPlusImageRenderer.Svg
                     tm.Y1 = y1;
                     tm.X2 = x2;
                     tm.Y2 = y2;
-                    tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, Axis.Border, axisStyle?.BorderReference.Color, true, GetDefaultBorderColor, 0.75);
+                    tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, Axis.Border, axisStyle?.BorderReference.Color, true, GetDefaultBorderColor, GetDefaultLineWidth());
                     if (tm.Style.BorderWidth < 0.75) //Excel seems to have this as minimum width for tick marks, so we enforce it here to make sure they are visible.
                     {
                         tm.Style.BorderWidth = 0.75;
@@ -1988,7 +1988,7 @@ namespace EPPlusImageRenderer.Svg
             tm.Y1 = y1;
             tm.X2 = x2;
             tm.Y2 = y2;
-            tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, lineItem, styleEntry?.BorderReference.Color, true, GetDefaultBorderColor, 0.75);
+            tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, lineItem, styleEntry?.BorderReference.Color, true, GetDefaultBorderColor, GetDefaultLineWidth());
             tm.Style.DefId = id;
 
             var tms = new List<RenderItem>();
@@ -2406,7 +2406,7 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                var res = ValueAxisScaleCalculator.Calculate(min ?? 0, max ?? 0, length, options); 
+                var res = ValueAxisScaleCalculator.Calculate(min ?? 0, max ?? 0, length, options, shaper, fontSize); 
                 if (ax.LogBase > 1)
                 {
                     for (var v = res.Min; Math.Round(v, 12) <= Math.Round(res.Max, 12); v *= res.MajorInterval)
@@ -2508,6 +2508,15 @@ namespace EPPlusImageRenderer.Svg
             return GetDefaultBorderColorForElement(ChartRenderer.Theme, ChartElement.Axis, (int)Chart.Style);
         }
         internal override Color? DefaultBorderColor => GetDefaultBorderColor();
+
+        /// <summary>
+        /// Default width in points of tick marks and gridlines without a width of their own.
+        /// Without a c:style element Excel draws them 1 pt wide, otherwise 0.75 pt.
+        /// </summary>
+        private double GetDefaultLineWidth()
+        {
+            return Chart.Style == eChartStyle.None ? 1D : 0.75D;
+        }
 
 
 

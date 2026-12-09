@@ -505,6 +505,8 @@ namespace OfficeOpenXml.Drawing.Chart
                     }
                     if (useText)
                     {
+                        //The second item is the cell address. GetUniqueValues keys on text + address, so repeated texts get a slot each,
+                        //while series sharing the same category cells share the slots.
                         if (headerInfo == null)
                         {
                             o = v.Text;
@@ -514,11 +516,11 @@ namespace OfficeOpenXml.Drawing.Chart
                             if (v.Style.Numberformat.IsDateFormat && !(v.Value is DateTime) && ConvertUtil.IsNumericOrDate(v.Value))
                             {
                                 var d = ConvertUtil.GetValueDouble(v.Value);
-                                o=new object[] { v.Text, a.Address, headerInfo[1], DateTime.FromOADate(d) }; //Last value is for sorting.
+                                o=new object[] { v.Text, v.FullAddress, headerInfo[1], DateTime.FromOADate(d) }; //Last value is for sorting.
                             }
                             else
                             {
-                                o=new object[] { v.Text, a.Address, headerInfo[1], v.Value };                //Last value is for sorting.
+                                o=new object[] { v.Text, v.FullAddress, headerInfo[1], v.Value };                //Last value is for sorting.
                             }
                         }
                     }

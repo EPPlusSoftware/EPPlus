@@ -296,9 +296,23 @@ namespace EPPlusImageRenderer.Svg
 
         public override void AppendRenderItems(List<Transform> renderItems)
         {
+            //Gridlines on the plot area edge are centred on it. Excel draws them in full, so let the clip include half their width.
+            Group.ClipMargin = Math.Max(GetMaxHalfBorderWidth(MajorGridlinePositions), GetMaxHalfBorderWidth(MinorGridlinePositions));
             renderItems.Add(Group);
             AddSubGroupingOfRenderItems("MinorGridLines", MinorGridlinePositions, Group);
             AddSubGroupingOfRenderItems("MajorGridLines", MajorGridlinePositions, Group);
+        }
+
+        private static double GetMaxHalfBorderWidth(List<RenderItem> items)
+        {
+            double max = 0D;
+            if (items == null) return max;
+            foreach (var item in items)
+            {
+                var w = item.Style?.BorderWidth ?? 0D;
+                if (w / 2 > max) max = w / 2;
+            }
+            return max;
         }
 
         internal void DrawSeries()

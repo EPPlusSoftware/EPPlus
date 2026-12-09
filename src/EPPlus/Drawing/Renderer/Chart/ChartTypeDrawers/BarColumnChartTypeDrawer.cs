@@ -263,7 +263,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     }
                     else
                     {
-                        x = catValues.Count - i - 1;
+                        //Count slots on the axis, not in this series' category range: with fewer categories than values
+                        //(or a shorter series in a multi-series chart), the series count shifts every bar by one slot.
+                        x = catAx.Values.Count - i - 1;
                     }
                 }
                 else

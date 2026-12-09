@@ -149,7 +149,8 @@ namespace EPPlus.DrawingRenderer
                                 group.Name = $"Group{ix}";
                             }
                             var clipId = $"{group.Name}_clip";
-                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{0}\" y=\"{0}\" width=\"{group.ClippingRecangle.Width.PointToPixelString()}\" height=\"{group.ClippingRecangle.Height.PointToPixelString()}\"/></clipPath>");
+                            var m = group.ClipMargin;
+                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{(-m).PointToPixelString()}\" y=\"{(-m).PointToPixelString()}\" width=\"{(group.ClippingRecangle.Width + 2 * m).PointToPixelString()}\" height=\"{(group.ClippingRecangle.Height + 2 * m).PointToPixelString()}\"/></clipPath>");
                             hs.Add(clipId);
                         }
                         PreRenderGroup(group.ChildObjects, defSb, hs, ref ix);
