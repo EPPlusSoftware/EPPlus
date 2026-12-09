@@ -22,7 +22,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         private readonly byte[] _bytes;
         internal int Width { get; }
         internal int Height { get; }
-        internal string ColorSpace { get; }
+        internal string ColorSpace { get; private set; }
         internal int BitsPerComponent { get; }
         internal string Filter { get; }
         internal string Decode { get; private set; }
@@ -31,6 +31,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         internal bool HasSoftMask { get; }
         internal byte[] SoftMaskData { get; }
         internal int SoftMaskObjectNumber { get; set; }
+        internal bool IsDeviceCmyk => ColorSpace == "/DeviceCMYK";
 
         public PdfImageXObject(int objectNumber, byte[] imageBytes, bool blackAndWhite, PdfCompressionLevel compressionLevel, int version = 0)
             : base(objectNumber, version)
@@ -211,6 +212,11 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             BitsPerComponent = 8;
             ColorSpace = "/DeviceGray";
             Filter = "FlateDecode";
+        }
+
+        internal void UseIccBasedColorSpace(int iccObjectNumber)
+        {
+            ColorSpace = $"[ /ICCBased {iccObjectNumber.ToPdfStringF0()} 0 R ]";
         }
 
         internal static void GrayscaleRgb(byte[] rgb)

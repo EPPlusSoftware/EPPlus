@@ -99,37 +99,51 @@ namespace EPPlus.Export.Pdf.Layout
             foreach (var tf in ShapedTexts)
             {
                 var usedFonts = tf.UsedFonts;
-
+                var originalText = tf.ShapedText.OriginalText;
                 foreach (var glyph in tf.ShapedText.Glyphs)
                 {
-                    if (glyph.FontId >= usedFonts.Count)
-                        continue;
-
+                    if (glyph.FontId >= usedFonts.Count) continue;
                     var font = usedFonts[glyph.FontId];
                     var key = new FontKey(font.GetEnglishFontFamilyName(), font.NameTable.GetSubfamilyEnum());
-
-                    dictionaries.Fonts[key].Gids.Add(glyph.GlyphId);
-                    dictionaries.Fonts[key].fontData = font;
-
-                    if (!dictionaries.Fonts[key].charactermappings.ContainsKey(glyph.GlyphId))
+                    var resource = dictionaries.Fonts[key];
+                    resource.Gids.Add(glyph.GlyphId);
+                    resource.fontData = font;
+                    if (!resource.charactermappings.TryGetValue(glyph.GlyphId, out var existing) || existing == "\uFFFD")
                     {
-                        var chars = ExtractCharactersForGlyph(glyph, tf.ShapedText.OriginalText);
-                        if (!string.IsNullOrEmpty(chars))
-                        {
-                            dictionaries.Fonts[key].charactermappings[glyph.GlyphId] = chars;
-                        }
+                        resource.charactermappings[glyph.GlyphId] = ExtractCharactersForGlyph(glyph, originalText);
                     }
                 }
             }
         }
         private string ExtractCharactersForGlyph(ShapedGlyph glyph, string textLine)
         {
-            var chars = new System.Text.StringBuilder();
-            for (int i = 0; i < glyph.CharCount && glyph.ClusterIndex + i < textLine.Length; i++)
+            int start = glyph.ClusterIndex;
+
+            // A glyph that consumes characters maps to exactly those characters. CharCount counts
+            // UTF-16 code units, so surrogate pairs are preserved and a ligature (CharCount >= 2)
+            // comes out as the whole cluster.
+            if (glyph.CharCount > 0 && start < textLine.Length)
             {
-                chars.Append(textLine[glyph.ClusterIndex + i]);
+                int count = glyph.CharCount;
+                if (start + count > textLine.Length)
+                    count = textLine.Length - start;
+                return textLine.Substring(start, count);
             }
-            return chars.ToString();
+
+            // Continuation glyph (CharCount 0, from a one-to-many GSUB Multiple Substitution): it
+            // shares its cluster's source position, so map it to that cluster's base code point.
+            if (start < textLine.Length)
+            {
+                char c = textLine[start];
+                if (char.IsHighSurrogate(c) && start + 1 < textLine.Length && char.IsLowSurrogate(textLine[start + 1]))
+                    return textLine.Substring(start, 2);
+                if (!char.IsSurrogate(c))
+                    return c.ToString();
+            }
+            // No usable source character (cluster index out of range, or a lone surrogate):
+            // U+FFFD keeps the glyph mapped - and PDF/A level U satisfied - without claiming a
+            // specific character.
+            return "\uFFFD";
         }
     }
 }

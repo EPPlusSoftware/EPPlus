@@ -603,6 +603,7 @@ namespace OfficeOpenXml.Export.PdfExport
                 var cnPageSettings = new PdfRenderSettings(pdfSheet.Worksheet.Workbook.RenderContext.FontEngine);
                 cnPageSettings.CommentsAndNotes = CommentsAndNotes.None;
                 cnPageSettings.ShowHeadings = false;
+                cnPageSettings.ExportTime = pageSettings.ExportTime;
                 pdfSheet.CommentsAndNotesSheet = PdfCommentsAndNotes.CreateCommentAndNotesPages(pdfSheet.CommentsAndNotesCollections, pdfSheet.Worksheet);
                 // Register immediately, so the sheet is removed even if anything below or later in the build throws.
                 _sheetsWithTemporaryComments.Add(pdfSheet);

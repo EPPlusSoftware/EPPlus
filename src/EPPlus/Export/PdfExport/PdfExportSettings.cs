@@ -10,6 +10,8 @@
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
+using System;
+
 namespace OfficeOpenXml.Export.PdfExport
 {
     /// <summary>
@@ -64,5 +66,22 @@ namespace OfficeOpenXml.Export.PdfExport
         /// speed against file size. Default is <see cref="PdfCompressionLevel.Smallest"/>.
         /// </summary>
         public PdfCompressionLevel CompressionLevel { get; set; } = PdfCompressionLevel.Smallest;
+
+        /// <summary>
+        /// The archival PDF format to target. When set to a value other than
+        /// <see cref="PdfArchiveFormat.None"/>, the export produces an archivable file (e.g. PDF/A):
+        /// all fonts are embedded, an sRGB output intent and XMP metadata are written, a document
+        /// /ID is emitted, and features the target format does not permit are disabled. Note that
+        /// in an archival mode <see cref="SuppressFormFieldDetection"/> is forced off, because the
+        /// hidden form-field marker it adds is not valid PDF/A. Default is <see cref="PdfArchiveFormat.None"/>.
+        /// </summary>
+        public PdfArchiveFormat ArchiveFormat { get; set; } = PdfArchiveFormat.None;
+
+        /// <summary>
+        /// The timestamp written as the document's creation and modification dates, and used for the
+        /// header/footer date (&amp;D) and time (&amp;T) codes. When null (the default), the moment the
+        /// export starts is used. Set it to produce a deterministic, reproducible timestamp.
+        /// </summary>
+        public DateTime? ExportDate { get; set; }
     }
 }

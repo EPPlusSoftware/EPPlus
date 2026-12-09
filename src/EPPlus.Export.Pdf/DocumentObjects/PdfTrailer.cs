@@ -16,12 +16,19 @@ namespace EPPlus.Export.Pdf.DocumentObjects
 {
     internal static class PdfTrailer
     {
-        internal static void Write(PdfWriter w, int bodyCount, int catalogObjectNumber, int infoObjectNumber, long crossRefStartPosition)
+        internal static void Write(PdfWriter w, int bodyCount, int catalogObjectNumber, int infoObjectNumber, long crossRefStartPosition, string fileId = null)
         {
             w.Text("trailer\n");
-            w.Text($"<< /Size {(bodyCount + 1).ToPdfStringF0()}\n" +
-                   $"   /Root {catalogObjectNumber.ToPdfStringF0()} 0 R\n" +
-                   $"   /Info {infoObjectNumber.ToPdfStringF0()} 0 R >>\n");
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"<< /Size {(bodyCount + 1).ToPdfStringF0()}\n");
+            sb.Append($"   /Root {catalogObjectNumber.ToPdfStringF0()} 0 R\n");
+            sb.Append($"   /Info {infoObjectNumber.ToPdfStringF0()} 0 R");
+            if (!string.IsNullOrEmpty(fileId))
+            {
+                sb.Append($"\n   /ID [ <{fileId}> <{fileId}> ]");
+            }
+            sb.Append(" >>\n");
+            w.Text(sb.ToString());
             w.Text("startxref\n");
             w.Text($"{crossRefStartPosition.ToPdfStringF0()}\n");
             w.Text("%%EOF\n");

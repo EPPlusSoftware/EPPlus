@@ -270,6 +270,8 @@ namespace EPPlus.Export.Pdf.Settings
 
         internal PdfCompressionLevel CompressionLevel = PdfCompressionLevel.Smallest;
 
+        internal PdfArchiveFormat ArchiveFormat = PdfArchiveFormat.None;
+
         //DEBUG
         internal bool Debug = false;
         internal bool PrintAsText = false;
