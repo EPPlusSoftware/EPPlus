@@ -920,6 +920,16 @@ namespace OfficeOpenXml.Drawing.Chart
                 _chartXmlHelper.SetXmlNodeBool(_roundedCornersPath, value);
             }
         }
+        /// <summary>
+        /// If the roundedCorners element exists. Excel draws rounded corners when it is missing.
+        /// </summary>
+        internal bool HasRoundedCornersElement
+        {
+            get
+            {
+                return _chartXmlHelper.ExistsNode("../../../c:roundedCorners");
+            }
+        }
         const string _plotVisibleOnlyPath = "../../c:plotVisOnly/@val";
         /// <summary>
         /// Show data in hidden rows and columns

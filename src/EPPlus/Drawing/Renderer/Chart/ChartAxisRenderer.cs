@@ -122,8 +122,17 @@ namespace EPPlusImageRenderer.Svg
             
             if (_isMulti)
             {
+                LimitMultiLevels();
                 AxisValues = null;
                 AxisValuesMulti = Values.Select(x => ((object[])x).Select(s=>s.ToString()).ToArray()).ToList();
+                if (_multiLevelsTrimmed)
+                {
+                    //Excel ends the labels of the outermost shown level with an ellipsis when levels are left out.
+                    foreach (var s in AxisValuesMulti)
+                    {
+                        if (s.Length > 0 && string.IsNullOrEmpty(s[0]) == false) s[0] += "\u2026";
+                    }
+                }
             }
             else
             {
@@ -204,6 +213,66 @@ namespace EPPlusImageRenderer.Svg
                     Line.Style.BorderWidth = 1;
                 }
             }
+        }
+
+        /// <summary>
+        /// The maximum part of the chart height the labels of a horizontal multi-level category axis may use.
+        /// Excel shows the 5 innermost of 11 category levels in a 200px high chart, without space between the level rows.
+        /// </summary>
+        const double MaxMultiLevelHeightFactor = 0.4;
+        /// <summary>
+        /// If any outer category level groups categories (has empty cells after a label). Without groups Excel draws no group lines
+        /// and no space between the level rows.
+        /// </summary>
+        bool _multiLevelGrouped = true;
+        /// <summary>
+        /// If outer category levels were left out because they do not fit.
+        /// </summary>
+        bool _multiLevelsTrimmed = false;
+        /// <summary>
+        /// Removes the outermost category levels that do not fit, so the labels never take more than
+        /// <see cref="MaxMultiLevelHeightFactor"/> of the chart height. The innermost level, closest to the axis, is the last item in each value array.
+        /// </summary>
+        private void LimitMultiLevels()
+        {
+            _multiLevelGrouped = true;
+            _multiLevelsTrimmed = false;
+            if (Axis.IsVertical || Values == null || Values.Count == 0) return;
+            var levels = (Values[0] as object[])?.Length ?? 0;
+            if (levels <= 1) return;
+            _multiLevelGrouped = HasMultiLevelGroups(levels);
+
+            var mf = Axis.Font.GetMeasureFont(DefaultFonts2007Style.Axis);
+            var shaper = ChartRenderer.RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
+            var lineHeight = shaper.GetLineHeightInPoints(mf.Size);
+            if (lineHeight <= 0) return;
+
+            //The rows are laid out as in AddTextboxesMultiHorizontal: the first row is one line high, the other rows add a line and a margin (only with groups).
+            var rowStep = lineHeight + (_multiLevelGrouped ? mf.Size * 0.5 : 0D);
+            var maxHeight = ChartRenderer.ChartArea.Rectangle.Height * MaxMultiLevelHeightFactor;
+            var maxLevels = Math.Max(1, 1 + (int)((maxHeight - lineHeight) / rowStep));
+            if (levels <= maxLevels) return;
+
+            var skip = levels - maxLevels;
+            Values = Values.Select(x => x is object[] a ? (object)a.Skip(skip).ToArray() : x).ToList();
+            _multiLevelsTrimmed = true;
+        }
+        /// <summary>
+        /// Checks if any outer level (all but the innermost, last, level) has an empty cell, meaning a label spans several categories.
+        /// </summary>
+        private bool HasMultiLevelGroups(int levels)
+        {
+            foreach (var v in Values)
+            {
+                if (v is object[] a)
+                {
+                    for (int k = 0; k < Math.Min(levels - 1, a.Length); k++)
+                    {
+                        if (a[k] == null || string.IsNullOrEmpty(a[k].ToString())) return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private string GetUnitDefaultText()
@@ -1082,16 +1151,20 @@ namespace EPPlusImageRenderer.Svg
             var axisStyle = GetAxisStyleEntry();
             var ret = new List<DrawingTextContainer>();
             int labelSkip = LabelInterval;
-            var heightFirstRow = Rectangle.Height - (lineHeight * (AxisValuesMulti[0].Length - 1));
+            //Horizontal labels in the first row are one line high. Rotated labels use the space left after the other rows.
+            var heightFirstRow = LabelOrientation == eTextOrientation.Horizontal ? lineHeight : Rectangle.Height - (lineHeight * (AxisValuesMulti[0].Length - 1));
             var firstItem = (string[])AxisValuesMulti.First();
             var isTopRow = true;
             var heightAdd = 0D;
             var majorSize = Rectangle.Width / AxisValuesMulti.Count;
-            var margin = fontSize * 0.5; //margin between lines
+            var margin = _multiLevelGrouped ? fontSize * 0.5 : 0D; //margin between lines, Excel has none when there are no groups.
+            //Labels ending with the ellipsis of left out levels. Excel aligns them without the ellipsis.
+            var ellipsisBoxes = new List<DrawingTextContainer>();
             for (int j = firstItem.Length - 1; j >= 0; j--)
             {
                 var emptyCells = 0;
                 DrawingTextContainer tb = null;
+                var tbIndex = -1;
                 for (var i = 0; i < AxisValuesMulti.Count; i++)
                 {
                     if (isTopRow && i % labelSkip != 0) continue;
@@ -1217,6 +1290,7 @@ namespace EPPlusImageRenderer.Svg
                     }
 
                     tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
+                    tbIndex = i;
                     tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
                     var p = Axis.TextBody.Paragraphs.FirstOrDefault();
 
@@ -1250,6 +1324,15 @@ namespace EPPlusImageRenderer.Svg
                         highest = tb.Height;
                     }
                     ret.Add(tb);
+                    if (j == 0 && _multiLevelsTrimmed && isTopRow == false && t.EndsWith("\u2026"))
+                    {
+                        ellipsisBoxes.Add(tb);
+                    }
+                }
+                //A label in the outer rows is centered when the next label is reached. The label of the last category has no next label, so center it here.
+                if (isTopRow == false && tb != null && tbIndex == AxisValuesMulti.Count - 1)
+                {
+                    AdjustEmptyCellsHorizontal(tb, AxisValuesMulti.Count, j, 0, majorSize);
                 }
                 if(isTopRow)
                 {
@@ -1261,6 +1344,7 @@ namespace EPPlusImageRenderer.Svg
                     heightAdd += lineHeight + margin;
                 }
             }
+            AlignWithoutEllipsis(shaper, fontSize, ellipsisBoxes);
             AddGroupLinesVertical(Rectangle.Width, heightAdd);
             return ret;
         }
@@ -1438,8 +1522,35 @@ namespace EPPlusImageRenderer.Svg
             return true;
         }
 
+        /// <summary>
+        /// Excel aligns a label as if it had no ellipsis and adds the ellipsis after it.
+        /// The boxes are aligned with the ellipsis, so move them by the part of the ellipsis width the alignment took.
+        /// </summary>
+        private void AlignWithoutEllipsis(ITextShaper shaper, float fontSize, List<DrawingTextContainer> boxes)
+        {
+            if (boxes.Count == 0) return;
+            var ellipsisWidth = shaper.Shape("\u2026").GetWidthInPoints(fontSize);
+            double shift;
+            switch (Axis.LabelAlignment)
+            {
+                case eAxisLabelAlignment.Center:
+                    shift = ellipsisWidth / 2;
+                    break;
+                case eAxisLabelAlignment.Right:
+                    shift = ellipsisWidth;
+                    break;
+                default:
+                    return;
+            }
+            foreach (var tb in boxes)
+            {
+                tb.Left += shift;
+            }
+        }
         private void AddGroupLinesVertical(double x, double length)
         {
+            //Without groups Excel draws no lines between the labels, only the tick marks.
+            if (_multiLevelGrouped == false) return;
             var li = new LineRenderItem(Rectangle) { X1 = x, X2 = x, Y1 = 0, Y2 = length };
             li.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, Axis.Border, ChartRenderer.Chart.StyleManager.Style?.Title.BorderReference.Color, Axis.Border.IsEmpty == true || Axis.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
             MultiCategoryLineRenderItems.Add(li);

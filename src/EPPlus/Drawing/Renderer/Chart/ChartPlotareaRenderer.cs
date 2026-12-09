@@ -54,7 +54,11 @@ namespace EPPlusImageRenderer.Svg
                 (Chart.Legend.Position == eLegendPosition.Right || Chart.Legend.Position == eLegendPosition.Left) &&
                 ((ExcelChartStandard)Chart).Legend.Layout.HasLayout == false)
             {
-                ChartRenderer.Legend.Rectangle.Top = Group.Top + rect.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                var legendTop = Group.Top + rect.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                //Keep the legend inside the chart area, also if the plot area is very small.
+                var maxTop = ChartRenderer.ChartArea.Rectangle.Height - ChartRenderer.Legend.Rectangle.Height - ChartRenderer.Legend.BottomMargin;
+                legendTop = Math.Max(Math.Min(legendTop, maxTop), ChartRenderer.Legend.TopMargin);
+                ChartRenderer.Legend.Rectangle.Top = legendTop;
             }
 
             rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _pa.Fill, ChartRenderer.Chart.StyleManager.Style?.PlotArea.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);

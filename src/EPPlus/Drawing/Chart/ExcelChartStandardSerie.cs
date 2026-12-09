@@ -315,6 +315,26 @@ namespace OfficeOpenXml.Drawing.Chart
         }
         const string headerAddressPath = "c:tx/c:strRef/c:f";
         /// <summary>
+        /// If the serie has a header reference (c:tx/c:strRef), even if the address is empty.
+        /// </summary>
+        internal bool HasHeaderReference
+        {
+            get
+            {
+                return ExistsNode("c:tx/c:strRef");
+            }
+        }
+        /// <summary>
+        /// The cached header text of the header reference. Empty if there is no cached value.
+        /// </summary>
+        internal string HeaderCacheText
+        {
+            get
+            {
+                return GetXmlNodeString("c:tx/c:strRef/c:strCache/c:pt/c:v");
+            }
+        }
+        /// <summary>
         /// Header address for the serie.
         /// </summary>
         public override ExcelAddressBase HeaderAddress

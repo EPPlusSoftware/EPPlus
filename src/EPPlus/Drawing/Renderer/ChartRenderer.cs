@@ -659,7 +659,9 @@ namespace EPPlusImageRenderer
                 true/*Chart.Border.Fill.Style != eFillStyle.NoFill*/,
                 () => item.GetDefaultBorderColor(), ChartDrawingObject.IsLegacyLightStyle((int)Chart.Style) ? 1d : 0.75d);   //Without c:style, and with the legacy styles 1-40, Excel draws the default chart area border 1 pt wide.
 
-            item.Rectangle.RoundedCornerRadius = Chart.RoundedCorners ? 9 : 0;
+            //Without a roundedCorners element Excel draws rounded corners (the RoundedCorners property returns false).
+            var roundedCorners = Chart.RoundedCorners || (Chart is ExcelChartStandard standardChart && standardChart.HasRoundedCornersElement == false);
+            item.Rectangle.RoundedCornerRadius = roundedCorners ? 9 : 0;
             item.AppendRenderItems(RenderItems);
             item.SetMargins(Chart.TextBody);
             ChartArea = item;

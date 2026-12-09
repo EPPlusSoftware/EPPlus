@@ -266,6 +266,11 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 return GetAddressValue(HeaderAddress);
             }
+            else if (this is ExcelChartStandardSerie standardSerie && standardSerie.HasHeaderReference)
+            {
+                //A reference without an address (an empty c:f), Excel uses the cached text, which is blank if there is no cache.
+                return standardSerie.HeaderCacheText;
+            }
 
             return $"Series{index + 1}";
         }
