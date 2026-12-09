@@ -11,6 +11,9 @@
         /// <summary>No archival format; a regular PDF 1.7 file is produced. This is the default.</summary>
         None,
 
+        PdfA2a,
+        PdfA3a,
+
         /// <summary>
         /// PDF/A-2, conformance level B ("basic" - reliable visual reproduction).
         /// Based on ISO 32000-1 (PDF 1.7).

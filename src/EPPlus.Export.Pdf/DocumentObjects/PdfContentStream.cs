@@ -47,6 +47,30 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             }
         }
 
+        private readonly List<(int Mcid, string StructType)> _tagged = new List<(int, string)>();
+        private readonly Stack<(int index, string structType, int mcid)> _tagMarks = new Stack<(int, string, int)>();
+        private int _nextMcid;
+
+        internal IReadOnlyList<(int Mcid, string StructType)> TaggedContent => _tagged;
+
+        internal void BeginTag(string structType)
+        {
+            _tagMarks.Push((commands.Count, structType, _nextMcid));
+        }
+
+        internal void EndTag()
+        {
+            if (_tagMarks.Count == 0) return;
+            var mark = _tagMarks.Pop();
+            if (commands.Count > mark.index)
+            {
+                commands.Insert(mark.index, $"/{mark.structType} <</MCID {mark.mcid}>> BDC");
+                commands.Add("EMC");
+                _tagged.Add((mark.mcid, mark.structType));
+                _nextMcid = mark.mcid + 1;
+            }
+        }
+
         public PdfContentStream(int objectNumber, string command = null, int version = 0)
             : base(objectNumber, version)
         {

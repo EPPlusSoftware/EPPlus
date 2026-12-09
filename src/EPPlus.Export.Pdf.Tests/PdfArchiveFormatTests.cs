@@ -55,6 +55,19 @@ namespace EPPlusTest.PDF
             wb.SaveAsPdf(path, pdfsettings);
         }
 
+        [TestMethod]
+        public void ExportPdfA3u()
+        {
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
+            var wb = p.Workbook;
+            var pdfsettings = new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA2u
+            };
+            var path = _pdfPath + "ArchivedPdfA3u.pdf";
+            wb.SaveAsPdf(path, pdfsettings);
+        }
+
 
         //VERIFY TESTS
 
