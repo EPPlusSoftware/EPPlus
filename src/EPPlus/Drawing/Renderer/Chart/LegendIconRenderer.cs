@@ -338,7 +338,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var totalVariations = numSeries == 1 ? cStandardSerie.NumberOfItems : numSeries;
             totalVariations = totalVariations / 6;
 
-            line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, cStandardSerie.Index, totalVariations, numSeries == 1), 2.25);
+            line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, cStandardSerie.Index, numSeries) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, cStandardSerie.Index, totalVariations, numSeries == 1), ChartDrawingObject.GetLegacyLegendLineWidth((int)chart.Chart.Style));
             double iconTop = 0, iconLeft = 0;
             pSls?.GetIconTopLeft(out iconTop, out iconLeft);
 

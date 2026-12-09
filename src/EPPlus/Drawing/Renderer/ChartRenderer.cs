@@ -47,12 +47,12 @@ namespace EPPlusImageRenderer
             }
 
             //Support for old chart styles 1-48
-            //Chart styles  40 -> 48 are black background with white text
+            //Chart styles 41 -> 48 are black background with white text
             if (chartId >= 0 && chartId < 41)
             {
                 return Color.Black;
             }
-            else if(chartId> 41 && chartId < 49)
+            else if(chartId >= 41 && chartId < 49)
             {
                 return Color.White;
             }
@@ -657,7 +657,7 @@ namespace EPPlusImageRenderer
                 Chart.Border,
                 reference?.Color,
                 true/*Chart.Border.Fill.Style != eFillStyle.NoFill*/,
-                () => item.GetDefaultBorderColor(), Chart.Style == eChartStyle.None ? 1d : 0.75d);   //Without c:style Excel draws the default chart area border 1 pt wide.
+                () => item.GetDefaultBorderColor(), ChartDrawingObject.IsLegacyLightStyle((int)Chart.Style) ? 1d : 0.75d);   //Without c:style, and with the legacy styles 1-40, Excel draws the default chart area border 1 pt wide.
 
             item.Rectangle.RoundedCornerRadius = Chart.RoundedCorners ? 9 : 0;
             item.AppendRenderItems(RenderItems);

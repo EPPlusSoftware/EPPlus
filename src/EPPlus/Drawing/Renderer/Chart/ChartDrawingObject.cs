@@ -166,6 +166,156 @@ namespace EPPlusImageRenderer.Svg
             return rect;
         }
 
+        /// <summary>
+        /// Maps a c:style value to the legacy chart style 1-48. 101-148 maps to 1-48, a missing or unknown style maps to style 2.
+        /// </summary>
+        internal static int GetLegacyStyleId(int styleId)
+        {
+            if (styleId > 100 && styleId < 149)
+            {
+                styleId -= 100;
+            }
+            if (styleId <= 0 || styleId > (int)eChartStyle.Style48)
+            {
+                styleId = (int)eChartStyle.Style2;
+            }
+            return styleId;
+        }
+
+        /// <summary>
+        /// All legacy styles 1-48 draw axis lines, tick marks and major gridlines in text 1, 1 pt wide.
+        /// Verified for no c:style and styles 1, 2, 10, 17, 26, 32, 34 and 41.
+        /// A missing or unknown style maps to style 2 (see GetLegacyStyleId), so this is currently always true.
+        /// </summary>
+        internal static bool IsLegacyLightStyle(int styleId)
+        {
+            return GetLegacyStyleId(styleId) <= 48;
+        }
+
+        /// <summary>
+        /// Default line width in points for a line chart series with the legacy chart styles.
+        /// Each row of eight styles has its own width: 1-8 = 3pt, 25-32 = 7pt, all other rows 5pt.
+        /// Verified with styles 1, 2, 10, 17, 26, 32, 34 and 41.
+        /// </summary>
+        internal static double GetLegacyLineSeriesWidth(int styleId)
+        {
+            switch ((GetLegacyStyleId(styleId) - 1) / 8)
+            {
+                case 0:
+                    return 3D;
+                case 3:
+                    return 7D;
+                default:
+                    return 5D;
+            }
+        }
+
+        /// <summary>
+        /// The default series color for the legacy monochrome chart styles, or null if the default accent colors apply.
+        /// The style column (1-8 within each row of eight) decides the color:
+        /// column 2 uses accent 1-6 (handled by ChartTypeDrawer.GetVaryColor), columns 3-8 use shades and tints of accent 1-6,
+        /// column 1 uses greys. Not used when the chart has a chart color style part (cs:colorStyle).
+        /// </summary>
+        /// <param name="theme">The theme</param>
+        /// <param name="chart">The chart</param>
+        /// <param name="index">The zero based series index</param>
+        /// <param name="count">The number of series</param>
+        internal static Color? GetLegacySeriesColor(ExcelTheme theme, ExcelChart chart, int index, int count)
+        {
+            if (chart.StyleManager?.ColorsManager != null)
+            {
+                return null;
+            }
+            var styleId = (int)chart.Style;
+            if (styleId <= 0)
+            {
+                return null;
+            }
+            var column = (GetLegacyStyleId(styleId) - 1) % 8;
+            if (column == 1)
+            {
+                return null;
+            }
+
+            if (index < 0) index = 0;
+            if (count > 0 && index >= count) index = count - 1;
+
+            if (column == 0)
+            {
+                return GetLegacyGreySeriesColor(GetLegacyStyleId(styleId) > 40, index, count);
+            }
+
+            var baseColor = tc.ColorConverter.GetSchemeColor(theme, eSchemeColor.Accent1 + (column - 2));
+            if (count <= 1)
+            {
+                return baseColor;
+            }
+
+            //Measured from Excel: the series are spread evenly from a 0.7*(n-1)/(n+1) shade to the same tint, applied in linear light.
+            //2 series: shade 0.77, tint 0.77. 3 series: shade 0.65, base, tint 0.65. 6 series: shade 0.5, 0.7, 0.9, tint 0.9, 0.7, 0.5.
+            var variation = 0.7d * (2d * (index + 1) / (count + 1) - 1d);
+            return ShadeTintLinear(baseColor, variation);
+        }
+
+        /// <summary>
+        /// The six base greys of the grey styles, used like accent 1-6.
+        /// </summary>
+        private static readonly int[] LegacyGreys = { 0x61, 0xB3, 0x81, 0x50, 0x95, 0xDA };
+
+        /// <summary>
+        /// Series colors for the grey styles (column 1: styles 1, 9, 17, 25, 33 and 41).
+        /// Series n uses base grey n mod 6. Each round of six series is shaded or tinted like the monochrome styles,
+        /// spread over count / 6 + 1 rounds: up to 5 series the base greys are used as they are,
+        /// 6-11 series shade the first round 0.77 and tint the second 0.77, 12-17 series use shade 0.65, base, tint 0.65, and so on.
+        /// Verified against Excel for 1-8, 10 and 12 series (within one step per channel).
+        /// The dark styles 41-48 start with #F9F9F9 instead of #616161 (verified for 2 series only).
+        /// </summary>
+        private static Color GetLegacyGreySeriesColor(bool isDarkStyle, int index, int count)
+        {
+            var grey = (isDarkStyle && index % 6 == 0) ? 0xF9 : LegacyGreys[index % 6];
+            var baseColor = Color.FromArgb(255, grey, grey, grey);
+            var rounds = count / 6 + 1;
+            if (rounds <= 1)
+            {
+                return baseColor;
+            }
+            var round = index / 6;
+            var variation = 0.7d * (2d * (round + 1) / (rounds + 1) - 1d);
+            return ShadeTintLinear(baseColor, variation);
+        }
+
+        /// <summary>
+        /// Negative values shade the color towards black, positive values tint it towards white. Calculated in linear light.
+        /// </summary>
+        private static Color ShadeTintLinear(Color color, double variation)
+        {
+            return Color.FromArgb(color.A, ShadeTintChannel(color.R, variation), ShadeTintChannel(color.G, variation), ShadeTintChannel(color.B, variation));
+        }
+
+        private static int ShadeTintChannel(int value, double variation)
+        {
+            var c = value / 255d;
+            c = c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            if (variation < 0)
+            {
+                c *= 1d + variation;
+            }
+            else
+            {
+                c = 1d - (1d - c) * (1d - variation);
+            }
+            c = c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055;
+            return Math.Max(0, Math.Min(255, (int)Math.Round(c * 255d)));
+        }
+
+        /// <summary>
+        /// Default line width in points of a line series legend key. Excel uses the series width, but at most 4pt.
+        /// </summary>
+        internal static double GetLegacyLegendLineWidth(int styleId)
+        {
+            return Math.Min(GetLegacyLineSeriesWidth(styleId), 4D);
+        }
+
         internal static Color? GetStyleColorOrDefault(int styleId, Color col1, Color col2, Color col3, Color col4)
         {
             Color? themeColor = null;
@@ -371,16 +521,11 @@ namespace EPPlusImageRenderer.Svg
 
             if ((ChartElement.Axis | ChartElement.MajorGridLines).HasFlag(element))
             {
-                if (ChartStyleId == (int)eChartStyle.None)
+                //No c:style and the legacy styles 1-40: Excel draws axis lines, tick marks and major gridlines in text 1 without tint
+                //(black with the default theme). The chart area border keeps the 75% tint (#898989), see GetThemedLine.
+                if (IsLegacyLightStyle(ChartStyleId))
                 {
-                    //No c:style element: Excel draws axis lines, tick marks and gridlines in text 1 without tint (black with the default theme).
-                    //Only the chart area border keeps the 75% tint (#898989), see GetThemedLine.
                     return GetSchemeColorTint(theme, eSchemeColor.Text1);
-                }
-                //There's only really two options in this particular case
-                if (ChartStyleId <= 32)
-                {
-                    return GetSchemeColorTint(theme, eSchemeColor.Text1, 0.75d);
                 }
                 else
                 {

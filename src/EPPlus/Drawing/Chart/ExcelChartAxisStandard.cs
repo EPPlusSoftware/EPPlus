@@ -79,14 +79,8 @@ namespace OfficeOpenXml.Drawing.Chart
                 var v = GetXmlNodeString(_majorTickMark);
                 if (string.IsNullOrEmpty(v))
                 {
-                    //return eAxisTickMark.Cross;
-                    //On Epplus generated charts e.g. the test "HtmlExportWithColumnGradient"
-                    //Excel displays cross even without v or MajorTickmarkParent
-                    if (ExistsNode(_majorTickMarkParent))
-                    {
-                        return eAxisTickMark.Cross;
-                    }
-                    return eAxisTickMark.Out;
+                    //Excel shows cross both when c:majorTickMark is missing and when it has no val attribute.
+                    return eAxisTickMark.Cross;
                 }
                 else
                 {
@@ -117,11 +111,8 @@ namespace OfficeOpenXml.Drawing.Chart
                 var v = GetXmlNodeString(_minorTickMark);
                 if (string.IsNullOrEmpty(v))
                 {
-                    if (ExistsNode(_minorTickMarkParent))
-                    {
-                        return eAxisTickMark.Cross;
-                    }
-                    return eAxisTickMark.None;
+                    //Excel shows cross both when c:minorTickMark is missing and when it has no val attribute.
+                    return eAxisTickMark.Cross;
                 }
                 else
                 {

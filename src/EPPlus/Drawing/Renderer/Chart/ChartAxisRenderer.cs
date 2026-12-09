@@ -550,15 +550,15 @@ namespace EPPlusImageRenderer.Svg
                 }
 
                 axisGroup.ChildObjects.Add(Line);
-                var TickMarkGroup = new GroupRenderItem(axisGroup);
-                TickMarkGroup.Name = $"Axis_{Axis.Index}_TickMarkGroup";
-
-                AddSubGroupingOfRenderItems("MinorTickMarkPositions", MinorTickMarkPositions, TickMarkGroup);
-                AddSubGroupingOfRenderItems("MajorTickMarkPositions", MajorTickMarkPositions, TickMarkGroup);
-
                 if (MinorTickMarkPositions != null || MajorTickMarkPositions != null)
                 {
-                    axisGroup.ChildObjects.Add(TickMarkGroup);
+                    //The constructor sets the parent, which already adds the group to axisGroup.ChildObjects.
+                    //Adding it again rendered every tick mark twice, which made them look heavier than in Excel.
+                    var TickMarkGroup = new GroupRenderItem(axisGroup);
+                    TickMarkGroup.Name = $"Axis_{Axis.Index}_TickMarkGroup";
+
+                    AddSubGroupingOfRenderItems("MinorTickMarkPositions", MinorTickMarkPositions, TickMarkGroup);
+                    AddSubGroupingOfRenderItems("MajorTickMarkPositions", MajorTickMarkPositions, TickMarkGroup);
                 }
 
                 //renderItems.Add(axisGroup);
@@ -570,6 +570,13 @@ namespace EPPlusImageRenderer.Svg
             //The axis text boxes is rendered later as they have a higher Z-order.
         }
 
+
+        /// <summary>
+        /// Tick mark length in pixels on each side of the axis line, measured from Excel SVG exports.
+        /// Major ticks extend about 3.6px (Out, In and Cross), minor ticks about 2.75px.
+        /// </summary>
+        private const double MajorTickMarkLengthPx = 3.6D;
+        private const double MinorTickMarkLengthPx = 2.75D;
 
         internal void AddTickmarksAndValues(List<RenderItem> DefItems)
         {
@@ -584,12 +591,12 @@ namespace EPPlusImageRenderer.Svg
 
                 if (Axis.MajorTickMark != eAxisTickMark.None && !IsCatAxDataTable)
                 {
-                    MajorTickMarkPositions = AddTickmarks(MajorUnit, MajorDateUnit, double.NaN, 4D.PixelToPoint(), Axis.MajorTickMark);
+                    MajorTickMarkPositions = AddTickmarks(MajorUnit, MajorDateUnit, double.NaN, MajorTickMarkLengthPx.PixelToPoint(), Axis.MajorTickMark);
                 }
 
                 if (Axis.MinorTickMark != eAxisTickMark.None && MinorUnit < MajorUnit && (Axis.LogBase.HasValue==false || Axis.LogBase > 2) && !IsCatAxDataTable)
                 {
-                    MinorTickMarkPositions = AddTickmarks(MinorUnit, MajorDateUnit, MajorUnit, 2D.PixelToPoint(), Axis.MinorTickMark);
+                    MinorTickMarkPositions = AddTickmarks(MinorUnit, MajorDateUnit, MajorUnit, MinorTickMarkLengthPx.PixelToPoint(), Axis.MinorTickMark);
                 }
                 else
                 {
@@ -1044,6 +1051,8 @@ namespace EPPlusImageRenderer.Svg
                     tb.Top = LabelsAbove ? Rectangle.Height - GetLabelGap() - tb.Height : GetLabelGap();
                 }
 
+                ApplyDefaultLabelColor(tb);
+
                 //Excel fills the whole label band behind diagonal/custom-angle labels, not each label (see ApplyLabelBandFill).
                 if (Axis.IsVertical == false && tb.InnerRotation != 0 && Math.Abs(tb.InnerRotation) != 90)
                 {
@@ -1230,6 +1239,7 @@ namespace EPPlusImageRenderer.Svg
                     }
 
                     tb.GetStyleBg().SetDrawingPropertiesFill(ChartRenderer.Theme, Axis.Fill, axisStyle?.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, DefaultFillColor);
+                    ApplyDefaultLabelColor(tb);
 
                     if (widest < tb.Width)
                     {
@@ -1324,6 +1334,7 @@ namespace EPPlusImageRenderer.Svg
                     }
 
                     tb.GetStyleBg().SetDrawingPropertiesFill(ChartRenderer.Theme, Axis.Fill, axisStyle?.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, DefaultFillColor);
+                    ApplyDefaultLabelColor(tb);
                     ret.Add(tb);
                     AddGroupLinesHorizontal(y+majorSize, widthAdd);
                 }
@@ -1988,7 +1999,9 @@ namespace EPPlusImageRenderer.Svg
             tm.Y1 = y1;
             tm.X2 = x2;
             tm.Y2 = y2;
-            tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, lineItem, styleEntry?.BorderReference.Color, true, GetDefaultBorderColor, GetDefaultLineWidth());
+            //Minor gridlines have a lighter default than the axis line (text 1 at 50%, #BCBCBC with the default theme).
+            Func<Color?> defaultColor = double.IsNaN(parentUnit) ? (Func<Color?>)GetDefaultBorderColor : () => GetDefaultBorderColorForElement(ChartRenderer.Theme, ChartElement.MinorGridLines, (int)Chart.Style);
+            tm.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, lineItem, styleEntry?.BorderReference.Color, true, defaultColor, GetDefaultLineWidth());
             tm.Style.DefId = id;
 
             var tms = new List<RenderItem>();
@@ -2511,11 +2524,37 @@ namespace EPPlusImageRenderer.Svg
 
         /// <summary>
         /// Default width in points of tick marks and gridlines without a width of their own.
-        /// Without a c:style element Excel draws them 1 pt wide, otherwise 0.75 pt.
+        /// Without a c:style element, and with the legacy styles 1-40, Excel draws them 1 pt wide, otherwise 0.75 pt.
         /// </summary>
+        /// <summary>
+        /// The dark legacy styles 41-48 draw axis labels in white unless the axis sets its own font color.
+        /// The text runs otherwise default to black, which is invisible on the black chart area.
+        /// </summary>
+        private void ApplyDefaultLabelColor(DrawingTextContainer tb)
+        {
+            if (GetLegacyStyleId((int)Chart.Style) <= 40 || Axis.Font.Fill.IsEmpty == false)
+            {
+                return;
+            }
+            var color = ChartRenderer.InbuiltStyleFontColor;
+            if (color.HasValue == false)
+            {
+                return;
+            }
+            var colorString = $"#{color.Value.R:X2}{color.Value.G:X2}{color.Value.B:X2}";
+            tb.TextBody.Style.FillColor = colorString;
+            foreach (var paragraph in tb.TextBody.Paragraphs)
+            {
+                foreach (var run in paragraph.Runs)
+                {
+                    run.Style.FillColor = colorString;
+                }
+            }
+        }
+
         private double GetDefaultLineWidth()
         {
-            return Chart.Style == eChartStyle.None ? 1D : 0.75D;
+            return IsLegacyLightStyle((int)Chart.Style) ? 1D : 0.75D;
         }
 
 
