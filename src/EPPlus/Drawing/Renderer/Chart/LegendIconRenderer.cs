@@ -210,7 +210,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                         }
                         if (ls.Marker.Border.IsEmpty)
                         {
-                            sls.MarkerIcon.Style.SetDrawingPropertiesBorder(chart.Theme, ls.Border, chart.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, index, s.NumberOfItems, numSeries == 1), 0.75d);
+                            sls.MarkerIcon.Style.SetDrawingPropertiesBorder(chart.Theme, ls.Border, chart.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, ls.Index, chart.Chart.Series.Count) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, index, s.NumberOfItems, numSeries == 1), 0.75d);
                         }
                     }
                 }
@@ -280,7 +280,14 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
                 sls.Textbox.Style.FillColor = "#" + chart.InbuiltStyleFontColor.Value.ToColorString();
-                sls.Textbox.ImportParagraph(chart.Chart.Legend.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
+                if (chart.Chart.Legend.TextBody.HasParagraphs && (chart.Chart.Legend.TextBody.Paragraphs.Any()))
+                {
+                    sls.Textbox.ImportParagraph(chart.Chart.Legend.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
+                }
+                else
+                {
+                    sls.Textbox.AddParagraph(catValues[i].ToString());
+                }
 
                 //si.Left += sls.Textbox.LeftMargin;
 
@@ -387,7 +394,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             {
                 ChartTypeDrawer.SetFillSerie(chart.Chart, ct, chartSerie, serieIndex, index, item.Style, chartSerie.NumberOfItems);
             }
-            ChartTypeDrawer.SetEffects(chart.Chart, chart.Theme, chartSerie, index >= 0 && chartSerie.DataPoints.ContainsKey(index) ? chartSerie.DataPoints[index] : null, item.Style);
+            ChartTypeDrawer.SetEffects(chart.Chart, chart.Theme, chartSerie, index >= 0 && chartSerie.DataPoints.ContainsKey(index) ? chartSerie.DataPoints[index] : null, item.Style, false);
 
             return item;
         }

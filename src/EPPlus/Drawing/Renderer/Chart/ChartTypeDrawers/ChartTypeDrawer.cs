@@ -308,16 +308,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         /// <summary>
         /// Sets the effects (glow, shadow) and the top bevel of a data point, from the data point, the serie or the legacy chart style.
         /// </summary>
-        internal static void SetEffects(ExcelChart chart, ExcelTheme theme, ExcelChartSerie serie, ExcelChartDataPoint dp, RenderItemStyle style)
+        /// <param name="useLegacyShadow">If false the default shadow of the legacy chart style is not applied. Excel draws no shadow on the legend keys.</param>
+        internal static void SetEffects(ExcelChart chart, ExcelTheme theme, ExcelChartSerie serie, ExcelChartDataPoint dp, RenderItemStyle style, bool useLegacyShadow = true)
         {
             var effect = DefaultChartEffect.GetEffect(serie.Effect, dp?.Effect);
             if (effect != null)
             {
                 style.SetDrawingPropertiesEffects(theme, effect);
             }
-            else
+            else if (useLegacyShadow)
             {
-                style.OuterShadowEffect = DefaultChartEffect.GetDefaultOuterShadow(chart);
+                style.OuterShadowEffect = DefaultChartEffect.GetDefaultOuterShadow(chart, theme);
             }
             style.TopBevel = DefaultChartEffect.GetTopBevel(chart, theme, serie.ThreeD, dp?.ThreeD);
         }
@@ -340,7 +341,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
             style.SetDrawingPropertiesFill(theme, fill, styleReference, spaceSettings, color);
         }
-        internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries)
+        internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries, UserSpaceSettings spaceSettings = UserSpaceSettings.UserSpaceOnUse_Object)
         {
             var isSingleSeries = ct.Series.Count == 1;
             var theme = chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
@@ -349,14 +350,15 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 var chartStyle =(int)chart.Style;
                 //Get the color based on the index, if no style is set. Accent1, Accent2, Accent3...
-                var color = GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, isSingleSeries);
-                SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
+                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, index, numValuesInSeries) ?? GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, isSingleSeries);
+                SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }
             else
             {
                 legacyVariationCount = 0;
-                var color = GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
-                style.SetDrawingPropertiesFill(theme, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
+                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, serieIndex, ct.Series.Count) ?? GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
+                //SetDataPointFill also applies the gradient of the legacy intense styles (rows 25-32 and 41-48).
+                SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }
             var styleFormat = DefaultChartBorder.GetDefaulDataPoint2d(theme, chart, serieIndex);
             style.SetDrawingPropertiesBorder(theme, cStandardSerie.Border, chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.Fill.Style != eFillStyle.NoFill || styleFormat.width>0, () => styleFormat.color, 0.75);

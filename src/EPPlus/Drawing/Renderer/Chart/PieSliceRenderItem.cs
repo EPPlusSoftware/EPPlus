@@ -575,7 +575,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
             else
             {
-                ChartTypeDrawer.SetFillSerie(Chart, chartType, serie, totalSliceCount, position, _slicePath.Style, serie.NumberOfItems);
+                //The slice path has no bounds of its own, so a gradient must use the object bounding box (as Excel, from the top to the bottom of the slice).
+                ChartTypeDrawer.SetFillSerie(Chart, chartType, serie, totalSliceCount, position, _slicePath.Style, serie.NumberOfItems, UserSpaceSettings.ObjectBoundingBox);
             }
             var theme = Chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
             ChartTypeDrawer.SetEffects(Chart, theme, serie, dp, _slicePath.Style);

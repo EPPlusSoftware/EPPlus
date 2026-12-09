@@ -303,7 +303,9 @@ namespace EPPlus.DrawingRenderer
         private static string GetEffectFilter(string name, RenderItemStyle style)
         {
             var sb = new StringBuilder();
-            sb.Append(style.GlowColor != null ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
+            //A glow or shadow reaches outside the item. The default filter region (10% around the bounding box) clips it,
+            //which cuts the blur off on the sides of narrow items such as columns. userSpaceOnUse uses the whole viewport instead.
+            sb.Append(style.GlowColor != null || style.OuterShadowEffect != null ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
             var source = "SourceGraphic";
             if (style.TopBevel != null)
             {

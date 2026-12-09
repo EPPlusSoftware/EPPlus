@@ -211,10 +211,10 @@ namespace EPPlusImageRenderer.Svg
         }
 
         /// <summary>
-        /// The default series color for the legacy monochrome chart styles, or null if the default accent colors apply.
+        /// The default series (or varied data point) color for the legacy chart styles, or null if the chart has a chart color style part (cs:colorStyle).
         /// The style column (1-8 within each row of eight) decides the color:
-        /// column 2 uses accent 1-6 (handled by ChartTypeDrawer.GetVaryColor), columns 3-8 use shades and tints of accent 1-6,
-        /// column 1 uses greys. Not used when the chart has a chart color style part (cs:colorStyle).
+        /// column 1 uses six greys and column 2 accent 1-6, both repeating every six series with a shade or tint per round (see ApplyLegacyRound),
+        /// columns 3-8 use shades and tints of accent 1-6. A missing c:style is handled as style 2.
         /// </summary>
         /// <param name="theme">The theme</param>
         /// <param name="chart">The chart</param>
@@ -227,15 +227,7 @@ namespace EPPlusImageRenderer.Svg
                 return null;
             }
             var styleId = (int)chart.Style;
-            if (styleId <= 0)
-            {
-                return null;
-            }
             var column = (GetLegacyStyleId(styleId) - 1) % 8;
-            if (column == 1)
-            {
-                return null;
-            }
 
             if (index < 0) index = 0;
             if (count > 0 && index >= count) index = count - 1;
@@ -243,6 +235,12 @@ namespace EPPlusImageRenderer.Svg
             if (column == 0)
             {
                 return GetLegacyGreySeriesColor(GetLegacyStyleId(styleId) > 40, index, count);
+            }
+            if (column == 1)
+            {
+                //Verified with a 6 series column chart and a 6 point pie chart in style 2: accent 1-6 shaded 0.77.
+                var accent = tc.ColorConverter.GetSchemeColor(theme, eSchemeColor.Accent1 + (index % 6));
+                return ApplyLegacyRound(accent, index, count);
             }
 
             var baseColor = tc.ColorConverter.GetSchemeColor(theme, eSchemeColor.Accent1 + (column - 2));
@@ -273,7 +271,16 @@ namespace EPPlusImageRenderer.Svg
         private static Color GetLegacyGreySeriesColor(bool isDarkStyle, int index, int count)
         {
             var grey = (isDarkStyle && index % 6 == 0) ? 0xF9 : LegacyGreys[index % 6];
-            var baseColor = Color.FromArgb(255, grey, grey, grey);
+            return ApplyLegacyRound(Color.FromArgb(255, grey, grey, grey), index, count);
+        }
+
+        /// <summary>
+        /// Excel repeats the six base colors every six series. Each round is shaded or tinted, spread over count / 6 + 1 rounds:
+        /// up to 5 series the base colors are used as they are, 6-11 series shade the first round 0.77 and tint the second 0.77,
+        /// 12-17 series use shade 0.65, base, tint 0.65, and so on.
+        /// </summary>
+        private static Color ApplyLegacyRound(Color baseColor, int index, int count)
+        {
             var rounds = count / 6 + 1;
             if (rounds <= 1)
             {
