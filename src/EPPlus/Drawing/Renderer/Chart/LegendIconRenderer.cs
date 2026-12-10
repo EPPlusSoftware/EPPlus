@@ -440,7 +440,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
             double borderWidth = pcS.Border.Width;
 
-            if (pcS.DataPoints != null && pcS.DataPoints.Count != 0 && i < pcS.DataPoints.Count)
+            if (pcS.DataPoints != null && pcS.DataPoints.Count != 0 && pcS.DataPoints.ContainsKey(i))
             {
                 if (borderWidth < pcS.DataPoints[i].Border.Width)
                 {
@@ -548,7 +548,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             const float MarginExtra = 1.5f;
             const float DefaultStrokeWidth = 0.75f;
 
-            var theme = s._chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            var theme = s._chart.GetRenderTheme();
 
             if(s._chart.IsTypeLine())
             {

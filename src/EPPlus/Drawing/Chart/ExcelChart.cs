@@ -91,6 +91,13 @@ namespace OfficeOpenXml.Drawing.Chart
             eChartType.PieExploded,
         };
         /// <summary>
+        /// The theme used when rendering the chart, including the chart's theme override.
+        /// </summary>
+        internal OfficeOpenXml.Drawing.Theme.ExcelTheme GetRenderTheme()
+        {
+            return (_topChart ?? this).StyleManager.GetRenderTheme();
+        }
+        /// <summary>
         /// Manage style settings for the chart
         /// </summary>
         public ExcelChartStyleManager StyleManager

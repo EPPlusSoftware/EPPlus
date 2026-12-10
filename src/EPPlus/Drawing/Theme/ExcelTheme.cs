@@ -51,6 +51,45 @@ namespace OfficeOpenXml.Drawing.Theme
             _wb = workbook;
         }
 
+        /// <summary>
+        /// Creates a copy of the theme where the color, font and format schemes in the theme override replace the ones in the theme.
+        /// Used when rendering a chart with a theme override. The copy is never saved to the package.
+        /// </summary>
+        internal ExcelTheme(ExcelWorkbook workbook, ExcelTheme theme, ExcelThemeBase themeOverride)
+            : base(workbook._package, workbook.NameSpaceManager, CreateMergedThemeXml(theme, themeOverride), themeOverride.ThemeUri, themeOverride.Part, "a:themeElements/")
+        {
+            _wb = workbook;
+        }
+
+        private static XmlDocument CreateMergedThemeXml(ExcelTheme theme, ExcelThemeBase themeOverride)
+        {
+            var nsm = new XmlNamespaceManager(new NameTable());
+            nsm.AddNamespace("a", ExcelPackage.schemaDrawings);
+
+            var xml = (XmlDocument)theme.ThemeXml.CloneNode(true);
+            var themeElements = xml.DocumentElement.SelectSingleNode("a:themeElements", nsm);
+            if (themeElements == null) return xml;
+
+            //The override has the schemes directly under the a:themeOverride element. Any scheme missing in the override is kept from the theme.
+            foreach (var name in new[] { "a:clrScheme", "a:fontScheme", "a:fmtScheme" })
+            {
+                var overrideNode = themeOverride.ThemeXml.DocumentElement.SelectSingleNode(name, nsm);
+                if (overrideNode == null) continue;
+
+                var newNode = xml.ImportNode(overrideNode, true);
+                var existingNode = themeElements.SelectSingleNode(name, nsm);
+                if (existingNode == null)
+                {
+                    themeElements.AppendChild(newNode);
+                }
+                else
+                {
+                    themeElements.ReplaceChild(newNode, existingNode);
+                }
+            }
+            return xml;
+        }
+
         internal string GetFontByCode(string fontName)
         {
             string fontNameTheme;

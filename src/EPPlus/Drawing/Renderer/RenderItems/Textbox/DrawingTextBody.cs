@@ -46,7 +46,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         private void Init(ExcelDrawing drawing, MeasurementFont defaultFont)
         {
             _drawing = drawing;
-            Theme = drawing._drawings.Worksheet.Workbook.ThemeManager.GetOrCreateTheme();
+            Theme = drawing is ExcelChart chart ? chart.GetRenderTheme() : drawing._drawings.Worksheet.Workbook.ThemeManager.GetOrCreateTheme();
             _defaultFont = defaultFont;
             if (defaultFont == null || string.IsNullOrEmpty(_defaultFont.FontFamily))
             {

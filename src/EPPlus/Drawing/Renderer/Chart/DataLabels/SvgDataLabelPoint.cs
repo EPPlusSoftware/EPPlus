@@ -201,7 +201,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
         string _dlblSeparator;
 
-        List<string> dlblStrings = new List<string>();
+        List<string> _dlblStrings = new List<string>();
 
         internal void ImportDataLabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, ExcelDrawingParagraph defaultParagraph, BoundingBox maxBounds, BoundingBox defaultMargins, double? summedYValue)
         {
@@ -214,7 +214,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 if (dataLabel.ShowSeriesName)
                 {
                     var idx = Array.IndexOf(serie._chart.Series.ToArray(), serie);
-                    dlblStrings.Add(serie.GetHeaderText(idx));
+                    _dlblStrings.Add(serie.GetHeaderText(idx));
                 }
 
                 var numDecimals = 6;
@@ -232,7 +232,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                             xValue = Math.Round((double)xValue, numDecimals);
                         }
                     }
-                    dlblStrings.Add(xValue.ToString());
+                    _dlblStrings.Add(xValue?.ToString()??"");
                 }
                 if (dataLabel.ShowValue)
                 {
@@ -250,23 +250,23 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                 yValue = Math.Round((double)yValue, numDecimals);
                             }
                         }
-                        dlblStrings.Add(yValue.ToString());
+                        _dlblStrings.Add(yValue?.ToString()??"");
                     }
                 }
-                if (dataLabel.ShowPercent)
+                if (dataLabel.ShowPercent && ChartSerieDataLabelRenderer.ShowsPercent(serie._chart))
                 {
                     if (summedYValue != null)
                     {
                         double percent = ConvertUtil.GetValueDouble(yValue) / summedYValue.Value;
                         percent *= 100;
-                        dlblStrings.Add($"{Math.Round(percent, 0)}%");
+                        _dlblStrings.Add($"{Math.Round(percent, 0)}%");
                     }
                 }
 
-                for (int j = 0; j < dlblStrings.Count; j++)
+                for (int j = 0; j < _dlblStrings.Count; j++)
                 {
-                    finalString += dlblStrings[j];
-                    if (j != dlblStrings.Count - 1)
+                    finalString += _dlblStrings[j];
+                    if (j != _dlblStrings.Count - 1)
                     {
                         finalString += _dlblSeparator;
                     }

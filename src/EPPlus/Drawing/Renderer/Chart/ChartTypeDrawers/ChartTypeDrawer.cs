@@ -144,6 +144,22 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
         }
 
+        /// <summary>
+        /// Excel plots text in a value range as zero, for example a header cell included in the range.
+        /// Blanks (null) and error values are kept, as they are handled by DisplayBlanksAs and DisplayNaAsBlank.
+        /// </summary>
+        protected static void SetTextValuesToZero(List<object> values)
+        {
+            if (values == null) return;
+            for (var i = 0; i < values.Count; i++)
+            {
+                if (values[i] is string)
+                {
+                    values[i] = 0D;
+                }
+            }
+        }
+
         protected void FillValuesFromAddress(ExcelAddressBase address, ref List<object> values)
         {
             if (address.IsExternal)
@@ -299,7 +315,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         internal static void SetFillDataPoint(ExcelChart chart, ExcelChartStandardSerie cStandardSerie, int index, RenderItemStyle style, ExcelChartDataPoint dp, ExcelChartStyleEntry entry, int numDataPoints, UserSpaceSettings spaceSettings = UserSpaceSettings.UserSpaceOnUse_Object)
         {
             var legacyVariationCount = numDataPoints / 6;
-            var theme = chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            var theme = chart.GetRenderTheme();
             var color = GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, true);
 
             style.SetDrawingPropertiesFill(theme, dp.Fill.IsEmpty ? cStandardSerie.Fill : dp.Fill, entry?.FillReference.Color, spaceSettings, color);
@@ -344,7 +360,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries, UserSpaceSettings spaceSettings = UserSpaceSettings.UserSpaceOnUse_Object)
         {
             var isSingleSeries = ct.Series.Count == 1;
-            var theme = chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            var theme = chart.GetRenderTheme();
             var legacyVariationCount = numValuesInSeries / 6;
             if (ct.VaryColors)
             {

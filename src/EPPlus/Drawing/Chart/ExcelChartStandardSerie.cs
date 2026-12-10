@@ -325,6 +325,16 @@ namespace OfficeOpenXml.Drawing.Chart
             }
         }
         /// <summary>
+        /// True if the header reference has a cached point (c:strCache/c:pt).
+        /// </summary>
+        internal bool HasHeaderCachePoint
+        {
+            get
+            {
+                return ExistsNode("c:tx/c:strRef/c:strCache/c:pt");
+            }
+        }
+        /// <summary>
         /// The cached header text of the header reference. Empty if there is no cached value.
         /// </summary>
         internal string HeaderCacheText

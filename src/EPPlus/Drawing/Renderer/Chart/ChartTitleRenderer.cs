@@ -45,6 +45,10 @@ namespace EPPlusImageRenderer.Svg
         ExcelChartTitleStandard _title;
         string _titleText;
         ChartRenderer _svgChart;
+        /// <summary>
+        /// If the title belongs to a vertical axis. Excel rotates these titles -90 degrees when the text body has no rotation.
+        /// </summary>
+        bool _isVerticalAxisTitle;
         internal bool Overlay { get { return _title.Overlay; } }
 
         /// <summary>
@@ -58,6 +62,7 @@ namespace EPPlusImageRenderer.Svg
         internal ChartTitleRenderer(ChartRenderer sc, ExcelChartTitleStandard t, string defaultText, ChartAxisRenderer axis=null, bool isDisplayUnitTitle=false) : base(sc)
         {
             _svgChart = sc;
+            _isVerticalAxisTitle = axis != null && axis.Axis.IsVertical;
 
             //These are hard coded margins for the title box.
             LeftMargin = RightMargin = 3; //4px
@@ -234,6 +239,11 @@ namespace EPPlusImageRenderer.Svg
             else if(_title.Rotation != 0)
             {
                 TextBox.Rotation = _title.Rotation;
+            }
+            else if (_isVerticalAxisTitle && _title.TextBody.HasNoRotationOrVerticalText)
+            {
+                //Excel's default for a vertical axis title without a rot attribute is text rotated a quarter counterclockwise (rot="-5400000").
+                TextBox.Rotation = -90;
             }
             if (_title.TextBody.Paragraphs.Count > 0)
             {

@@ -44,6 +44,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             foreach (ExcelLineChartSerie serie in chartType.Series)
             {
                 var yValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY, false);
+                SetTextValuesToZero(yValue);
                 var xValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, true);
                 if(xValue==null)
                 {

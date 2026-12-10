@@ -139,22 +139,72 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
+                eAxisPosition pos;
                 switch (GetXmlNodeString(AXIS_POSITION_PATH))
                 {
                     case "b":
-                        return eAxisPosition.Bottom;
+                        pos = eAxisPosition.Bottom;
+                        break;
                     case "r":
-                        return eAxisPosition.Right;
+                        pos = eAxisPosition.Right;
+                        break;
                     case "t":
-                        return eAxisPosition.Top;
+                        pos = eAxisPosition.Top;
+                        break;
                     default:
-                        return eAxisPosition.Left;
+                        pos = eAxisPosition.Left;
+                        break;
                 }
+                return GetPositionFromChartType(pos);
             }
             internal set
             {
                 SetXmlNodeString(AXIS_POSITION_PATH, value.ToString().ToLower(CultureInfo.InvariantCulture).Substring(0, 1));
             }
+        }
+        /// <summary>
+        /// Excel places the category and value axes from the chart type and ignores an axPos that points the wrong way.
+        /// For example a bar chart (barDir=bar) with the category axis at the bottom is still drawn with the categories to the left.
+        /// The position is turned a quarter (bottom - left, top - right) when it does not match the chart type.
+        /// </summary>
+        private eAxisPosition GetPositionFromChartType(eAxisPosition pos)
+        {
+            var axisType = TopNode.LocalName;
+            if (axisType != "catAx" && axisType != "dateAx" && axisType != "valAx") return pos;
+            var categoriesVertical = IsCategoryAxisVerticalForChartType();
+            if (categoriesVertical.HasValue == false) return pos;
+
+            var shouldBeVertical = (axisType != "valAx") == categoriesVertical.Value;
+            var isVertical = pos == eAxisPosition.Left || pos == eAxisPosition.Right;
+            if (shouldBeVertical == isVertical) return pos;
+            switch (pos)
+            {
+                case eAxisPosition.Bottom:
+                    return eAxisPosition.Left;
+                case eAxisPosition.Left:
+                    return eAxisPosition.Bottom;
+                case eAxisPosition.Top:
+                    return eAxisPosition.Right;
+                default:
+                    return eAxisPosition.Top;
+            }
+        }
+        /// <summary>
+        /// True if the chart type that uses this axis has vertical categories (a bar chart with direction Bar), false for column, line, area and stock charts.
+        /// Null if not known, for example for scatter and bubble charts where both axes are value axes.
+        /// </summary>
+        private bool? IsCategoryAxisVerticalForChartType()
+        {
+            var plotArea = _chart?.PlotArea;
+            if (plotArea == null) return null;
+            foreach (var ct in plotArea.ChartTypes)
+            {
+                if (ct.XAxis != this && ct.YAxis != this) continue;
+                if (ct is ExcelBarChart bc) return bc.Direction == eDirection.Bar;
+                if (ct.IsTypeLine() || ct.IsTypeArea() || ct.IsTypeStock()) return false;
+                return null;
+            }
+            return null;
         }
         /// <summary>
         /// Returns the actual position of the axis, taking into account the position and crosses (min or max). This affects how the tickmarks are drawn (inside/outside).

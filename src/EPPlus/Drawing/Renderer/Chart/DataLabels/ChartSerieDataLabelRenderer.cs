@@ -87,7 +87,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 for (int i = 0; i < serie.NumberOfItems; i++)
                 {
                     var yVal = yValues == null ? null : yValues[i];
-                    var xVal = xValues == null ? null : xValues[i];
+                    var xVal = xValues == null ? (i+1).ToString() : xValues[i];
                     if (dlblSerie == null)
                     {
                         AddDatalabel(serie, dlbl, xVal, yValues[i], maxBounds);
@@ -191,6 +191,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 return seriesIcon.Clone();
             }
+        }
+
+        /// <summary>
+        /// Excel only shows the percentage in data labels of pie and doughnut charts. Other chart types ignore c:showPercent.
+        /// </summary>
+        internal static bool ShowsPercent(ExcelChart chartType)
+        {
+            return chartType != null && chartType.IsTypePieDoughnut();
         }
 
         private void AddDatalabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, BoundingBox maxBounds)
