@@ -35,6 +35,20 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
         ForceBold = 262144,
     }
 
+    /// <summary>
+    /// The font descriptor key of the embedded font program stream.
+    /// </summary>
+    internal enum PdfFontFileType
+    {
+        /// <summary>A Type 1 font program.</summary>
+        FontFile,
+        /// <summary>A TrueType font program.</summary>
+        FontFile2,
+        /// <summary>A font program whose format is given by the stream's /Subtype, such as an
+        /// OpenType font program with CFF outlines (/Subtype /OpenType).</summary>
+        FontFile3
+    }
+
     internal class PdfFontDescriptor : PdfObject
     {
         private readonly string fontName;
@@ -47,10 +61,10 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
         private readonly int capheight;
         private readonly int CidSetObjectNumber;
         private readonly int FontFileObjectNumber;
-        private readonly bool FontFileIsOpenType;
+        private readonly PdfFontFileType FontFileType;
 
 
-        public PdfFontDescriptor(int objectNumber, string fontName, int flags, Rect fontBBox, double italicAngle, int ascent, int descent, double stemV, int capHeight, int fontFileObjectNumber = -1, int cidSetObjectNumber = -1, int version = 0, bool fontFileIsOpenType = false)
+        public PdfFontDescriptor(int objectNumber, string fontName, int flags, Rect fontBBox, double italicAngle, int ascent, int descent, double stemV, int capHeight, int fontFileObjectNumber = -1, int cidSetObjectNumber = -1, int version = 0, PdfFontFileType fontFileType = PdfFontFileType.FontFile2)
             : base(objectNumber, version)
         {
             this.fontName = fontName;
@@ -63,7 +77,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
             capheight = capHeight;
             CidSetObjectNumber = cidSetObjectNumber;
             FontFileObjectNumber = fontFileObjectNumber;
-            FontFileIsOpenType = fontFileIsOpenType;
+            FontFileType = fontFileType;
         }
 
         private string Body()
@@ -84,10 +98,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
             }
             if (FontFileObjectNumber > 0)
             {
-                // /FontFile2 may only hold a TrueType font program. An OpenType font program
-                // (here one with CFF outlines) is a /FontFile3 stream with /Subtype /OpenType.
-                var key = FontFileIsOpenType ? "FontFile3" : "FontFile2";
-                sb.AppendFormat($"\n    /{key} {FontFileObjectNumber.ToPdfStringF0()} 0 R");
+                sb.AppendFormat($"\n    /{FontFileType} {FontFileObjectNumber.ToPdfStringF0()} 0 R");
             }
             sb.AppendFormat(" >>");
             return sb.ToString();

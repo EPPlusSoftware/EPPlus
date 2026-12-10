@@ -116,7 +116,9 @@ namespace EPPlus.Export.Pdf.Resources
                 embedFontStreamObjectNumber,
                 cidSetObjectNumber,
                 version,
-                fontData.HasCffOutlines
+                // /FontFile2 may only hold a TrueType font program. A font with CFF outlines is
+                // embedded as an OpenType font program in a /FontFile3 stream.
+                fontData.HasCffOutlines ? PdfFontFileType.FontFile3 : PdfFontFileType.FontFile2
             );
         }
 

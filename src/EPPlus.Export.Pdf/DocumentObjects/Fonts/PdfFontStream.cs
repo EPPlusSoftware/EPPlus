@@ -40,9 +40,15 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
             if (FontData.HasCffOutlines)
             {
                 WriteOpenTypeCffBody(w);
-                return;
             }
+            else
+            {
+                WriteTrueTypeBody(w);
+            }
+        }
 
+        private void WriteTrueTypeBody(PdfWriter w)
+        {
             var raw = FontData.Serialize();
             var body = PdfFlate.Compress(raw, w.CompressionLevel);
             w.Text($"<< /Filter /FlateDecode /Length {body.Length.ToPdfStringF0()} /Length1 {raw.Length.ToPdfStringF0()} >>\nstream\n");
