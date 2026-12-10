@@ -307,6 +307,51 @@ namespace EPPlusImageRenderer.Svg
             AddSubGroupingOfRenderItems("MajorGridLines", MajorGridlinePositions, Group);
         }
 
+        HashSet<Transform> _itemsBeforeSeries;
+        /// <summary>
+        /// A group with the same position and clipping as the plot area group, for the series.
+        /// Bar and column series are drawn under the axis lines and tick marks, line series over them, as in Excel.
+        /// </summary>
+        internal GroupRenderItem SeriesGroup { get; private set; }
+
+        /// <summary>
+        /// Creates a series group. Call after <see cref="AppendRenderItems(List{Transform})"/> and before the chart type drawers append their items.
+        /// </summary>
+        internal GroupRenderItem CreateSeriesGroup(string name)
+        {
+            _itemsBeforeSeries = new HashSet<Transform>(Group.ChildObjects);
+            SeriesGroup = new GroupRenderItem(ChartRenderer.Bounds)
+            {
+                Name = name,
+                ClipToBounds = true,
+                ClipRectangle = Rectangle,
+                ClipMargin = Group.ClipMargin
+            };
+            SeriesGroup.Left = Group.Left;
+            SeriesGroup.Top = Group.Top;
+            return SeriesGroup;
+        }
+
+        /// <summary>
+        /// Moves the items the chart type drawers added to the plot area group into the series group.
+        /// The plot area fill, border and gridlines stay in the plot area group.
+        /// </summary>
+        internal void MoveSeriesToSeriesGroup(IEnumerable<ChartTypeDrawer> drawers)
+        {
+            if (SeriesGroup == null || _itemsBeforeSeries == null) return;
+            foreach (var item in Group.ChildObjects.Where(x => _itemsBeforeSeries.Contains(x) == false).ToList())
+            {
+                //The list is changed directly, so the item keeps its parent and local position. The series group has the same position.
+                Group.ChildObjects.Remove(item);
+                SeriesGroup.ChildObjects.Add(item);
+            }
+            //Markers on data points at the plot area edge are drawn whole, so the clip is widened by the largest marker.
+            foreach (var drawer in drawers)
+            {
+                SeriesGroup.ClipMargin = Math.Max(SeriesGroup.ClipMargin, drawer.SeriesClipMargin);
+            }
+        }
+
         private static double GetMaxHalfBorderWidth(List<RenderItem> items)
         {
             double max = 0D;

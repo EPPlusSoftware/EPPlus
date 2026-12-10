@@ -30,8 +30,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         List<ChartSerieDataLabelRenderer> serieDataLabels = new List<ChartSerieDataLabelRenderer>();
         List<List<BoundingBox>> dataPointsPerSerie = new List<List<BoundingBox>>();   //One entry per value index, null for blanks.
-        int _preSeriesIndex = 0;   //Drop lines, high-low lines and up-down bars are inserted before the series lines, in that order.
+        int _preSeriesIndex = 0;   //Drop lines and high-low lines are inserted before the series lines, in that order. Up-down bars are added after them.
         internal override bool SupportsTrendlines => true;
+        internal override bool DrawSeriesOverAxes => true;
         internal override bool SupportsErrorBars => true;
         internal override bool SupportsDataTable => true;
         internal LineChartTypeDrawer(ChartRenderer svgChart, ExcelLineChart chartType) : base(svgChart, chartType)
@@ -41,11 +42,22 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             int serCounter = 0;
             _xValues = new List<List<object>>();
             _yValues = new List<List<object>>();
+            //Excel takes the categories from the first series. The category ranges of the other series are ignored.
+            List<object> categoryValues = null;
             foreach (ExcelLineChartSerie serie in chartType.Series)
             {
                 var yValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY, false);
                 SetTextValuesToZero(yValue);
-                var xValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, true);
+                List<object> xValue;
+                if (serCounter == 0)
+                {
+                    xValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, true);
+                    categoryValues = xValue;
+                }
+                else
+                {
+                    xValue = categoryValues;
+                }
                 if(xValue==null)
                 {
                     //No x-axis. Create serie from 1..y-items.
@@ -149,7 +161,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 var isUp = last.Top <= first.Top;   //Smaller y = higher value. Equal values: check which style Excel uses.
                 var bar = isUp ? chartType.UpBar : chartType.DownBar;
                 var styleEntry = isUp ? chartType.StyleManager.Style?.UpBar : chartType.StyleManager.Style?.DownBar;
-                Color? defaultFill = isUp ? ChartRenderer.Theme.ColorScheme.Light1.GetColor() : ChartRenderer.Theme.ColorScheme.Dark1.GetColor();
+                //Excel's default for down bars is dk1 with lumMod 75% and lumOff 25% (#3F3F3F for a black dk1), not plain dk1.
+                Color? defaultFill = isUp ? ChartRenderer.Theme.ColorScheme.Light1.GetColor() : OfficeOpenXml.Utils.TypeConversion.ColorConverter.ApplyLumMod(ChartRenderer.Theme.ColorScheme.Dark1.GetColor(), 0.75, 0.25);
 
                 var rect = new RectRenderItem(upDownBarsGroup)
                 {
@@ -175,7 +188,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     rect.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, bar.Effect);
                 }
             }
-            SeriesRenderItems.Insert(_preSeriesIndex++, upDownBarsGroup);
+            //Excel draws the up-down bars on top of the series lines, unlike drop lines and high-low lines.
+            SeriesRenderItems.Add(upDownBarsGroup);
         }
         private void GetAxes(ExcelLineChart chartType, out ChartAxisRenderer catAx, out ChartAxisRenderer valAx)
         {
@@ -338,9 +352,15 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 {
                     x = (double)i + 1;
                 }
-                else
+                else if (i < xValues.Count)
                 {
                     x = ConvertUtil.GetValueDouble(xValues[i], false, true);
+                }
+                else
+                {
+                    //More values than categories (the categories come from the first series). On a date axis the value has no date to be placed on.
+                    dataPoints.Add(null);
+                    continue;
                 }
 
                 var y = ConvertUtil.GetValueDouble(yValues[i], false, true);                
@@ -556,6 +576,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             float mx = (float)xPos;
             float my = (float)yPos;
             var ls = LineMarkerHelper.GetMarkerItem(ChartRenderer, serie, marker, mx, my, false, index);
+            //Excel draws the series effects (glow, shadow) on the markers too, unless the marker has an effect list of its own.
+            if (ChartRenderer.Chart.IsType3D() == false)
+            {
+                ls.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, marker.Effect.HasEffectList ? marker.Effect : serie.Effect);
+            }
+            SeriesClipMargin = Math.Max(SeriesClipMargin, marker.Size / 2d + (ls.Style?.BorderWidth ?? 0D) / 2d + (ls.Style?.GlowRadius ?? 0D));
             if (serie.Marker.Style == eMarkerStyle.Plus || serie.Marker.Style == eMarkerStyle.X || serie.Marker.Style == eMarkerStyle.Star)
             {
                 if (serie.Marker.Fill.IsEmpty == false)

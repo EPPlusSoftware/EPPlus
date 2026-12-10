@@ -183,10 +183,18 @@ namespace EPPlus.DrawingRenderer.RenderItems
         /// Extends the clipping rectangle by this many points on each side, so strokes centred on the edge (gridlines) are not cut in half.
         /// </summary>
         public double ClipMargin { get; set; } = 0;
+        /// <summary>
+        /// A rectangle to clip to, if it is not the first child of the group.
+        /// </summary>
+        public RectRenderItem ClipRectangle { get; set; } = null;
         public RectRenderItem ClippingRecangle
         {
             get
             {
+                if (ClipRectangle != null)
+                {
+                    return ClipRectangle;
+                }
                 if (ChildObjects.Count >0 && ChildObjects[0] is RectRenderItem rect)
                 {
                     return rect;

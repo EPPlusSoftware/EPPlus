@@ -266,11 +266,15 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 return GetAddressValue(HeaderAddress);
             }
-            else if (this is ExcelChartStandardSerie standardSerie && standardSerie.HasHeaderReference && standardSerie.HasHeaderCachePoint)
+            else if (this is ExcelChartStandardSerie standardSerie && standardSerie.HasHeaderReference)
             {
-                //A reference without an address (an empty c:f), Excel uses the cached text.
-                //Without a cached point (c:strCache with only c:ptCount), Excel falls back to "Series n" below.
-                return standardSerie.HeaderCacheText;
+                //A reference without an address (an empty c:f). Excel uses the cached text, which is blank if there is no cached point.
+                //Exception, found by testing in Excel: if any series in the chart has no c:tx but has a c15:filteredSeriesTitle extension
+                //(written by charts created from a template), a reference without a cached point gets the default "Series n" name instead.
+                if (standardSerie.HasHeaderCachePoint || ExcelChartStandardSerie.ChartHasUntitledFilteredSerie(_chart) == false)
+                {
+                    return standardSerie.HeaderCacheText;
+                }
             }
 
             return $"Series{index + 1}";
@@ -447,6 +451,16 @@ namespace OfficeOpenXml.Drawing.Chart
             }
             var cy = GetCount(Series, NumberLiteralsY, StringLiteralsY) ?? 0;
             return cy > cx ? cy : cx;
+        }
+        /// <summary>
+        /// The number of values in the serie.
+        /// </summary>
+        internal int ValueCount
+        {
+            get
+            {
+                return GetCount(Series, NumberLiteralsY, StringLiteralsY) ?? 0;
+            }
         }
         private static int? GetCount(string address, double[] numberLiterals, string[] stringLiterals)
         {

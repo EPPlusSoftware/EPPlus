@@ -297,7 +297,7 @@ namespace EPPlusImageRenderer.Svg
                     rect.Left = (ChartRenderer.ChartArea.Rectangle.Width - rect.Width) / 2;
                     if (l.Position == eLegendPosition.Top)
                     {                        
-                        rect.Top = ChartRenderer.Title.Rectangle.Bottom + MarginHeight;
+                        rect.Top = ChartRenderer.Title?.Rectangle.Bottom ?? 0D + MarginHeight;
                     }
                     else
                     {

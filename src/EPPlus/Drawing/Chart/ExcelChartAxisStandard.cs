@@ -1140,12 +1140,26 @@ namespace OfficeOpenXml.Drawing.Chart
             List<object> pl = new List<object>();
             int ix = 0;
             isMultiLevel = false;
+            //Excel takes the categories from the first series on the axis. The category ranges of the other series are ignored,
+            //but a series with more values than there are categories adds blank category slots.
+            ExcelChartSerie categorySerie = null;
+            List<object> categoryList = null;
+            string categoryHeaderText = null;
             foreach (var ct in _chart.PlotArea.ChartTypes)
             {
                 var showHidden = ct.ShowHiddenData;
                 foreach (var serie in ct.Series)
                 {
                     var l = new List<object>();
+                    if (AxisType == eAxisType.Cat && categorySerie != null)
+                    {
+                        if (ct.XAxis.Id == Id || ct.YAxis.Id == Id)
+                        {
+                            AddBlankCategorySlots(categoryList, categorySerie, categoryHeaderText, isMultiLevel, categoryList.Count, serie.ValueCount);
+                        }
+                        ix++;
+                        continue;
+                    }
                     if (AxisType == eAxisType.Cat)
                     {
                         if (string.IsNullOrEmpty(serie.XSeries) && (serie.NumberLiteralsX == null || serie.NumberLiteralsX.Length == 0) && (serie.StringLiteralsX == null || serie.StringLiteralsX?.Length == 0))
@@ -1160,6 +1174,9 @@ namespace OfficeOpenXml.Drawing.Chart
                                 var headerText = serie.GetHeaderText(ix);
                                 serie.AddFromSerie(l, true, true, new string[] { serie.HeaderAddress?.Address, headerText }, showHidden, out isMultiLevel);
                                 AddBlankCategories(l, serie, headerText, isMultiLevel);
+                                categorySerie = serie;
+                                categoryList = l;
+                                categoryHeaderText = headerText;
                             }
                             else
                             {
@@ -1206,11 +1223,18 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             var categoryCount = serie.SeriesCount(true);
             var slotCount = serie.SeriesCount(false);   //max(category count, value count)
-            if (slotCount <= categoryCount) return;
+            AddBlankCategorySlots(l, serie, headerText, isMultiLevel, categoryCount, slotCount);
+        }
+        /// <summary>
+        /// Adds blank category slots from index <paramref name="fromIndex"/> up to <paramref name="toIndex"/> (exclusive), keyed on the category serie.
+        /// </summary>
+        private static void AddBlankCategorySlots(List<object> l, ExcelChartSerie serie, string headerText, bool isMultiLevel, int fromIndex, int toIndex)
+        {
+            if (toIndex <= fromIndex) return;
 
             var isArrayEntry = l.Count == 0 || l[0] is object[];
             var levels = isMultiLevel && l.Count > 0 ? ((object[])l[0]).Length : 0;
-            for (int i = categoryCount; i < slotCount; i++)
+            for (int i = fromIndex; i < toIndex; i++)
             {
                 //GetUniqueValues keys on text + address, so each blank needs its own key, or they collapse into one slot.
                 //The key is positional, so series that share the same ranges still share the blank slots.

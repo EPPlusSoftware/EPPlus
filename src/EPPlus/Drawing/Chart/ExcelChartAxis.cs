@@ -142,7 +142,8 @@ namespace OfficeOpenXml.Drawing.Chart
             get
             {
                 var f = Format;
-                if (_chart.IsTypePercentStacked())
+                //A 100% stacked chart only formats the value axis as percent. The category axis uses the source format, such as a date.
+                if (_chart.IsTypePercentStacked() && AxisType == eAxisType.Val)
                 {
                     f = string.IsNullOrEmpty(Format) ? "0%" : Format;
                 }

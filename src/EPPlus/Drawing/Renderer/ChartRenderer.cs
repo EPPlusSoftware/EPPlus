@@ -26,7 +26,9 @@ using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using d = OfficeOpenXml.Drawing.Renderer;
+using EPPlus.Graphics;
 namespace EPPlusImageRenderer
 {
     internal class ChartRenderer : d.DrawingRenderer
@@ -708,20 +710,18 @@ namespace EPPlusImageRenderer
         {
             Plotarea?.AppendRenderItems(RenderItems);
 
-            if (Plotarea != null)
-            {
-                //TODO: Add typeDrawers group?
-                //Currently drawer.AppendRenderItems rarely if ever actually adds anything
-                //It goes directly on PlotArea mostly
-                foreach (var drawer in Plotarea?.ChartTypeDrawers)
-                {
-                    drawer.AppendRenderItems(RenderItems);
-                }
-            }
+            //Excel draws bar and column series under the axis lines and tick marks, and line series (with up-down bars) over them.
+            //Data labels are drawn after all series and axis lines.
+            var dataLabelItems = new List<Transform>();
+            AppendSeries(Plotarea?.ChartTypeDrawers?.Where(x => x.DrawSeriesOverAxes == false).ToList(), "PlotArea_Series", dataLabelItems);
+
             HorizontalAxis?.AppendRenderItems(RenderItems);
             VerticalAxis?.AppendRenderItems(RenderItems);
             SecondHorizontalAxis?.AppendRenderItems(RenderItems);
             SecondVerticalAxis?.AppendRenderItems(RenderItems);
+
+            AppendSeries(Plotarea?.ChartTypeDrawers?.Where(x => x.DrawSeriesOverAxes).ToList(), "PlotArea_SeriesOverAxes", dataLabelItems);
+            RenderItems.AddRange(dataLabelItems);
 
             HorizontalAxis?.Textboxes?.AppendRenderItems(RenderItems);
             VerticalAxis?.Textboxes?.AppendRenderItems(RenderItems);
@@ -735,6 +735,17 @@ namespace EPPlusImageRenderer
             RenderItems.AddRange(DebugRenderItems);
 
             return true;
+        }
+        private void AppendSeries(List<ChartTypeDrawer> drawers, string groupName, List<Transform> dataLabelItems)
+        {
+            if (Plotarea == null || drawers == null || drawers.Count == 0) return;
+            RenderItems.Add(Plotarea.CreateSeriesGroup(groupName));
+            foreach (var drawer in drawers)
+            {
+                //The drawers add the series to the plot area group and the data labels to the list.
+                drawer.AppendRenderItems(dataLabelItems);
+            }
+            Plotarea.MoveSeriesToSeriesGroup(drawers);
         }
         internal double GetPlotAreaTop()
         {

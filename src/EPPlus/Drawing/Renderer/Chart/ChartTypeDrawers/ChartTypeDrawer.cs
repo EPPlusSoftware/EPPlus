@@ -32,6 +32,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         internal List<ChartTrendlineRenderer> Trendlines { get; } = new List<ChartTrendlineRenderer>();
         internal ChartErrorBarRenderer ErrorBars { get; private set; }
         internal virtual bool SupportsTrendlines { get { return false; } }
+        /// <summary>
+        /// If the series are drawn over the axis lines and tick marks. Excel draws bar and column series under the axes and line series over them.
+        /// </summary>
+        internal virtual bool DrawSeriesOverAxes { get { return false; } }
         internal virtual bool SupportsErrorBars { get { return false; } }
         internal virtual bool SupportsUpDownBars { get { return false; } }
         internal virtual bool SupportsDataTable { get { return false; } }
@@ -226,6 +230,11 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         public List<Transform> SeriesRenderItems { get; } = new List<Transform>();
         public List<Transform> ChartAreaRenderItems { get; } = new List<Transform>();
+        /// <summary>
+        /// How far the drawer's items may reach outside the plot area without being clipped.
+        /// Excel draws a whole marker on a data point at the plot area edge.
+        /// </summary>
+        internal double SeriesClipMargin { get; set; } = 0D;
         internal static List<ChartTypeDrawer> Create(ChartRenderer svgChart)
         {
             var drawers = new List<ChartTypeDrawer>();
