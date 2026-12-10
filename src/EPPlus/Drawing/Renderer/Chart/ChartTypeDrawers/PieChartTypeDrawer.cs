@@ -236,6 +236,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
         internal override int DrawSeries(int startSerie)
         {
             _groupItem = new GroupRenderItem(ChartRenderer.Plotarea.Group);
+            //Exploded slices are limited to the chart area, not the plot area, as in Excel. A pie has no axes or gridlines, so the plot area is not clipped.
+            ChartRenderer.Plotarea.Group.ClipToBounds = false;
 
             Rectangle.Name = "ChartDrawer";
             _groupItem.Name = "OuterGroupChartDrawer";
