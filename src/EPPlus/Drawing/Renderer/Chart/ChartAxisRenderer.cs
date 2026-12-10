@@ -200,7 +200,7 @@ namespace EPPlusImageRenderer.Svg
                     {
                         //Slot widths decide where labels wrap, so measure against the plot area width.
                         Rectangle.Width = ChartRenderer.Plotarea.Rectangle.Width;
-                        Rectangle.Height = _isMulti ? GetTextHeight(Axis, true) : MeasureLabelExtent();
+                        Rectangle.Height = _isMulti ? GetMultiLevelHeight() : MeasureLabelExtent();
                     }
                 }
 
@@ -260,6 +260,38 @@ namespace EPPlusImageRenderer.Svg
         /// <summary>
         /// Checks if any outer level (all but the innermost, last, level) has an empty cell, meaning a label spans several categories.
         /// </summary>
+        /// <summary>
+        /// The height of the rows of a horizontal multi-level category axis after the first row, in points. Zero for other axes.
+        /// </summary>
+        internal double GetMultiLevelExtraLength()
+        {
+            if (_isMulti == false || Axis.IsVertical || AxisValuesMulti == null || AxisValuesMulti.Count == 0) return 0D;
+            var levels = AxisValuesMulti[0].Length;
+            if (levels <= 1) return 0D;
+            var mf = Axis.Font.GetMeasureFont(DefaultFonts2007Style.Axis);
+            var shaper = ChartRenderer.RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
+            var lineHeight = shaper.GetLineHeightInPoints(mf.Size);
+            var margin = _multiLevelGrouped ? mf.Size * 0.5 : 0D;
+            return (levels - 1) * (lineHeight + margin);
+        }
+        /// <summary>
+        /// The height of a horizontal multi-level category axis, as laid out by <see cref="AddTextboxesMultiHorizontal"/>:
+        /// the label gap, one line for the first row and a line plus the group margin for each of the other rows.
+        /// Rotated labels use <see cref="GetTextHeight"/>.
+        /// </summary>
+        private double GetMultiLevelHeight()
+        {
+            if (LabelOrientation != eTextOrientation.Horizontal || AxisValuesMulti == null || AxisValuesMulti.Count == 0)
+            {
+                return GetTextHeight(Axis, true);
+            }
+            var levels = AxisValuesMulti.Max(x => x.Length);
+            var mf = Axis.Font.GetMeasureFont(DefaultFonts2007Style.Axis);
+            var shaper = ChartRenderer.RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
+            var lineHeight = shaper.GetLineHeightInPoints(mf.Size);
+            var margin = _multiLevelGrouped ? mf.Size * 0.5 : 0D;
+            return GetLabelGap() + lineHeight + (levels - 1) * (lineHeight + margin);
+        }
         private bool HasMultiLevelGroups(int levels)
         {
             foreach (var v in Values)
@@ -2394,6 +2426,10 @@ namespace EPPlusImageRenderer.Svg
                 ChartSize = rect,
                 IsMulti = _isMulti
             };
+            if (ax.AxisType == eAxisType.Val && ax.IsVertical && ChartRenderer.HorizontalAxis != null && ChartRenderer.HorizontalAxis != this)
+            {
+                options.ExtraLength = ChartRenderer.HorizontalAxis.GetMultiLevelExtraLength();
+            }
 
             if(_values.Count==0)
             {

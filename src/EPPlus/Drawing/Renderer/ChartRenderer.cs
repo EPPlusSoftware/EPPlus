@@ -119,8 +119,9 @@ namespace EPPlusImageRenderer
                 var prevWidth = Plotarea.Rectangle.Width;
                 var prevHeight = Plotarea.Rectangle.Height;
 
-                VerticalAxis?.UpdateValueScale();
+                //The horizontal axis first, so a vertical value axis can use the category levels the horizontal axis keeps (see GetMultiLevelExtraLength).
                 HorizontalAxis?.UpdateValueScale();
+                VerticalAxis?.UpdateValueScale();
                 SecondHorizontalAxis?.UpdateValueScale();
                 SecondVerticalAxis?.UpdateValueScale();
 

@@ -19,10 +19,16 @@ internal class ValueAxisScaleCalculator
     /// </summary>
     private const int MaxUnitsInPaddedRange = 10;
     /// <summary>
-    /// Space along the axis each label needs, as a factor of its extent (line height on a vertical axis, label width on a horizontal axis).
+    /// Space along the axis each label needs, as a factor of its extent (label width on a horizontal axis).
     /// Calibrated against Excel; the samples allow 1.24 - 1.42.
     /// </summary>
     private const double LabelSpacingFactor = 1.33;
+    /// <summary>
+    /// Minimum space between the labels of a vertical value axis, in points. It does not grow with the font size, only the line height must fit.
+    /// Calibrated against Excel with the ValueAxisScale workbook: 24 charts with 9pt labels allow 13.65 - 15.34pt,
+    /// and 18pt labels accept 24.1pt (so 1.33 times the line height, 29pt, is too much).
+    /// </summary>
+    private const double MinVerticalLabelSpacing = 14.5;
 
     /// <param name="dataMin">The data minimum.</param>
     /// <param name="dataMax">The data maximum.</param>
@@ -200,6 +206,7 @@ internal class ValueAxisScaleCalculator
 
         var isVertical = axisOptions.Axis?.IsVertical ?? true;
         var plotLength = axisOptions.ChartSize == null ? 0D : (isVertical ? axisOptions.ChartSize.Height : axisOptions.ChartSize.Width);
+        if (plotLength > 0) plotLength += axisOptions.ExtraLength;
         if (shaper == null || fontSize <= 0 || plotLength <= 0)
         {
             return GetScaleNumber(range / desiredTicks, true);
@@ -211,8 +218,8 @@ internal class ValueAxisScaleCalculator
         var unit = RoundUpToScaleNumber(range / MaxUnitsInPaddedRange);
         for (int i = 0; i < 30; i++)
         {
-            var extent = isVertical ? lineHeight : GetWidestLabel(axisMin, axisMax, unit, shaper, fontSize, axisOptions);
-            var labelsThatFit = Math.Max(1D, Math.Floor(plotLength / (LabelSpacingFactor * Math.Max(extent, 1D))));
+            var spacing = isVertical ? Math.Max(MinVerticalLabelSpacing, lineHeight) : LabelSpacingFactor * Math.Max(GetWidestLabel(axisMin, axisMax, unit, shaper, fontSize, axisOptions), 1D);
+            var labelsThatFit = Math.Max(1D, Math.Floor(plotLength / spacing));
             if (range / unit <= labelsThatFit + 1e-9)
             {
                 break;
