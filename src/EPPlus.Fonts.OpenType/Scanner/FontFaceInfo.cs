@@ -10,6 +10,7 @@
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
   05/06/2026         EPPlus Software AB           Added Clone() to support thread-safe FindBestMatch
+  12/10/2026         EPPlus Software AB           Localized family names
  *************************************************************************************************/
 using OfficeOpenXml.Interfaces.Fonts;
 using System;
@@ -80,6 +81,21 @@ namespace EPPlus.Fonts.OpenType.Scanner
         public bool IsExactMatch { get; internal set; }
 
         /// <summary>
+        /// The other family names this face carries in its name table, such as the Japanese
+        /// "游ゴシック" of Yu Gothic, or null when it has none. CJK versions of Excel store these
+        /// localized names in workbooks. See NameTable.GetLocalizedFamilyNames for which records
+        /// are read.
+        /// </summary>
+        internal string[] LocalizedFamilyNames { get; set; }
+
+        /// <summary>
+        /// The localized family name the query matched, when the face was found by one of its
+        /// <see cref="LocalizedFamilyNames"/> rather than by <see cref="FamilyName"/>; otherwise
+        /// null. Per-query state like <see cref="IsExactMatch"/>: only set on a Clone().
+        /// </summary>
+        internal string MatchedLocalizedFamilyName { get; set; }
+
+        /// <summary>
         /// True if this face is a variable font (i.e. the file contains an 'fvar' table).
         /// A variable font can only be relied upon to deliver its default named instance unless
         /// the variation tables are interpolated, which this library does not yet do. Matching
@@ -130,6 +146,8 @@ namespace EPPlus.Fonts.OpenType.Scanner
                 FsSelection = FsSelection,
                 IsExactMatch = IsExactMatch,
                 IsVariable = IsVariable, // carry variable-font flag into per-query copy
+                LocalizedFamilyNames = LocalizedFamilyNames, // shared by reference — never mutated post-scan
+                MatchedLocalizedFamilyName = MatchedLocalizedFamilyName,
                 TableRecords = TableRecords, // shared by reference — never mutated post-scan
             };
         }

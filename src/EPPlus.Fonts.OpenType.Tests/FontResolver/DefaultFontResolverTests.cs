@@ -292,6 +292,59 @@ namespace EPPlus.Fonts.OpenType.Tests.FontResolver
 
         #endregion
 
+        #region Localized family names
+
+        [TestMethod]
+        public void ResolveFont_LocalizedFamilyName_ResolvesAndLogsTheFamily()
+        {
+            var scanner = new FakeFontScanner()
+                .RegisterLocalized("游ゴシック", "Yu Gothic", FontSubFamily.Regular, "fake://YuGothR.ttc");
+            var reader = new FakeFontFileReader()
+                .Register("fake://YuGothR.ttc", "FAKE:YuGothic");
+            var log = new CollectingFontLogger();
+            var config = new EpplusFontConfiguration { Logger = log };
+
+            var resolver = new DefaultFontResolver(config: config, scanner: scanner, fileReader: reader);
+
+            AssertMarker("FAKE:YuGothic", resolver.ResolveFont("游ゴシック", FontSubFamily.Regular));
+
+            var events = log.GetEvents(OfficeOpenXml.Interfaces.Fonts.FontLogEventType.FontResolved);
+            Assert.AreEqual(1, events.Count);
+            Assert.AreEqual("游ゴシック", events[0].RequestedFont);
+            Assert.AreEqual("Yu Gothic", events[0].ResolvedFont);
+            StringAssert.Contains(events[0].Message, "matched localized family name '游ゴシック' of 'Yu Gothic'");
+        }
+
+        [TestMethod]
+        public void GetFontAvailability_LocalizedFamilyName_IsExact()
+        {
+            var scanner = new FakeFontScanner()
+                .RegisterLocalized("游ゴシック", "Yu Gothic", FontSubFamily.Regular, "fake://YuGothR.ttc");
+
+            var resolver = new DefaultFontResolver(scanner: scanner, fileReader: new FakeFontFileReader());
+
+            Assert.AreEqual(FontAvailability.Exact, resolver.GetFontAvailability("游ゴシック", FontSubFamily.Regular));
+        }
+
+        [TestMethod]
+        public void ResolveFont_LocalizedNameNotInstalled_UserFallbackKeyedOnLocalizedNameStillWorks()
+        {
+            // No installed font carries the name 游ゴシック, so the user's chain decides.
+            var config = new EpplusFontConfiguration();
+            config.FontFallbacks["游ゴシック"] = new[] { "Noto Sans CJK JP" };
+
+            var scanner = new FakeFontScanner()
+                .Register("Noto Sans CJK JP", FontSubFamily.Regular, "fake://NotoSansCJK.ttc");
+            var reader = new FakeFontFileReader()
+                .Register("fake://NotoSansCJK.ttc", "FAKE:NotoSansCJK");
+
+            var resolver = new DefaultFontResolver(config: config, scanner: scanner, fileReader: reader);
+
+            AssertMarker("FAKE:NotoSansCJK", resolver.ResolveFont("游ゴシック", FontSubFamily.Regular));
+        }
+
+        #endregion
+
         #region Helpers
 
         /// <summary>
