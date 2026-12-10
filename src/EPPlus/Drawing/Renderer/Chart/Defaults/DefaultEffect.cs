@@ -84,13 +84,15 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
             {
                 var effect = effectStyles[IntenseStyleIndex].Effect;
                 if (effect.HasOuterShadow == false) return null;
-                return new RenderShadowEffect()
+                var shadow = new RenderShadowEffect()
                 {
                     OuterShadowEffectColor = OfficeOpenXml.Utils.TypeConversion.ColorConverter.GetThemeColor(theme, effect.OuterShadow.Color),
                     BlurRadius = effect.OuterShadow.BlurRadius,
                     Distance = effect.OuterShadow.Distance,
                     Direction = effect.OuterShadow.Direction
                 };
+                EPPlusImageRenderer.RenderItems.DrawingRenderItemExtentions.SetShadowTransform(shadow, effect.OuterShadow);
+                return shadow;
             }
             return new RenderShadowEffect()
             {

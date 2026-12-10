@@ -329,7 +329,21 @@ namespace EPPlusImageRenderer.RenderItems
                 style.OuterShadowEffect.Direction = effect.OuterShadow.Direction;
                 style.OuterShadowEffect.BlurRadius = effect.OuterShadow.BlurRadius;
                 style.OuterShadowEffect.Distance = effect.OuterShadow.Distance;
+                SetShadowTransform(style.OuterShadowEffect, effect.OuterShadow);
             }
+        }
+        /// <summary>
+        /// Sets the scale, skew and alignment of a shadow. Excel uses these for the perspective shadows.
+        /// </summary>
+        internal static void SetShadowTransform(RenderShadowEffect shadow, ExcelDrawingOuterShadowEffect outerShadow)
+        {
+            shadow.ScaleX = outerShadow.HorizontalScalingFactor / 100D;
+            shadow.ScaleY = outerShadow.VerticalScalingFactor / 100D;
+            shadow.SkewX = outerShadow.HorizontalSkewAngle;
+            shadow.SkewY = outerShadow.VerticalSkewAngle;
+            var alignment = outerShadow.Alignment.ToString();
+            shadow.AlignX = alignment.Contains("Left") ? 0D : (alignment.Contains("Right") ? 1D : 0.5D);
+            shadow.AlignY = alignment.StartsWith("Top") ? 0D : (alignment.StartsWith("Bottom") ? 1D : 0.5D);
         }
 
         /// <summary>

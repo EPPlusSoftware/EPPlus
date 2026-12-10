@@ -274,9 +274,24 @@ namespace EPPlus.DrawingRenderer
                 }
                 style.BorderColor = $"Url(#{name})";
             }
-            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || style.OuterShadowEffect != null))
+            //A scaled or skewed shadow is drawn as a separate shape under a rectangle (see SvgRectRenderer), with a blur filter of its own.
+            var shadow = style.OuterShadowEffect;
+            var drawShadowSeparately = shadow != null && shadow.HasTransform && item is RectRenderItem;
+            if (drawShadowSeparately)
             {
-                var key = style.GetFilterKey();
+                var blur = (shadow.BlurRadius ?? 0D) / 3;
+                var blurKey = "ShadowBlur " + blur.ToString(CultureInfo.InvariantCulture);
+                if (_defsCache.TryGetValue(blurKey, out string? blurName) == false)
+                {
+                    blurName = $"ShadowBlur{ix}";
+                    _defsCache[blurKey] = blurName;
+                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"><feGaussianBlur stdDeviation=\"{blur.PointToPixelString()}\"/></filter>");
+                }
+                shadow.BlurFilterName = blurName;
+            }
+            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || (shadow != null && drawShadowSeparately == false)))
+            {
+                var key = style.GetFilterKey() + (drawShadowSeparately ? " noShadow" : "");
                 if (_defsCache.TryGetValue(key, out string? name))
                 {
                     style.FilterName = $"Url(#{name})";
@@ -286,7 +301,7 @@ namespace EPPlus.DrawingRenderer
                     name = GetFilterName(ix);
                     _defsCache[key] = name;
                     style.FilterName = $"Url(#{name})";
-                    filter = GetEffectFilter(name, style);
+                    filter = GetEffectFilter(name, style, drawShadowSeparately == false);
                 }
             }
             if (string.IsNullOrEmpty(filter) == false)
@@ -300,12 +315,12 @@ namespace EPPlus.DrawingRenderer
         /// Gets the filter for the bevel, glow and outer shadow of an item, without the end tag.
         /// The bevel shades the source graphic first, the glow and shadow are then applied to the beveled shape.
         /// </summary>
-        private static string GetEffectFilter(string name, RenderItemStyle style)
+        private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow)
         {
             var sb = new StringBuilder();
             //A glow or shadow reaches outside the item. The default filter region (10% around the bounding box) clips it,
             //which cuts the blur off on the sides of narrow items such as columns. userSpaceOnUse uses the whole viewport instead.
-            sb.Append(style.GlowColor != null || style.OuterShadowEffect != null ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
+            sb.Append(style.GlowColor != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
             var source = "SourceGraphic";
             if (style.TopBevel != null)
             {
@@ -322,7 +337,7 @@ namespace EPPlus.DrawingRenderer
                           $"<feMerge result=\"glow\"><feMergeNode in=\"coloredBlur\"/><feMergeNode in=\"{source}\"/></feMerge>");
                 source = "glow";
             }
-            if (style.OuterShadowEffect != null)
+            if (style.OuterShadowEffect != null && includeShadow)
             {
                 style.GetOuterShadowColor(out string shadowColor, out double opacity);
                 var dx = Math.Round(style.OuterShadowEffect.Distance * Math.Cos(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
