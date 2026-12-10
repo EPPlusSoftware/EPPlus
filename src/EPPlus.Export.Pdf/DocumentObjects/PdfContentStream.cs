@@ -11,6 +11,7 @@
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
   09/07/2026         EPPlus Software AB           Scale TJ kerning adjustments with units per em
   09/07/2026         EPPlus Software AB           Render glyph XOffset/YOffset (mark-to-base)
+  12/09/2026         EPPlus Software AB           CIDs for fonts with CID-keyed CFF outlines
  *************************************************************************************************/
 using EPPlus.Graphics;
 using EPPlus.Graphics.Geometry;
@@ -329,7 +330,11 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                             sb.Append($"{(-xOffset).ToPdfStringF0()} ");
                         }
 
-                        sb.Append($"<{glyph.GlyphId:X4}>");
+                        // The code is the CID, which is the glyph ID except for a font with
+                        // CID-keyed CFF outlines. Same font lookup as PdfCellContentLayout.GidsAndCharMap.
+                        var usedFonts = shapedText.UsedFonts;
+                        var glyphFont = usedFonts != null && glyph.FontId < usedFonts.Count ? usedFonts[glyph.FontId] : null;
+                        sb.Append($"<{PdfFontResource.GetCharacterCode(glyphFont, glyph.GlyphId):X4}>");
 
                         if (xOffset != 0.0)
                         {
