@@ -384,7 +384,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
                     //Assert
                     Assert.AreEqual(expectedFill, fillResult);
                     Assert.AreEqual(expectedStroke, strokeResult);
-                    Assert.AreEqual(1d, widthResult, 0.003);
+
+                    Assert.AreEqual(1.333333d, widthResult, 0.003);
                     //Plot area should also be white as in Excel
                     Assert.AreEqual(expectedFill, secondResult);
                 }

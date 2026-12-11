@@ -1664,7 +1664,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
             {
                 cache.Append($"val=\"{icon.Formula.EncodeXMLAttribute()}\" ");
             }
-            else if (double.IsNaN(icon.Value))
+            else if (!double.IsNaN(icon.Value))
             {
                 cache.Append($"val=\"{icon.Value.ToString(CultureInfo.InvariantCulture)}\" ");
             }
