@@ -28,7 +28,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         EPPlusVersion = "7.2.1",
         Description = "Returns test for independence with help of chi-square statistic and appropriate degrees of freedom.")]
 
-    internal class ChiTest:ChisqTest
+    internal class ChiTest : ChisqTest
     {
+        public override string NamespacePrefix => "";
     }   
 }

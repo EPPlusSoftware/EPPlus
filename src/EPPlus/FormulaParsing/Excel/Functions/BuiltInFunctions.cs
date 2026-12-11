@@ -288,7 +288,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
             Functions["poisson.dist"] = new PoissonDotDist();
             Functions["weibull.dist"] = new WeibullDotDist();
             Functions["weibull"] = new WeibullDist();
-            Functions["t.test"] = new TTest();
+            Functions["t.test"] = new TDotTest();
             Functions["ttest"] = new TTest();
             Functions["trimmean"] = new Trimmean();
             Functions["ztest"] = new Ztest();

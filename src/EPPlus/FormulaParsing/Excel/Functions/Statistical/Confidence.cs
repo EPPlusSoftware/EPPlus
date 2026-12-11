@@ -24,5 +24,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         Description = "Returns the confidence interval for a population mean, using a normal distribution")]
     internal class Confidence : ConfidenceNorm
     {
+        public override string NamespacePrefix => "";
     }
 }

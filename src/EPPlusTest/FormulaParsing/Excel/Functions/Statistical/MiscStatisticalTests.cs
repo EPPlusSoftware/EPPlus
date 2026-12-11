@@ -493,5 +493,56 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 Assert.AreEqual(1.35335283, System.Math.Round((double)result, 8));
             }
         }  
+        [DataTestMethod]
+        [DataRow("CHITEST")]
+        [DataRow("BETADIST")]
+        [DataRow("BETAINV")]
+        [DataRow("BINOMDIST")]
+        [DataRow("EXPONDIST")]
+        [DataRow("LOGINV")]
+        [DataRow("NEGBINOMDIST")]
+        [DataRow("NORMDIST")]
+        [DataRow("NORMINV")]
+        [DataRow("STDEVP")]
+        [DataRow("TTEST")]
+        [DataRow("CONFIDENCE")]
+        [DataRow("FORECAST")]
+        [DataRow("PROB")]
+        [DataRow("GAMMALN")]
+        [DataRow("AREAS")]
+        public void LegacyFunctionsShouldBeSavedWithoutXlfnPrefix(string functionName)
+        {
+            // Excel saves these pre-2010 functions without the _xlfn. prefix.
+            using (var package = new ExcelPackage())
+            {
+                var nsf = package.Workbook.FormulaParser.ParsingContext.Configuration.FunctionRepository.NamespaceFunctions;
+                Assert.IsFalse(nsf.ContainsKey(functionName), $"{functionName} should not have a namespace prefix, but has '{(nsf.ContainsKey(functionName) ? nsf[functionName] : "")}'.");
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow("CHISQ.TEST")]
+        [DataRow("BETA.DIST")]
+        [DataRow("BETA.INV")]
+        [DataRow("BINOM.DIST")]
+        [DataRow("EXPON.DIST")]
+        [DataRow("LOGNORM.INV")]
+        [DataRow("NEGBINOM.DIST")]
+        [DataRow("NORM.DIST")]
+        [DataRow("NORM.INV")]
+        [DataRow("STDEV.P")]
+        [DataRow("T.TEST")]
+        [DataRow("CONFIDENCE.NORM")]
+        [DataRow("FORECAST.LINEAR")]
+        [DataRow("GAMMALN.PRECISE")]
+        public void ModernFunctionsShouldBeSavedWithXlfnPrefix(string functionName)
+        {
+            using (var package = new ExcelPackage())
+            {
+                var nsf = package.Workbook.FormulaParser.ParsingContext.Configuration.FunctionRepository.NamespaceFunctions;
+                Assert.IsTrue(nsf.ContainsKey(functionName), $"{functionName} should have the _xlfn. prefix.");
+                Assert.AreEqual("_xlfn.", nsf[functionName]);
+            }
+        }
     }
 }

@@ -29,5 +29,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
     internal class LogInv : LognormDotInv
     {
+        public override string NamespacePrefix => "";
     }
 }
