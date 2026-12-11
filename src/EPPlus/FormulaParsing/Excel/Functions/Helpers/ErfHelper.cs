@@ -35,6 +35,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             {
                 return x > 0 ? 1 : -1;
             }
+            if (System.Math.Abs(x) < 1e-8)
+            {
+                //Taylor series, erf(x) = 2x/sqrt(pi) - O(x^3). Avoids underflow of x*x for very small x.
+                return 2 * x / System.Math.Sqrt(System.Math.PI);
+            }
             double ret = GammaHelper.RegularizedGammaP(0.5, x * x, 1.0e-15, 10000);
             return x < 0 ? -ret : ret;
         }

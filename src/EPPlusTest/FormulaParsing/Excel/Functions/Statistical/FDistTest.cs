@@ -81,5 +81,17 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
             }
         }
 
+        [TestMethod]
+        public void FDistLegacyShouldReturnRightTailedProbability()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "FDIST(15.2068649,6,4)";
+                sheet.Calculate();
+                Assert.AreEqual(0.01, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-9);
+            }
+        }
     }
 }

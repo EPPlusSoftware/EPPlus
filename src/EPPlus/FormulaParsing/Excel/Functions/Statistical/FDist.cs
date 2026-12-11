@@ -25,12 +25,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     [FunctionMetadata(
     Category = ExcelFunctionCategory.Statistical,
     EPPlusVersion = "7.0",
-    Description = "Calculates the F probability distribution. Takes a boolean argument that determines if PDF or CDF is used.")]
+    Description = "Calculates the (right-tailed) F probability distribution.")]
     internal class FDist : ExcelFunction
     {
-        public override int ArgumentMinLength => 4;
-
-        public override string NamespacePrefix => "_xlfn.";
+        public override int ArgumentMinLength => 3;
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -43,14 +41,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var deg_freedom2 = ArgToDecimal(arguments, 2, out ExcelErrorValue e3);
             if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
 
-            var cumulative = ArgToBool(arguments, 3);
-
             deg_freedom1 = Math.Floor(deg_freedom1);
             deg_freedom2 = Math.Floor(deg_freedom2);
 
             if (x < 0) return CreateResult(eErrorType.Num);
             if (deg_freedom1 < 1 || deg_freedom2 < 1) return CreateResult(eErrorType.Num);
-            var result = FHelper.GetProbability(x, deg_freedom1, deg_freedom2, cumulative);
+            var result = 1d - FHelper.CumulativeDistributionFunction(x, deg_freedom1, deg_freedom2);
             return CreateResult(result, DataType.Decimal);
         }
     }

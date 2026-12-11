@@ -1024,6 +1024,35 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void VaraAndVarpaShouldHandleASingleRange()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = 1345d;
+                sheet.Cells["B2"].Value = 1301d;
+                sheet.Cells["B3"].Value = 1368d;
+                sheet.Cells["B4"].Value = 1322d;
+                sheet.Cells["B5"].Value = 1310d;
+                sheet.Cells["B6"].Value = 1370d;
+                sheet.Cells["B7"].Value = 1318d;
+                sheet.Cells["B8"].Value = 1350d;
+                sheet.Cells["B9"].Value = 1303d;
+                sheet.Cells["B10"].Value = 1299d;
+                sheet.Cells["A1"].Formula = "VARA(B1:B10)";
+                sheet.Cells["A2"].Formula = "VARPA(B1:B10)";
+                sheet.Cells["A3"].Formula = "VARA({3,1,5,7})";
+                sheet.Cells["A4"].Formula = "VARA(1)";
+                sheet.Calculate();
+                Assert.AreEqual(754.2666666666667, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-9);
+                Assert.AreEqual(678.84, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-9);
+                Assert.AreEqual(6.666666666666667, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-12);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Div0), sheet.Cells["A4"].Value);
+            }
+        }
+
+        [TestMethod]
         public void VarDotSShouldReturnCorrectResult()
         {
             var func = new VarDotS();

@@ -42,6 +42,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             return GammaHelper.RegularizedGammaP(degreeOfFreedom / 2, n / 2, 1.0e-15, 10000);
         }
 
+        /// <summary>
+        /// The right-tailed probability, 1 - <see cref="CumulativeDistribution(double, double)"/>, calculated without cancellation for small probabilities.
+        /// </summary>
+        public static double RightTailedDistribution(double n, double degreeOfFreedom)
+        {
+            if (n <= 0d)
+            {
+                return 1d;
+            }
+            return GammaHelper.RegularizedGammaQ(degreeOfFreedom / 2, n / 2, 1.0e-15, 10000);
+        }
+
         public static double Inverse(double n, double degreeOfFreedom)
         {
             return 2 * GammaPinvHelper.gammapinv(n, 0.5 * degreeOfFreedom);

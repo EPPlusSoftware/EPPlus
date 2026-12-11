@@ -27,7 +27,37 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     EPPlusVersion = "7.2.1",
     Description = "Returns the left-tailed Students t-distribution. The Students t-distribution is used for hypothesis testing with small samples.")]
 
-    internal class TDotDist:TDist
+    internal class TDotDist : ExcelFunction
     {
+        public override string NamespacePrefix => "_xlfn.";
+        public override int ArgumentMinLength => 3;
+
+        public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
+        {
+            var x = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
+            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
+            var degreesOfFreedom = ArgToDecimal(arguments, 1, out ExcelErrorValue e2);
+            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            var cumulative = ArgToBool(arguments, 2);
+
+            //Based on out tests, degrees of freedom is rounded down to the nearest integer when input is a decimal.
+            degreesOfFreedom = System.Math.Floor(degreesOfFreedom);
+
+            if (degreesOfFreedom < 1)
+            {
+                return CreateResult(eErrorType.Div0);
+            }
+
+            if (cumulative)
+            {
+                var result = StudenttHelper.CumulativeDistributionFunction(x, degreesOfFreedom);
+                return CreateResult(result, DataType.Decimal);
+            }
+            else
+            {
+                var result = StudenttHelper.ProbabilityDensityFunction(x, degreesOfFreedom);
+                return CreateResult(result, DataType.Decimal);
+            }
+        }
     }
 }
