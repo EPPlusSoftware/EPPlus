@@ -17,6 +17,32 @@ namespace EPPlusTest.PDF
         //SAVE PDF FILES TESTS
 
         [TestMethod]
+        public void ExportPdfA2a()
+        {
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
+            var wb = p.Workbook;
+            var pdfsettings = new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA2a
+            };
+            var path = _pdfPath + "ArchivedPdfA2a.pdf";
+            wb.SaveAsPdf(path, pdfsettings);
+        }
+
+        [TestMethod]
+        public void ExportPdfA3a()
+        {
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
+            var wb = p.Workbook;
+            var pdfsettings = new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA3a
+            };
+            var path = _pdfPath + "ArchivedPdfA3a.pdf";
+            wb.SaveAsPdf(path, pdfsettings);
+        }
+
+        [TestMethod]
         public void ExportPdfA2b()
         {
             using var p = OpenTemplatePackage("PDFTest.xlsx");

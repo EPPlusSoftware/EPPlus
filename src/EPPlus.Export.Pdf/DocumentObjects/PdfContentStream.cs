@@ -412,10 +412,20 @@ namespace EPPlus.Export.Pdf.DocumentObjects
 
         public void AddCellContentLayout(PdfCellContentLayout cell, PdfDictionaries dictionaries, PdfRenderSettings pageSettings)
         {
+            bool levelA = pageSettings.ArchiveFormat.IsLevelA();
+            bool artifact = levelA && (cell.IsHeaderFooter || cell.IsPrintTitle);
+            bool tag = levelA && !artifact;
+
+            if (artifact) BeginArtifact();
+            else if (tag) BeginTag("P");
+
             commands.Add("q");
             if (cell.Clip) AddClipping(cell);
             AddText(cell, cell.LocalPosition, cell.CellAlignmentData.TextRotation, dictionaries, pageSettings);
             commands.Add("Q");
+
+            if (artifact) EndArtifact();
+            else if (tag) EndTag();
         }
 
         private void AddClipping(PdfCellContentLayout cell)

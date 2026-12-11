@@ -22,6 +22,8 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         internal int AcroFormObjectNumber = 0;
         internal int MetadataObjectNumber = 0;
         internal int OutputIntentObjectNumber = 0;
+        internal int StructTreeRootObjectNumber = 0;
+        internal string Lang = null;
 
         public PdfCatalog(int objectNumber, int pagesObjectNumber, int version = 0)
             : base(objectNumber, version)
@@ -41,6 +43,15 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             if (OutputIntentObjectNumber > 0)
             {
                 sb.Append($"\n   /OutputIntents [ {OutputIntentObjectNumber.ToPdfStringF0()} 0 R ]");
+            }
+            if (StructTreeRootObjectNumber > 0)
+            {
+                sb.Append($"\n   /StructTreeRoot {StructTreeRootObjectNumber.ToPdfStringF0()} 0 R");
+                sb.Append("\n   /MarkInfo << /Marked true >>");
+            }
+            if (!string.IsNullOrEmpty(Lang))
+            {
+                sb.Append($"\n   /Lang ({Lang})");
             }
             if (AcroFormObjectNumber > 0)
             {

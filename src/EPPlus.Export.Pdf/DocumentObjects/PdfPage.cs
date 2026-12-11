@@ -22,6 +22,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
     internal class PdfPage : PdfObject
     {
         private readonly int parentObjectNumber;
+        internal int StructParentsIndex = -1;
         internal readonly List<int> contentObjectNumbers;
         internal readonly List<int> annotationObjectNumbers = new List<int>();
         PdfDictionaries dictionaries;
@@ -68,6 +69,11 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 sb.AppendFormat($"   /Group << /Type /Group /S /Transparency /CS /DeviceRGB >>\n");
             sb.AppendFormat($"   /MediaBox [ 0 0 {Size.WidthPu.ToPdfString()} {Size.HeightPu.ToPdfString()} ]\n" +
                             $"   /Contents [ {string.Join(" ", contentEntries)} ]");
+            if (StructParentsIndex >= 0)
+            {
+                sb.AppendFormat($"\n   /StructParents {StructParentsIndex.ToPdfStringF0()}");
+                sb.AppendFormat($"\n   /Tabs /S");
+            }
             if (annotationObjectNumbers.Count > 0)
             {
                 var annots = string.Join(" ", annotationObjectNumbers.Select(a => $"{a.ToPdfStringF0()} 0 R"));

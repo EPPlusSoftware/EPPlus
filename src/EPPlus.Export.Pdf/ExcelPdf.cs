@@ -34,6 +34,7 @@ namespace EPPlus.Export.Pdf
         private PdfDocumentSettings _documentSettings;
         private PdfDictionaries _dictionaries;
         internal List<PdfObject> _document = new List<PdfObject>();
+        private readonly List<(PdfPage Page, PdfContentStream Content)> _taggedPages = new List<(PdfPage, PdfContentStream)>();
         private int _cmykIccObjectNumber;
 
         // Only created when Debug && PrintAsText; null otherwise, so no debug text is built in normal use.
@@ -321,6 +322,10 @@ namespace EPPlus.Export.Pdf
             }
             _document.Add(contentStream);
             page.contentObjectNumbers.Add(contentStream.objectNumber);
+            if (_documentSettings.ArchiveFormat.IsLevelA())
+            {
+                _taggedPages.Add((page, contentStream));
+            }
             foreach (var link in pageLayout.Links)
             {
                 double lowerLeftX = contentScale * link.X + (1 - contentScale) * scaleAnchorX;
@@ -534,6 +539,8 @@ namespace EPPlus.Export.Pdf
         {
             switch (format)
             {
+                case PdfArchiveFormat.PdfA2a: part = 2; conformance = "A"; break;
+                case PdfArchiveFormat.PdfA3a: part = 3; conformance = "A"; break;
                 case PdfArchiveFormat.PdfA2b: part = 2; conformance = "B"; break;
                 case PdfArchiveFormat.PdfA3b: part = 3; conformance = "B"; break;
                 case PdfArchiveFormat.PdfA2u: part = 2; conformance = "U"; break;
@@ -551,6 +558,50 @@ namespace EPPlus.Export.Pdf
             var intent = new PdfOutputIntent(_document.Count + 1, profile.objectNumber, PdfIccProfileStream.SRgbOutputConditionIdentifier);
             _document.Add(intent);
             catalog.OutputIntentObjectNumber = intent.objectNumber;
+        }
+
+        // Builds the logical structure tree (PDF/A level A) from the tagged content collected per page.
+        private void AddStructureTree(PdfCatalog catalog)
+        {
+            // Tree root first, so children can reference it as their parent.
+            var treeRoot = new PdfStructTreeRoot(_document.Count + 1);
+            _document.Add(treeRoot);
+
+            // One Document element: the tree root's only child and the parent of every tagged leaf.
+            var docElem = new PdfStructElem(_document.Count + 1, "Document", treeRoot.objectNumber) { Kids = new List<int>() };
+            _document.Add(docElem);
+
+            var pageEntries = new List<KeyValuePair<int, List<int>>>();
+            int structParents = 0;
+            foreach (var (page, content) in _taggedPages)
+            {
+                var leavesByMcid = new List<int>();
+                foreach (var tagged in content.TaggedContent)
+                {
+                    var leaf = new PdfStructElem(_document.Count + 1, tagged.StructType, docElem.objectNumber)
+                    {
+                        PageObjectNumber = page.objectNumber,
+                        Mcid = tagged.Mcid
+                    };
+                    _document.Add(leaf);
+                    docElem.Kids.Add(leaf.objectNumber);
+                    leavesByMcid.Add(leaf.objectNumber);
+                }
+                page.StructParentsIndex = structParents;
+                pageEntries.Add(new KeyValuePair<int, List<int>>(structParents, leavesByMcid));
+                structParents++;
+            }
+
+            var parentTree = new PdfStructParentTree(_document.Count + 1);
+            parentTree.Entries.AddRange(pageEntries);
+            _document.Add(parentTree);
+
+            treeRoot.RootElemObjectNumber = docElem.objectNumber;
+            treeRoot.ParentTreeObjectNumber = parentTree.objectNumber;
+            treeRoot.ParentTreeNextKey = structParents;
+
+            catalog.StructTreeRootObjectNumber = treeRoot.objectNumber;
+            catalog.Lang = "en-US";   // TODO: expose as a PdfExportSettings.Language option
         }
 
         //Creates the Pdf document and writes it to a file.
@@ -661,6 +712,8 @@ namespace EPPlus.Export.Pdf
             {
                 AddMetadata(catalog, docInfo);
                 AddOutputIntent(catalog);
+                if (_documentSettings.ArchiveFormat.IsLevelA())
+                    AddStructureTree(catalog);
             }
         }
 
