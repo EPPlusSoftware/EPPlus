@@ -10,6 +10,7 @@
  *************************************************************************************************
   03/10/2023         EPPlus Software AB       Initial release EPPlus 7
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
@@ -73,6 +74,35 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                         var val = new ExcelDoubleCellValue(ConvertUtil.GetValueDouble(arg.Value));
                         _result.Add(val);
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Excel converts text that is supplied directly as an argument (not via a cell reference) to a number.
+        /// If the text can not be converted, #VALUE! is returned. Text in referenced cells is ignored.
+        /// </summary>
+        /// <param name="args">The function arguments</param>
+        /// <param name="values">Numeric values of the text arguments that could be converted</param>
+        /// <param name="error">Set to #VALUE! if a text argument can not be converted to a number</param>
+        internal static void ParseTextLiteralArguments(IEnumerable<FunctionArgument> args, List<double> values, out ExcelErrorValue error)
+        {
+            error = null;
+            foreach (var arg in args)
+            {
+                if (arg.Address != null || arg.IsExcelRange || arg.DataType != DataType.String || !(arg.Value is string s)) continue;
+                if (ConvertUtil.TryParseNumericString(s, out double number))
+                {
+                    values.Add(number);
+                }
+                else if (ConvertUtil.TryParseDateString(s, out DateTime date))
+                {
+                    values.Add(date.ToOADate());
+                }
+                else
+                {
+                    error = ExcelErrorValue.Create(eErrorType.Value);
+                    return;
                 }
             }
         }

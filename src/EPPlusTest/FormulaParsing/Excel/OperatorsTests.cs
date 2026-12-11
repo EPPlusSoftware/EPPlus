@@ -235,7 +235,8 @@ namespace EPPlusTest.Excel
             var normResult = numericDate1 / numericDate2;
             Assert.AreEqual(normResult, operatorResult.Result);
             operatorResult = Operator.Exp.Apply(result1, result2, ctx);
-            Assert.AreEqual(Math.Pow(numericDate1, numericDate2), operatorResult.Result);
+            // The result overflows a double. Excel returns #NUM! (issue #2643).
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), operatorResult.Result);
             operatorResult = Operator.Minus.Apply(result1, result2, ctx);
 			Assert.AreEqual(numericDate1 - numericDate2, operatorResult.Result);
 			operatorResult = Operator.Multiply.Apply(result1, result2, ctx);

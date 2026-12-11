@@ -63,6 +63,17 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void IntParserShouldTruncateADouble()
+        {
+            // Issue #2643, Excel truncates decimal arguments where an integer is expected.
+            var parser = new IntArgumentParser();
+            Assert.AreEqual(2, parser.Parse(2.9d));
+            Assert.AreEqual(3, parser.Parse(3.5d));
+            Assert.AreEqual(-1, parser.Parse(-1.9d));
+        }
+
+
+        [TestMethod]
         public void IntParserShouldConvertAStringValueToAnInteger()
         {
             var parser = new IntArgumentParser();
