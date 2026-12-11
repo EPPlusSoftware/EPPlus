@@ -206,6 +206,32 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests.BuiltInFunctions
             Assert.IsInstanceOfType(result, typeof(double));
         }
 
+        [DataTestMethod]
+        [DataRow("WORKDAY(\"12-10-2026\", -1, 1)", 46365d)]
+        [DataRow("WORKDAY.INTL(\"12-10-2026\", -1, 1)", 46365d)]
+        [DataRow("WORKDAY(\"2026-12-10\", -1)", 46365d)]
+        [DataRow("WORKDAY.INTL(\"2026-12-10\", 1, 1)", 46367d)]
+        [DataRow("NETWORKDAYS(\"12-01-2026\", \"12-10-2026\")", 8d)]
+        public void WorkdayFunctionsShouldHandleDateStrings_i2644(string formula, double expected)
+        {
+            var currentCulture = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
+                using (var package = new ExcelPackage())
+                {
+                    var sheet = package.Workbook.Worksheets.Add("Sheet1");
+                    sheet.Cells["A1"].Formula = formula;
+                    sheet.Calculate();
+                    Assert.AreEqual(expected, Convert.ToDouble(sheet.Cells["A1"].Value));
+                }
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = currentCulture;
+            }
+        }
+
         [TestMethod]
         public void DateNotEqualToStringShouldBeTrue()
         {
