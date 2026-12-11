@@ -229,7 +229,8 @@ namespace EPPlusImageRenderer.Svg
                 UnderlineType = defaultFont.Style.HasFlag(MeasurementFontStyles.Underline) == true ? eDrawingUnderLineType.Dash : eDrawingUnderLineType.None,
                 StrikeType = defaultFont.Style.HasFlag(MeasurementFontStyles.Strikeout) == true ? eDrawingStrikeType.Single : eDrawingStrikeType.No,
                 Size = defaultFont.Size,
-                Family = defaultFont.FontFamily,
+                //The text body's default font is resolved and substituted for the render target.
+                Family = TextBox.GetTextBody()._defaultFont.FontFamily,
             };
 
             if (_title.TextBody.Rotation.HasValue && _title.TextBody.Rotation != 0)
