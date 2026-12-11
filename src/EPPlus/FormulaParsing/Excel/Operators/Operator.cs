@@ -118,6 +118,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             {
                 return new CompileResult(errorVal);
             }
+            else if(val is double d && (double.IsNaN(d) || double.IsInfinity(d)))
+            {
+                //Excel returns #NUM! when the result of an operation is out of range.
+                return new CompileResult(ExcelErrorValue.Create(eErrorType.Num));
+            }
             else
             {
                 return new CompileResult(val, dt);
