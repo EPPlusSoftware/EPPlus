@@ -12,12 +12,10 @@
   01/19/2026         EPPlus Software AB           Added Single Adjustment support (GPOS Type 1)
   02/05/2026         EPPlus Software AB           Added IFontProvider support for fallback fonts
   03/20/2026         EPPlus Software AB           ResetFontTracking made private, called automatically
+  12/07/2026         EPPlus Software AB           GSUB per font run, keeping mixed-font text in order
  *************************************************************************************************/
-using EPPlus.Fonts.OpenType.TextShaping.Contextual;
 using EPPlus.Fonts.OpenType.TextShaping.Kerning;
-using EPPlus.Fonts.OpenType.TextShaping.Ligatures;
 using EPPlus.Fonts.OpenType.TextShaping.Positioning;
-using EPPlus.Fonts.OpenType.TextShaping.Substitutions;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Interfaces.RichText;
@@ -30,13 +28,15 @@ namespace EPPlus.Fonts.OpenType.TextShaping
     {
         private readonly OpenTypeFont _primaryFont;
         private readonly KerningProvider _kerningProvider;
-        private readonly LigatureProcessor _ligatureProcessor;
         private readonly MarkToBaseProvider _markToBaseProvider;
         private readonly SingleAdjustmentProvider _singleAdjustmentProvider;
-        private readonly SingleSubstitutionProcessor _singleSubstitutionProcessor;
-        private readonly MultipleSubstitutionProcessor _multipleSubstitutionProcessor;
-        private readonly ChainingContextualProcessor _chainingContextualProcessor;
+        private readonly GsubPipeline _primaryGsub;
         private readonly IFontProvider _fontProvider;
+
+        // GSUB pipelines for fallback fonts, created the first time a font contributes a run of
+        // glyphs. The shaper is not thread-safe (OpenTypeFonts.GetTextShaper hands out one per
+        // thread), so no locking is needed.
+        private readonly Dictionary<OpenTypeFont, GsubPipeline> _fallbackGsub = new Dictionary<OpenTypeFont, GsubPipeline>();
 
         // Font tracking for multi-font support
         private readonly Dictionary<OpenTypeFont, byte> _fontToIdMap = new Dictionary<OpenTypeFont, byte>();
@@ -91,12 +91,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping
 
             // Initialize processors with primary font
             _kerningProvider = new KerningProvider(_primaryFont);
-            _ligatureProcessor = new LigatureProcessor(_primaryFont);
             _markToBaseProvider = new MarkToBaseProvider(_primaryFont);
             _singleAdjustmentProvider = new SingleAdjustmentProvider(_primaryFont);
-            _singleSubstitutionProcessor = new SingleSubstitutionProcessor(_primaryFont);
-            _multipleSubstitutionProcessor = new MultipleSubstitutionProcessor(_primaryFont);
-            _chainingContextualProcessor = new ChainingContextualProcessor(_primaryFont, _singleSubstitutionProcessor, _ligatureProcessor);
+            _primaryGsub = new GsubPipeline(_primaryFont);
         }
 
         #region Font Tracking API
@@ -192,8 +189,8 @@ namespace EPPlus.Fonts.OpenType.TextShaping
             // Phase 1: Map characters to glyphs (with font fallback support)
             var glyphs = MapToGlyphs(text);
 
-            // Phase 2: Apply GSUB substitutions (if enabled) - ONLY on primary font glyphs
-            if (options.ApplySubstitutions && _primaryFont.GsubTable != null)
+            // Phase 2: Apply GSUB substitutions (if enabled) - each font's run with its own GSUB
+            if (options.ApplySubstitutions)
             {
                 glyphs = ApplyGsubSubstitutions(glyphs, options);
             }
@@ -275,7 +272,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping
             var glyphs = MapToGlyphs(text);
 
             // Phase 2: Apply GSUB substitutions (if enabled)
-            if (options.ApplySubstitutions && _primaryFont.GsubTable != null)
+            if (options.ApplySubstitutions)
             {
                 glyphs = ApplyGsubSubstitutions(glyphs, options);
             }
@@ -438,11 +435,23 @@ namespace EPPlus.Fonts.OpenType.TextShaping
 
         /// <summary>
         /// Applies GSUB substitutions (ligatures, contextual alternates, etc.).
-        /// IMPORTANT: Only processes glyphs from primary font (FontId == 0).
-        /// Fallback font glyphs are not affected by substitutions.
+        /// Glyphs are substituted per run: each maximal sequence of adjacent glyphs from the same
+        /// font goes through that font's own GSUB table, in place, so the glyphs stay in text order
+        /// and no substitution (a ligature, say) reaches across a run of another font.
         /// </summary>
+        /// <remarks>
+        /// Known limitation: <see cref="ShapingOptions.Script"/> and <see cref="ShapingOptions.Language"/>
+        /// apply to the whole text, so a fallback run (Arabic or CJK, say) is looked up with the
+        /// primary text's script. A font without that script falls back to its default LangSys,
+        /// or gets no features at all.
+        /// </remarks>
         private List<ShapedGlyph> ApplyGsubSubstitutions(List<ShapedGlyph> glyphs, ShapingOptions options)
         {
+            if (options.GsubFeatures == null || options.GsubFeatures.Count == 0)
+            {
+                return glyphs;
+            }
+
             // Quick check: If all glyphs are from primary font, process directly
             bool hasNonPrimaryGlyphs = false;
             foreach (var g in glyphs)
@@ -457,85 +466,58 @@ namespace EPPlus.Fonts.OpenType.TextShaping
             if (!hasNonPrimaryGlyphs)
             {
                 // All glyphs are primary - process directly (optimization)
-                glyphs = ApplyGsubSubstitutionsInternal(glyphs, options);
-                return glyphs;
+                return _primaryGsub.HasGsub ? _primaryGsub.Apply(glyphs, options) : glyphs;
             }
 
-            // Mixed fonts: Extract primary glyphs, process, then merge back
-            var primaryGlyphs = new List<ShapedGlyph>();
-            var primaryIndices = new List<int>();
-
-            for (int i = 0; i < glyphs.Count; i++)
+            // Mixed fonts: substitute each run of same-font glyphs with its own font's GSUB.
+            var result = new List<ShapedGlyph>(glyphs.Count);
+            int runStart = 0;
+            while (runStart < glyphs.Count)
             {
-                if (glyphs[i].FontId == 0)
+                byte fontId = glyphs[runStart].FontId;
+                int runEnd = runStart + 1;
+                while (runEnd < glyphs.Count && glyphs[runEnd].FontId == fontId)
                 {
-                    primaryGlyphs.Add(glyphs[i]);
-                    primaryIndices.Add(i);
+                    runEnd++;
                 }
+
+                var pipeline = GetGsubPipeline(fontId);
+                if (pipeline.HasGsub)
+                {
+                    result.AddRange(pipeline.Apply(glyphs.GetRange(runStart, runEnd - runStart), options));
+                }
+                else
+                {
+                    for (int i = runStart; i < runEnd; i++)
+                    {
+                        result.Add(glyphs[i]);
+                    }
+                }
+
+                runStart = runEnd;
             }
-
-            if (primaryGlyphs.Count == 0)
-            {
-                return glyphs; // No primary font glyphs to process
-            }
-
-            // Process primary glyphs
-            primaryGlyphs = ApplyGsubSubstitutionsInternal(primaryGlyphs, options);
-
-            // Merge back: Replace primary glyphs in original list
-            var result = new List<ShapedGlyph>(glyphs);
-
-            // Remove old primary glyphs (in reverse to maintain indices)
-            for (int i = primaryIndices.Count - 1; i >= 0; i--)
-            {
-                result.RemoveAt(primaryIndices[i]);
-            }
-
-            // Insert processed primary glyphs at first primary position
-            int insertPosition = primaryIndices.Count > 0 ? primaryIndices[0] : 0;
-            result.InsertRange(insertPosition, primaryGlyphs);
 
             return result;
         }
 
         /// <summary>
-        /// Internal method that applies GSUB substitutions to a list of glyphs.
-        /// Assumes all glyphs are from the same font.
+        /// Returns the GSUB pipeline for the font registered under <paramref name="fontId"/>,
+        /// creating and caching it the first time a fallback font needs one.
         /// </summary>
-        private List<ShapedGlyph> ApplyGsubSubstitutionsInternal(List<ShapedGlyph> glyphs, ShapingOptions options)
+        private GsubPipeline GetGsubPipeline(byte fontId)
         {
-            // Phase 1: Multiple Substitution (Type 2) - one glyph expanding into several. Applied
-            // first, before anything that narrows the glyph list (Type 1/4/6), matching how fonts
-            // typically use it for "ccmp" decomposition ahead of other substitution/positioning.
-            if (options.GsubFeatures != null && options.GsubFeatures.Count > 0)
+            if (fontId == 0)
             {
-                glyphs = _multipleSubstitutionProcessor.ApplySubstitutions(glyphs, options.GsubFeatures, options.Script, options.Language);
+                return _primaryGsub;
             }
 
-            // Phase 2: Single Substitution (Type 1)
-            if (options.GsubFeatures != null && options.GsubFeatures.Count > 0)
+            var font = _usedFonts[fontId];
+            if (!_fallbackGsub.TryGetValue(font, out var pipeline))
             {
-                glyphs = _singleSubstitutionProcessor.ApplySubstitutions(glyphs, options.GsubFeatures, options.Script, options.Language);
+                pipeline = new GsubPipeline(font);
+                _fallbackGsub[font] = pipeline;
             }
-
-            // Phase 3: Chaining Contextual Substitution (Type 6) - once per active feature tag,
-            // not just "liga". A font can define calt/clig/rlig contextual rules too.
-            if (options.GsubFeatures != null)
-            {
-                foreach (var tag in options.GsubFeatures)
-                {
-                    glyphs = _chainingContextualProcessor.ApplyContextualSubstitutions(glyphs, tag, options.Script, options.Language);
-                }
-            }
-
-            // Phase 4: Ligatures (Type 4, including Type 7 extension-wrapped) - across every
-            // active feature tag (liga, dlig, clig, ...), not just "liga".
-            if (options.GsubFeatures != null && options.GsubFeatures.Count > 0)
-            {
-                _ligatureProcessor.ApplyLigaturesInPlace(glyphs, options.GsubFeatures, options.Script, options.Language);
-            }
-
-            return glyphs;
+            return pipeline;
         }
 
         #endregion
@@ -578,7 +560,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping
         /// </summary>
         private void ApplySingleAdjustment(List<ShapedGlyph> glyphs, ShapingOptions options)
         {
-            List<string> features = options.GposFeatures ?? new List<string>();
+            List<string> features = options.GposFeatures; // null is treated as no features
 
             for (int i = 0; i < glyphs.Count; i++)
             {
@@ -684,7 +666,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping
 
             var glyphs = MapToGlyphs(text);
 
-            if (options.ApplySubstitutions && _primaryFont.GsubTable != null)
+            if (options.ApplySubstitutions)
             {
                 glyphs = ApplyGsubSubstitutions(glyphs, options);
             }

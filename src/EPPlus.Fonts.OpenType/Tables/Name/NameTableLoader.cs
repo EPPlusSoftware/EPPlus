@@ -25,9 +25,18 @@ namespace EPPlus.Fonts.OpenType.Tables.Name
 #if NET5_0_OR_GREATER
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);  //Add Support for codepage 1252
 #endif
+            _settings = settings;
         }
 
+        private readonly TableLoaderSettings _settings;
+
         protected override NameTable LoadInternal()
+        {
+            // A font cannot be used without name: if it exceeds the read budget the font is rejected.
+            return LoadWithReadBudget(LoadNameTable, _settings, tableIsRequired: true);
+        }
+
+        private NameTable LoadNameTable()
         {
             ushort format = _reader.ReadUInt16BigEndian();
             ushort count = _reader.ReadUInt16BigEndian();

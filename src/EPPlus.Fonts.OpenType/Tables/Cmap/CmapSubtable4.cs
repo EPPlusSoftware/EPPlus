@@ -50,6 +50,12 @@ namespace EPPlus.Fonts.OpenType.Tables.Cmap
 
             int segCount = EndCode.Length;
 
+            // Spec: segments are sorted by endCode and must not overlap. MapCodePointToGlyph picks the
+            // first segment whose endCode >= code point; we mirror that by never mapping a code point
+            // that a previous segment has already passed. This caps the total iterations at 65536,
+            // regardless of what the font file contains.
+            uint nextAllowed = 0;
+
             for (int i = 0; i < segCount; i++)
             {
                 ushort startCode = StartCode[i];
@@ -57,7 +63,13 @@ namespace EPPlus.Fonts.OpenType.Tables.Cmap
                 short idDelta = IdDelta[i];
                 ushort idRangeOffset = IdRangeOffset[i];
 
-                for (uint charCode = startCode; charCode <= endCode; charCode++)
+                uint from = Math.Max(startCode, nextAllowed);
+
+                // The segment owns everything up to its endCode, even code points it does not map
+                // (endCode < startCode, or glyph 0) - just as MapCodePointToGlyph treats them.
+                if ((uint)endCode + 1 > nextAllowed) nextAllowed = (uint)endCode + 1;
+
+                for (uint charCode = from; charCode <= endCode; charCode++)
                 {
                     ushort glyphIndex;
 

@@ -9,12 +9,15 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/04/2026         EPPlus Software AB           English name lookup in one pass without allocating
+  12/09/2026         EPPlus Software AB           CffTable, HasCffOutlines, Serialize with a table filter
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.FontValidation;
 using EPPlus.Fonts.OpenType.Integration;
 using EPPlus.Fonts.OpenType.Scanner;
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables;
+using EPPlus.Fonts.OpenType.Tables.Cff;
 using EPPlus.Fonts.OpenType.Tables.Cmap;
 using EPPlus.Fonts.OpenType.Tables.Glyph;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
@@ -34,6 +37,7 @@ using EPPlus.Fonts.OpenType.Utils;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 
 namespace EPPlus.Fonts.OpenType
@@ -73,7 +77,13 @@ namespace EPPlus.Fonts.OpenType
             if (fontBytes == null || fontBytes.Length < 4)
                 throw new ArgumentException("Invalid font data: too short to contain a valid SFNT header.", nameof(fontBytes));
 
-            Format = DetectFormat(fontBytes, startOffset > -1 ? startOffset : 0);
+            // The SFNT header (12 bytes) must fit in the data
+            long headerStart = startOffset > -1 ? startOffset : 0;
+            if (headerStart < 0 || headerStart + 12 > fontBytes.Length)
+                throw new InvalidDataException("Invalid font data: the SFNT header at offset " + headerStart +
+                    " does not fit in the font data (length " + fontBytes.Length + ").");
+
+            Format = DetectFormat(fontBytes, headerStart);
 
             _fontBytes = fontBytes;
             var tableReaderFactory = new FontTableReaderFactory(fontBytes);
@@ -125,6 +135,9 @@ namespace EPPlus.Fonts.OpenType
             _vmtxTableLoader = TableRecords.ContainsKey(TableNames.Vmtx)
                ? TableLoaders.GetVmtxTableLoader(_tblSettings)
                : null;
+            _cffTableLoader = TableRecords.ContainsKey(TableNames.Cff)
+               ? TableLoaders.GetCffTableLoader(_tblSettings)
+               : null;
         }
 
         /// <summary>
@@ -169,6 +182,7 @@ namespace EPPlus.Fonts.OpenType
         CmapTableLoader _cmapTableLoader;
         HmtxTableLoader _hmtxTableLoader;
         VmtxTableLoader _vmtxTableLoader;
+        CffTableLoader _cffTableLoader;
         MaxpTableLoader _maxpTableLoader;
         PostTableLoader _postTableLoader;
         LocaTableLoader _locaTableLoader;
@@ -214,10 +228,11 @@ namespace EPPlus.Fonts.OpenType
                 {
                     var gpos = GposTable;  // Forces full GPOS parse (incl. MarkToBase subtables)
                 }
-                if (_glyfTableLoader != null)
-                {
-                    var glyf = GlyfTable;  // Forces full glyph outline parse
-                }
+                // glyf is not loaded here. Glyph outlines are only needed for subsetting and
+                // embedding, while measuring and shaping use cmap, hmtx, GSUB, GPOS and kern.
+                // Parsing all outlines costs several MB per font (over 100 MB for large CJK fonts).
+                // GlyfTable loads on first access through its TableLoader, which serializes reader
+                // access with the same font-level lock, and the table is never modified after loading.
                 if (_kernTableLoader != null)
                 {
                     var kern = KernTable;  // Forces legacy kern table parse
@@ -230,6 +245,15 @@ namespace EPPlus.Fonts.OpenType
         internal FontSerializationContext GetSerializationContext()
         {
             return new FontSerializationContext(this);
+        }
+
+        /// <summary>
+        /// Problems found while loading tables, e.g. a GSUB/GPOS table that was ignored because
+        /// parsing it exceeded its read budget. Empty for fonts built in memory.
+        /// </summary>
+        internal string[] LoadWarnings
+        {
+            get { return _tblSettings != null ? _tblSettings.GetLoadWarnings() : new string[0]; }
         }
 
         public FontValidationReport ValidateFont(FontValidationSeverity severity)
@@ -476,6 +500,26 @@ namespace EPPlus.Fonts.OpenType
             }
         }
 
+        /// <summary>
+        /// The 'CFF ' table of a font with CFF outlines, or null. Only the font's structure and
+        /// charset are read, not its outlines, see <see cref="CffTable"/>.
+        /// </summary>
+        public CffTable CffTable
+        {
+            get
+            {
+                if (_cffTableLoader != null)
+                {
+                    return _cffTableLoader.Load();
+                }
+                else if (_localTableCache.Contains(TableNames.Cff))
+                {
+                    return _localTableCache.Get(TableNames.Cff) as CffTable;
+                }
+                return null;
+            }
+        }
+
         public GposTable GposTable
         {
             get
@@ -515,6 +559,13 @@ namespace EPPlus.Fonts.OpenType
 
         private void ReadTableRecords(FontsBinaryReader reader)
         {
+            long dataLength = reader.BaseStream.Length;
+
+            // The whole table directory (16 bytes per record) must fit in the data
+            if (reader.BaseStream.Position + 16L * NumTables > dataLength)
+                throw new InvalidDataException("Invalid font data: the table directory (" + NumTables +
+                    " tables) extends beyond the end of the font data (length " + dataLength + ").");
+
             _tableRecords = new Dictionary<string, TableRecord>();
             for (var x = 0; x < NumTables; x++)
             {
@@ -525,6 +576,17 @@ namespace EPPlus.Fonts.OpenType
                     Offset = reader.ReadUInt32BigEndian(),
                     Length = reader.ReadUInt32BigEndian()
                 };
+
+                // Every table must lie within the data. Table lengths are used to size buffers and
+                // readers, so an unchecked length lets a tiny file trigger a huge allocation.
+                if (!record.FitsWithin(dataLength))
+                    throw new InvalidDataException("Invalid font data: table '" + record.Tag.Value + "' (offset " +
+                        record.Offset + ", length " + record.Length + ") extends beyond the end of the font data (length " +
+                        dataLength + ").");
+
+                if (_tableRecords.ContainsKey(record.Tag.Value))
+                    throw new InvalidDataException("Invalid font data: table '" + record.Tag.Value + "' occurs more than once.");
+
                 _tableRecords.Add(record.Tag.Value, record);
             }
         }
@@ -577,44 +639,52 @@ namespace EPPlus.Fonts.OpenType
 
         private string GetNameString(NameRecordTypes recordType)
         {
-            // Priority 1: Windows English (Platform 3, Language 0x0409)
-            var windowsEnglish = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 3 &&
-                x.languageID == 0x0409 &&
-                x.RecordType == recordType);
+            // One pass over the records, without allocating. For each priority the FIRST record
+            // that matches it is used, and its name only if not empty; otherwise the next priority
+            // is tried:
+            //   1. Windows English (platform 3, language 0x0409)
+            //   2. Mac English (platform 1, language 0)
+            //   3. Unicode English (platform 0, language 0)
+            //   4. Any Windows record (platform 3)
+            //   5. Any record, even with an empty name
+            NameRecord windowsEnglish = null, macEnglish = null, unicodeEnglish = null, anyWindows = null, any = null;
+            var records = NameTable.NameRecords;
+            for (int i = 0; i < records.Length; i++)
+            {
+                var record = records[i];
+                if (record.RecordType != recordType)
+                    continue;
+
+                if (any == null)
+                    any = record;
+
+                if (record.platformId == 3)
+                {
+                    if (anyWindows == null)
+                        anyWindows = record;
+                    if (windowsEnglish == null && record.languageID == 0x0409)
+                        windowsEnglish = record;
+                }
+                else if (record.platformId == 1)
+                {
+                    if (macEnglish == null && record.languageID == 0)
+                        macEnglish = record;
+                }
+                else if (record.platformId == 0)
+                {
+                    if (unicodeEnglish == null && record.languageID == 0)
+                        unicodeEnglish = record;
+                }
+            }
 
             if (windowsEnglish != null && !string.IsNullOrEmpty(windowsEnglish.Name))
                 return windowsEnglish.Name;
-
-            // Priority 2: Mac English (Platform 1, Language 0)
-            var macEnglish = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 1 &&
-                x.languageID == 0 &&
-                x.RecordType == recordType);
-
             if (macEnglish != null && !string.IsNullOrEmpty(macEnglish.Name))
                 return macEnglish.Name;
-
-            // Priority 3: Unicode English (Platform 0, Language 0)
-            var unicodeEnglish = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 0 &&
-                x.languageID == 0 &&
-                x.RecordType == recordType);
-
             if (unicodeEnglish != null && !string.IsNullOrEmpty(unicodeEnglish.Name))
                 return unicodeEnglish.Name;
-
-            // Priority 4: ANY Windows record of this type (fallback)
-            var anyWindows = NameTable.NameRecords.FirstOrDefault(x =>
-                x.platformId == 3 &&
-                x.RecordType == recordType);
-
             if (anyWindows != null && !string.IsNullOrEmpty(anyWindows.Name))
                 return anyWindows.Name;
-
-            // Priority 5: ANY record of this type (last resort)
-            var any = NameTable.NameRecords.FirstOrDefault(x =>
-                x.RecordType == recordType);
 
             return any?.Name ?? string.Empty;
         }
@@ -669,7 +739,7 @@ namespace EPPlus.Fonts.OpenType
             var subsetBuilder = new SubsetFontBuilder();
             var codePoints = CodePointUtil.ExtractCodePoints(usedChars);
 
-            var newFont = subsetBuilder.CreateSubset(this, codePoints, options.RemoveHinting);
+            var newFont = subsetBuilder.CreateSubset(this, codePoints, options.RemoveHinting, options.MaxLayoutSubsetWork);
 
             if (options.AddSubsetTag)
             {
@@ -817,10 +887,35 @@ namespace EPPlus.Fonts.OpenType
             }
         }
 
+        /// <summary>
+        /// Serializes the font to sfnt bytes. A font with CFF or CFF2 outlines is written with
+        /// sfnt version 'OTTO', any other font with sfnt version 0x00010000 (TrueType).
+        /// </summary>
         public byte[] Serialize()
         {
             var serializer = new OpenTypeFontSerializer(this);
             return serializer.Serialize();
         }
+
+        /// <summary>
+        /// Serializes the font with only the given tables, for example to leave out the layout
+        /// tables when the font is embedded in a document that is already shaped. Tags the font
+        /// does not have are ignored.
+        /// </summary>
+        /// <param name="tableTags">The tags of the tables to write, e.g. "cmap" or "CFF ".</param>
+        public byte[] Serialize(IEnumerable<string> tableTags)
+        {
+            if (tableTags == null)
+                throw new ArgumentNullException(nameof(tableTags));
+
+            var serializer = new OpenTypeFontSerializer(this, new HashSet<string>(tableTags, StringComparer.Ordinal));
+            return serializer.Serialize();
+        }
+
+        /// <summary>
+        /// True if the glyph outlines are stored in a 'CFF ' table (an OpenType font with
+        /// PostScript outlines, sfnt version 'OTTO'), not in a glyf table.
+        /// </summary>
+        public bool HasCffOutlines => _tableRecords.ContainsKey(TableNames.Cff);
     }
 }

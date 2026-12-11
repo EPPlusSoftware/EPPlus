@@ -53,7 +53,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
         // Active-index sets are per (script, language), not per font, so they are cached
         // separately rather than recomputed on every call - a TextShaper instance is reused
         // across many Shape() calls that may each specify a different script.
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
 
         public SingleAdjustmentProvider(OpenTypeFont font)
         {
@@ -120,7 +120,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {
@@ -161,6 +161,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                 return;
 
             var featureRecords = gpos.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -183,6 +184,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                     {
                         foreach (var subtable in lookup.SubTables)
                         {
+                            if (++references > ShapingLimits.MaxSubtableReferences)
+                                return; // Malformed font: see ShapingLimits.
+
                             if (subtable is SinglePosSubTableFormat1 || subtable is SinglePosSubTableFormat2)
                             {
                                 if (!_subtablesByFeature.TryGetValue(featureTag, out var list))

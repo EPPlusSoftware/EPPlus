@@ -156,7 +156,9 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
 
             // Simulate a kern pair having tightened the base advance by 30 font units.
             const short kerning = -30;
-            glyphs[0].XAdvance = (short)(glyphs[0].XAdvance + kerning);
+            var kernedBase = glyphs[0];
+            kernedBase.XAdvance = (short)(kernedBase.XAdvance + kerning);
+            glyphs[0] = kernedBase;
 
             new MarkToBaseProvider(font!).ApplyMarkPositioning(glyphs, "latn", null);
 

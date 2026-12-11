@@ -11,6 +11,9 @@
   01/20/2025         EPPlus Software AB           Mark-to-Base positioning
   09/07/2026         EPPlus Software AB           Pen-relative, additive mark offsets
   09/07/2026         EPPlus Software AB           Filter by ScriptList/LangSys, not just tag
+  12/04/2026         EPPlus Software AB           Active subtables resolved once per script, marks prefiltered
+  12/04/2026         EPPlus Software AB           Positioned mark written back, ShapedGlyph is a struct
+  12/07/2026         EPPlus Software AB           Only marks and bases from the primary font
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Scripts;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
@@ -41,7 +44,11 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
 
         private readonly GposTable _gpos;
         private readonly List<IndexedSubtable> _subtables;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, MarkToBaseSubTableFormat1[]> _activeSubtableCache = new Dictionary<ScriptLanguageKey, MarkToBaseSubTableFormat1[]>();
+
+        // True for every glyph id that is in the mark coverage of at least one subtable. Most
+        // glyphs in a text are not marks, and for those no subtable has to be searched.
+        private readonly bool[] _isMark;
 
         public MarkToBaseProvider(OpenTypeFont font)
         {
@@ -55,6 +62,8 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
             {
                 _subtables = new List<IndexedSubtable>();
             }
+
+            _isMark = BuildMarkGlyphSet(_subtables);
         }
 
         /// <summary>
@@ -72,43 +81,115 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
             if (_subtables.Count == 0 || glyphs.Count < 2)
                 return;
 
-            HashSet<int> activeIndices = GetActiveIndices(script, language);
+            MarkToBaseSubTableFormat1[] activeSubtables = GetActiveSubtables(script, language);
+            if (activeSubtables.Length == 0)
+                return;
 
             // Process glyphs left-to-right
             for (int i = 1; i < glyphs.Count; i++)
             {
-                var baseGlyph = glyphs[i - 1];
                 var markGlyph = glyphs[i];
 
-                // Try each subtable reachable from the active script until we find positioning
-                foreach (var entry in _subtables)
-                {
-                    // null activeIndices means "no ScriptList to filter by" - keep every entry,
-                    // matching the previous behavior rather than discarding marks we cannot resolve.
-                    if (activeIndices != null && !activeIndices.Contains(entry.FeatureIndex))
-                    {
-                        continue;
-                    }
+                // The GPOS table belongs to the primary font. A fallback glyph's id means nothing
+                // in it, so neither the mark nor its base may come from another font.
+                if (markGlyph.FontId != 0)
+                    continue;
 
-                    if (TryPositionMark(entry.Subtable, baseGlyph, markGlyph))
+                // A glyph outside every mark coverage cannot be positioned by any subtable.
+                if (markGlyph.GlyphId >= _isMark.Length || !_isMark[markGlyph.GlyphId])
+                    continue;
+
+                var baseGlyph = glyphs[i - 1];
+                if (baseGlyph.FontId != 0)
+                    continue;
+
+                // Try each subtable reachable from the active script until we find positioning
+                foreach (var subtable in activeSubtables)
+                {
+                    if (TryPositionMark(subtable, baseGlyph, ref markGlyph))
                     {
+                        // ShapedGlyph is a value type: store the positioned copy.
+                        glyphs[i] = markGlyph;
                         break;
                     }
                 }
             }
         }
 
-        private HashSet<int> GetActiveIndices(string script, string language)
+        /// <summary>
+        /// Returns the subtables reachable from the given script and language, in feature order.
+        /// A font often has one "mark" feature per script and language, all pointing at the same
+        /// lookups, so the same subtable is listed only once. Trying it again could not change the
+        /// result: it is only reached again after it failed for the same pair of glyphs.
+        /// </summary>
+        private MarkToBaseSubTableFormat1[] GetActiveSubtables(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
-            if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
+            if (!_activeSubtableCache.TryGetValue(cacheKey, out var active))
             {
-                indices = ScriptFeatureResolver.GetActiveFeatureIndices(_gpos?.ScriptList, script, language);
-                _activeIndexCache[cacheKey] = indices;
+                // null means "no ScriptList to filter by" - keep every entry, matching the
+                // previous behavior rather than discarding marks we cannot resolve.
+                HashSet<int> activeIndices = ScriptFeatureResolver.GetActiveFeatureIndices(_gpos?.ScriptList, script, language);
+
+                var list = new List<MarkToBaseSubTableFormat1>();
+                foreach (var entry in _subtables)
+                {
+                    if (activeIndices != null && !activeIndices.Contains(entry.FeatureIndex))
+                        continue;
+
+                    if (!ContainsReference(list, entry.Subtable))
+                        list.Add(entry.Subtable);
+                }
+
+                active = list.ToArray();
+                _activeSubtableCache[cacheKey] = active;
             }
 
-            return indices;
+            return active;
+        }
+
+        private static bool ContainsReference(List<MarkToBaseSubTableFormat1> list, MarkToBaseSubTableFormat1 subtable)
+        {
+            foreach (var item in list)
+            {
+                if (ReferenceEquals(item, subtable))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool[] BuildMarkGlyphSet(List<IndexedSubtable> subtables)
+        {
+            var unique = new List<MarkToBaseSubTableFormat1>();
+            foreach (var entry in subtables)
+            {
+                if (entry.Subtable.MarkCoverage != null && !ContainsReference(unique, entry.Subtable))
+                    unique.Add(entry.Subtable);
+            }
+
+            var covered = new List<ushort[]>(unique.Count);
+            int maxGlyphId = -1;
+            foreach (var subtable in unique)
+            {
+                var glyphIds = subtable.MarkCoverage.GetCoveredGlyphs();
+                covered.Add(glyphIds);
+                foreach (var glyphId in glyphIds)
+                {
+                    if (glyphId > maxGlyphId)
+                        maxGlyphId = glyphId;
+                }
+            }
+
+            var isMark = new bool[maxGlyphId + 1];
+            foreach (var glyphIds in covered)
+            {
+                foreach (var glyphId in glyphIds)
+                {
+                    isMark[glyphId] = true;
+                }
+            }
+            return isMark;
         }
 
         /// <summary>
@@ -117,7 +198,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
         private bool TryPositionMark(
             MarkToBaseSubTableFormat1 subtable,
             ShapedGlyph baseGlyph,
-            ShapedGlyph markGlyph)
+            ref ShapedGlyph markGlyph)
         {
             // Check if base glyph is in base coverage
             int baseIndex = subtable.BaseCoverage?.GetGlyphIndex(baseGlyph.GlyphId) ?? -1;
@@ -183,6 +264,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                 return subtables;
 
             var featureRecords = gpos.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -204,6 +286,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Positioning
                     // (type 9) mark lookups are unwrapped by GposTableLoader but keep LookupType 9.
                     foreach (var subtable in lookup.SubTables)
                     {
+                        if (++references > ShapingLimits.MaxSubtableReferences)
+                            return subtables; // Malformed font: see ShapingLimits.
+
                         if (subtable is MarkToBaseSubTableFormat1 markToBase)
                         {
                             subtables.Add(new IndexedSubtable(featureIndex, markToBase));

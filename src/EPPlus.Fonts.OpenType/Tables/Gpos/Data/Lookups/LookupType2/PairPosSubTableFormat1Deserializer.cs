@@ -68,8 +68,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
                 }
             }
 
-            // Read PairSets
-            table.PairSets = new List<PairSet>();
+            // Read PairSets. Equal value records are shared across the subtable.
+            table.PairSets = new List<PairSet>(pairSetCount);
+            var pool = new ValueRecordPool();
 
             for (int i = 0; i < pairSetCount; i++)
             {
@@ -82,19 +83,19 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
                 long pairSetPos = subtableStart + pairSetOffsets[i];
                 _reader.BaseStream.Seek(pairSetPos, SeekOrigin.Begin);
 
-                var pairSet = ReadPairSet(table.ValueFormat1, table.ValueFormat2);
+                var pairSet = ReadPairSet(table.ValueFormat1, table.ValueFormat2, pool);
                 table.PairSets.Add(pairSet);
             }
 
             return table;
         }
 
-        private PairSet ReadPairSet(ushort valueFormat1, ushort valueFormat2)
+        private PairSet ReadPairSet(ushort valueFormat1, ushort valueFormat2, ValueRecordPool pool)
         {
             var pairSet = new PairSet();
 
             ushort pairValueCount = _reader.ReadUInt16BigEndian();
-            pairSet.PairValueRecords = new List<PairValueRecord>();
+            pairSet.PairValueRecords = new List<PairValueRecord>(pairValueCount);
 
             for (int i = 0; i < pairValueCount; i++)
             {
@@ -104,10 +105,10 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
                 record.SecondGlyph = _reader.ReadUInt16BigEndian();
 
                 // Read Value1 (adjustments for first glyph)
-                record.Value1 = ValueRecord.Read(_reader, valueFormat1);
+                record.Value1 = pool.Read(_reader, valueFormat1);
 
                 // Read Value2 (adjustments for second glyph)
-                record.Value2 = ValueRecord.Read(_reader, valueFormat2);
+                record.Value2 = pool.Read(_reader, valueFormat2);
 
                 pairSet.PairValueRecords.Add(record);
             }

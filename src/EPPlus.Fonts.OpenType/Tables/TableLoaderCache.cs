@@ -9,8 +9,10 @@
   Date               Author                       Change
  *************************************************************************************************
   01/14/2026         EPPlus Software AB           Loader cache for thread safety
+  12/09/2026         EPPlus Software AB           CFF table loader
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Cmap;
+using EPPlus.Fonts.OpenType.Tables.Cff;
 using EPPlus.Fonts.OpenType.Tables.Glyph;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
 using EPPlus.Fonts.OpenType.Tables.Gsub;
@@ -50,6 +52,7 @@ namespace EPPlus.Fonts.OpenType.Tables
         public PostTableLoader PostLoader;
         public GsubTableLoader GsubLoader;
         public GposTableLoader GposLoader;
+        public CffTableLoader CffLoader;
 
         internal object SyncLock { get { return _lock; } }
     }

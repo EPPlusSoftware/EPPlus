@@ -68,6 +68,13 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType1
                     value = Values[coverageIndex];
                     return true;
                 }
+
+                // ValueFormat 0: records are empty and not stored (see the deserializer).
+                if (ValueFormat == 0 && coverageIndex >= 0 && coverageIndex < ValueCount)
+                {
+                    value = new ValueRecord();
+                    return true;
+                }
             }
 
             value = null;

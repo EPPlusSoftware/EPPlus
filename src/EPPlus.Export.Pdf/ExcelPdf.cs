@@ -34,6 +34,7 @@ namespace EPPlus.Export.Pdf
         private PdfDocumentSettings _documentSettings;
         private PdfDictionaries _dictionaries;
         internal List<PdfObject> _document = new List<PdfObject>();
+        private int _cmykIccObjectNumber;
 
         // Only created when Debug && PrintAsText; null otherwise, so no debug text is built in normal use.
         private StringBuilder _debugText;
@@ -137,6 +138,7 @@ namespace EPPlus.Export.Pdf
         //Add Image Data
         private void AddImageData()
         {
+            bool pdfA = _documentSettings.ArchiveFormat != PdfArchiveFormat.None;
             foreach (var image in _dictionaries.Images)
             {
                 var img = image.Value.GetImageObject(_document.Count + 1, _documentSettings.BlackAndWhite, _documentSettings.CompressionLevel);
@@ -149,7 +151,22 @@ namespace EPPlus.Export.Pdf
                     image.Value.objectNumber = img.objectNumber;
                 }
                 _document.Add(img);
+                if (pdfA && img.IsDeviceCmyk)
+                {
+                    img.UseIccBasedColorSpace(EnsureCmykIccObjectNumber());
+                }
             }
+        }
+
+        private int EnsureCmykIccObjectNumber()
+        {
+            if (_cmykIccObjectNumber == 0)
+            {
+                var icc = PdfIccProfileStream.CreateCmyk(_document.Count + 1);
+                _document.Add(icc);
+                _cmykIccObjectNumber = icc.objectNumber;
+            }
+            return _cmykIccObjectNumber;
         }
 
         //Create Page
@@ -496,11 +513,44 @@ namespace EPPlus.Export.Pdf
         }
 
         //Add Info
-        private PdfInfoObject AddInfoObject()
+        private PdfInfoObject AddInfoObject(PdfDocumentInfo documentInfo)
         {
-            var info = new PdfInfoObject(_document.Count + 1, _documentSettings);
+            var info = new PdfInfoObject(_document.Count + 1, documentInfo);
             _document.Add(info);
             return info;
+        }
+
+        //Add XMP metadata stream and link it from the catalog.
+        private void AddMetadata(PdfCatalog catalog, PdfDocumentInfo docInfo)
+        {
+            GetPdfAIdentification(_documentSettings.ArchiveFormat, out int part, out string conformance);
+            var metadata = new PdfMetadata(_document.Count + 1, docInfo, part, conformance);
+            _document.Add(metadata);
+            catalog.MetadataObjectNumber = metadata.objectNumber;
+        }
+
+        // Maps the archival format to its PDF/A identification (pdfaid:part / pdfaid:conformance).
+        private static void GetPdfAIdentification(PdfArchiveFormat format, out int part, out string conformance)
+        {
+            switch (format)
+            {
+                case PdfArchiveFormat.PdfA2b: part = 2; conformance = "B"; break;
+                case PdfArchiveFormat.PdfA3b: part = 3; conformance = "B"; break;
+                case PdfArchiveFormat.PdfA2u: part = 2; conformance = "U"; break;
+                case PdfArchiveFormat.PdfA3u: part = 3; conformance = "U"; break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported archival PDF format.");
+            }
+        }
+
+        //Add the sRGB output intent and its embedded ICC profile.
+        private void AddOutputIntent(PdfCatalog catalog)
+        {
+            var profile = PdfIccProfileStream.CreateSRgb(_document.Count + 1);
+            _document.Add(profile);
+            var intent = new PdfOutputIntent(_document.Count + 1, profile.objectNumber, PdfIccProfileStream.SRgbOutputConditionIdentifier);
+            _document.Add(intent);
+            catalog.OutputIntentObjectNumber = intent.objectNumber;
         }
 
         //Creates the Pdf document and writes it to a file.
@@ -605,7 +655,13 @@ namespace EPPlus.Export.Pdf
             AddOutline(catalog, destIndex, catLayout);
             //Create Image data
             AddImageData();
-            info = AddInfoObject();
+            var docInfo = PdfDocumentInfo.From(_documentSettings);
+            info = AddInfoObject(docInfo);
+            if (_documentSettings.ArchiveFormat != PdfArchiveFormat.None)
+            {
+                AddMetadata(catalog, docInfo);
+                AddOutputIntent(catalog);
+            }
         }
 
         private static void ValidateStream(Stream stream)
@@ -617,6 +673,15 @@ namespace EPPlus.Export.Pdf
         private void WriteHeader(PdfWriter w)
         {
             w.Text(Header);
+            if (_documentSettings.ArchiveFormat != PdfArchiveFormat.None)
+            {
+                // PDF/A: a binary marker comment (four bytes > 127) so every tool treats the file
+                // as binary. Written as raw bytes because PdfWriter.Text emits ASCII, which would
+                // otherwise turn the high bytes into '?'.
+                w.Text("%");
+                w.Bytes(new byte[] { 0xE2, 0xE3, 0xCF, 0xD3 });
+                w.Text("\n");
+            }
         }
 
         private void WriteObject(PdfWriter w, PdfObject pdfObj)
@@ -624,10 +689,22 @@ namespace EPPlus.Export.Pdf
             pdfObj.Write(w);
         }
 
+        private static string CreateFileId()
+        {
+            var bytes = Guid.NewGuid().ToByteArray();
+            var sb = new StringBuilder(bytes.Length * 2);
+            foreach (var b in bytes)
+            {
+                sb.Append(b.ToString("X2"));
+            }
+            return sb.ToString();
+        }
+
         private void WriteCrossRefAndTrailer(PdfWriter w, PdfCrossRefTable crossRefTable, long offset, PdfCatalog catalog, PdfInfoObject info)
         {
             crossRefTable.Write(w, offset, _document.Count);
-            PdfTrailer.Write(w, _document.Count, catalog.objectNumber, info.objectNumber, crossRefTable.StartPosition);
+            string fileId = _documentSettings.ArchiveFormat != PdfArchiveFormat.None ? CreateFileId() : null;
+            PdfTrailer.Write(w, _document.Count, catalog.objectNumber, info.objectNumber, crossRefTable.StartPosition, fileId);
         }
 
         // Copies the buffered bytes to the target, resets the buffer and returns the number of bytes written.

@@ -22,42 +22,37 @@
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
-using EPPlus.Export.Pdf.Settings;
+using EPPlus.Export.Pdf.Helpers;
 using System;
 
 namespace EPPlus.Export.Pdf.DocumentObjects
 {
     internal class PdfInfoObject : PdfObject
     {
-        internal string Title;
-        internal string LicenseType;
-        internal string LicenseHolder;
-        internal string Author;
+        private readonly PdfDocumentInfo _info;
 
-        public PdfInfoObject(int objectNumber, PdfDocumentSettings documentSettings, int version = 0) : base(objectNumber, version)
+        public PdfInfoObject(int objectNumber, PdfDocumentInfo documentInfo, int version = 0) : base(objectNumber, version)
         {
-            Title = documentSettings.Title;
-            Author = documentSettings.Author;
-            LicenseType = documentSettings.LicenseType;
-            LicenseHolder = documentSettings.LicenseHolder;
+            _info = documentInfo;
         }
 
         private string Body()
         {
-            DateTime now = DateTime.Now;
-            TimeSpan offset = TimeZoneInfo.Local.GetUtcOffset(now);
+            var dto = _info.Date;
+            var offset = dto.Offset;
             string sign = offset < TimeSpan.Zero ? "-" : "+";
             offset = offset.Duration();
-            string pdfDate = string.Format("D:{0:yyyyMMddHHmmss}{1}{2:00}'{3:00}'", now, sign, offset.Hours, offset.Minutes);
-            return $"<< /Title ({Title})\n" +
-                   $"   /Author ({Author})\n" +
-                   $"   /Subject (EPPlus PDF Export with {LicenseType} for {LicenseHolder})\n" +
-                   $"   /Keywords (EPPlus, EPPlus Software, PDF, Export, {LicenseType}, {LicenseHolder})" +
-                   $"   /Creator (EPPlus Software {LicenseType}, {LicenseHolder})\n" +
-                   $"   /Producer (EPPlus Software PDF Exporter)\n" +
+            string pdfDate = string.Format("D:{0:yyyyMMddHHmmss}{1}{2:00}'{3:00}'", dto.DateTime, sign, offset.Hours, offset.Minutes);
+
+            return $"<< /Title {_info.Title.ToPdfTextString()}\n" +
+                   $"   /Author {_info.Author.ToPdfTextString()}\n" +
+                   $"   /Subject {_info.Subject.ToPdfTextString()}\n" +
+                   $"   /Keywords {_info.Keywords.ToPdfTextString()}\n" +
+                   $"   /Creator {_info.Creator.ToPdfTextString()}\n" +
+                   $"   /Producer {_info.Producer.ToPdfLiteral()}\n" +
                    $"   /CreationDate ({pdfDate})\n" +
                    $"   /ModDate ({pdfDate})\n" +
-                   $"   /Trapped /False >>";
+                   $"   /Trapped /{_info.Trapped} >>";
         }
 
         protected override void WriteBody(PdfWriter w) => w.Text(Body());

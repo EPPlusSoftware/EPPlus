@@ -33,7 +33,9 @@ namespace EPPlus.Fonts.OpenType.Tests.Reading
             var cmap = font.CmapTable;
             Assert.AreEqual("Roboto", font.FullName);
             Assert.AreEqual("Regular", font.SubFamily);
-            Assert.AreEqual(1295, font.GlyfTable.Glyphs.Count);
+            // One glyph per maxp.numGlyphs (loca has one more offset than there are glyphs).
+            Assert.AreEqual(1294, font.GlyfTable.Glyphs.Count);
+            Assert.AreEqual(font.MaxpTable.numGlyphs, font.GlyfTable.Glyphs.Count);
         }
 
         [TestMethod]

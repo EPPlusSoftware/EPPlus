@@ -33,5 +33,7 @@ namespace EPPlus.Fonts.OpenType.Tables
         public const string Fpgm = "fpgm";
         public const string Prep = "prep";
         public const string Gasp = "gasp";
+        public const string Cff = "CFF ";   // Note: trailing space is part of the tag
+        public const string Cff2 = "CFF2";
     }
 }

@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
+  12/04/2026         EPPlus Software AB           Reuse the unsubset font provider within an export
  *************************************************************************************************/
 using EPPlus.Export.Pdf.Layout;
 using EPPlus.Export.Pdf.Resources;
@@ -19,7 +20,6 @@ using EPPlus.Fonts.OpenType.TextShaping;
 using OfficeOpenXml.Export.PdfExport.Data;
 using OfficeOpenXml.Interfaces.Fonts;
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -28,9 +28,6 @@ namespace OfficeOpenXml.Export.PdfExport.TextShaping
 {
     internal static class PdfTextShaper
     {
-        private static ConcurrentDictionary<IFontProvider, TextShaper> shaperCache = new ConcurrentDictionary<IFontProvider, TextShaper>();
-        private static ConcurrentDictionary<IFontProvider, TextLayoutEngine> layoutEngineCache = new ConcurrentDictionary<IFontProvider, TextLayoutEngine>();
-
         public static void ShapeText(PdfRenderSettings pageSettings, PdfDictionaries dictionaries, PdfCell cell)
         {
             var totalTextLength = 0d;
@@ -46,12 +43,11 @@ namespace OfficeOpenXml.Export.PdfExport.TextShaping
                 IFontProvider provider;
                 if (!dictionaries.ShapedProviders.TryGetValue(key, out provider))
                 {
-                    var font = pageSettings.FontEngine.LoadFont(tf.Font.Family, tf.Font.SubFamily);
-                    provider = new DefaultFontProvider(pageSettings.FontEngine, font);
+                    provider = dictionaries.GetUnsubsetProvider(pageSettings, tf.Font.Family, tf.Font.SubFamily);
                 }
                 st.FontProvider = provider;
-                var shaper = shaperCache.GetOrAdd(st.FontProvider, fp => new TextShaper(fp));
-                var layoutEngine = layoutEngineCache.GetOrAdd(st.FontProvider, fp => new TextLayoutEngine(shaper));
+                var shaper = dictionaries.GetShaper(st.FontProvider);
+                var layoutEngine = dictionaries.GetLayoutEngine(st.FontProvider);
                 var options = BuildShapingOptions(pageSettings);
                 var shaped = shaper.Shape(tf.Text, options);
                 var usedFonts = shaper.GetUsedFonts().ToList();
@@ -125,16 +121,8 @@ namespace OfficeOpenXml.Export.PdfExport.TextShaping
                     continue;
                 }
                 st.FontProvider = provider;
-                if (!shaperCache.TryGetValue(st.FontProvider, out var shaper))
-                {
-                    shaper = new TextShaper(st.FontProvider);
-                    shaperCache[st.FontProvider] = shaper;
-                }
-                if (!layoutEngineCache.TryGetValue(st.FontProvider, out var layoutEngine))
-                {
-                    layoutEngine = new TextLayoutEngine(shaper);
-                    layoutEngineCache[st.FontProvider] = layoutEngine;
-                }
+                var shaper = dictionaries.GetShaper(st.FontProvider);
+                var layoutEngine = dictionaries.GetLayoutEngine(st.FontProvider);
                 var options = BuildShapingOptions(pageSettings);
                 var shaped = shaper.Shape(tf.Text, options);
                 var usedFonts = shaper.GetUsedFonts().ToList();

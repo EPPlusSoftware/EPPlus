@@ -76,10 +76,10 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
                         text += ws.Name;
                         break;
                     case ExcelHeaderFooterFormattingCodes.CurrentDate:
-                        text += DateTime.Now.ToString($"yyyy-MM-dd");
+                        text += pageSettings.ExportTime.ToString($"yyyy-MM-dd");
                         break;
                     case ExcelHeaderFooterFormattingCodes.FileName:
-                        text += ws._package.File.Name;
+                        text += ws._package.File?.Name ?? "";
                         break;
                     case ExcelHeaderFooterFormattingCodes.NumberOfPages:
                         text += "000";
@@ -90,10 +90,10 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
                         PageNumberIndexes.Add(i - 1);
                         break;
                     case ExcelHeaderFooterFormattingCodes.CurrentTime:
-                        text += DateTime.Now.ToString("HH:mm");
+                        text += pageSettings.ExportTime.ToString("HH:mm");
                         break;
                     case ExcelHeaderFooterFormattingCodes.FilePath:
-                        text += ws._package.File.Directory.FullName + "\\";
+                        text += ws._package.File?.Directory != null ? ws._package.File.Directory.FullName + "\\" : "";
                         break;
                     default:
                         text += hf.Text;

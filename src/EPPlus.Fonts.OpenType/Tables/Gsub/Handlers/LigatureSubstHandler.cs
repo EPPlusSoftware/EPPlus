@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/03/2026         EPPlus Software AB           Glyph closure and rewrite: work limit
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Coverage;
@@ -40,6 +41,10 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
 
                     foreach (var kvp in ligSubtable.LigatureSets)
                     {
+                        // Every ligature set and every ligature examined counts as layout subsetting work.
+                        if (!context.CountLayoutSubsetWork(1))
+                            return; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
+
                         ushort firstGlyphId = kvp.Key;
 
                         if (!context.IncludedGlyphs.Contains(firstGlyphId))
@@ -47,6 +52,9 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
 
                         foreach (var lig in kvp.Value.Ligatures)
                         {
+                            if (!context.CountLayoutSubsetWork(1))
+                                return;
+
                             if (context.IncludedGlyphs.Contains(lig.LigatureGlyph))
                                 continue;
 
@@ -96,6 +104,10 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
                 LigatureSubstSubTable oldLigSubtable = oldSubtable as LigatureSubstSubTable;
                 if (oldLigSubtable == null) continue;
                 if (oldLigSubtable.LigatureSets == null) continue;
+
+                // Every ligature set examined counts as layout subsetting work.
+                if (!context.CountLayoutSubsetWork(System.Math.Max(1, oldLigSubtable.LigatureSets.Count)))
+                    break; // Malformed font: see FontSubsettingContext.MaxLayoutSubsetWork.
 
                 var newSubTable = new LigatureSubstSubTable();
                 newSubTable.SubtableFormat = 1;

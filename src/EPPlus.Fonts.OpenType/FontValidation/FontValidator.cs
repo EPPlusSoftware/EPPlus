@@ -9,9 +9,11 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/09/2026         EPPlus Software AB           CFF table validation
  *************************************************************************************************/
 
 using EPPlus.Fonts.OpenType.Tables;
+using EPPlus.Fonts.OpenType.Tables.Cff;
 using EPPlus.Fonts.OpenType.Tables.Cmap;
 using EPPlus.Fonts.OpenType.Tables.Glyph;
 using EPPlus.Fonts.OpenType.Tables.Gsub;
@@ -54,6 +56,7 @@ namespace EPPlus.Fonts.OpenType.FontValidation
             _validators.Add(new VmtxTableValidator());
             _validators.Add(new GlyfTableValidator());
             _validators.Add(new GsubTableValidator());
+            _validators.Add(new CffTableValidator());
             // Add more as needed...
 
             // Register table accessors
@@ -70,6 +73,7 @@ namespace EPPlus.Fonts.OpenType.FontValidation
             _tableAccessors.Add(typeof(VmtxTable), delegate (OpenTypeFont font) { return font.VmtxTable; });
             _tableAccessors.Add(typeof(GlyfTable), delegate (OpenTypeFont font) { return font.GlyfTable; });
             _tableAccessors.Add(typeof(GsubTable), delegate (OpenTypeFont font) { return font.GsubTable; });
+            _tableAccessors.Add(typeof(CffTable), delegate (OpenTypeFont font) { return font.CffTable; });
         }
 
         public FontValidationReport Validate(OpenTypeFont font, FontValidationSeverity logLevel = FontValidationSeverity.All)

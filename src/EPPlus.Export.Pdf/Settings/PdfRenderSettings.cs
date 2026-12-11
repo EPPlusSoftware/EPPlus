@@ -13,6 +13,7 @@
 using EPPlus.Export.Pdf.Settings.PdfPageSizes;
 using EPPlus.Fonts.OpenType;
 using OfficeOpenXml.Interfaces.Fonts;
+using System;
 using System.Collections.Generic;
 
 namespace EPPlus.Export.Pdf.Settings
@@ -26,6 +27,13 @@ namespace EPPlus.Export.Pdf.Settings
         internal string Title { get; set; }
         internal string LicenseType { get; set; }
         internal string LicenseHolder { get; set; }
+
+        /// <summary>
+        /// The time of this export, taken once when the settings are created. Used for the
+        /// header/footer date and time codes (&amp;D, &amp;T) and the document's creation and
+        /// modification dates, so every page and the metadata show the same time.
+        /// </summary>
+        internal DateTime ExportTime { get; set; } = DateTime.Now;
 
         private OpenTypeFontEngine _fontEngine;
         /// <summary>
@@ -261,6 +269,8 @@ namespace EPPlus.Export.Pdf.Settings
         internal string AdditionalContent;
 
         internal PdfCompressionLevel CompressionLevel = PdfCompressionLevel.Smallest;
+
+        internal PdfArchiveFormat ArchiveFormat = PdfArchiveFormat.None;
 
         //DEBUG
         internal bool Debug = false;

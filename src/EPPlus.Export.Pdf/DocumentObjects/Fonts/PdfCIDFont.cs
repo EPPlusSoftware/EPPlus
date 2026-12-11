@@ -9,8 +9,10 @@
   Date               Author                       Change
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
+  12/09/2026         EPPlus Software AB           /W by CID for CIDFontType0
  *************************************************************************************************/
 using EPPlus.Export.Pdf.Helpers;
+using EPPlus.Export.Pdf.Resources;
 using EPPlus.Fonts.OpenType;
 using System;
 using System.Collections.Generic;
@@ -56,24 +58,35 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
             CIDToGIDMap = CIDToGDI;
         }
 
+        // /W is indexed by CID. A CIDFontType2 maps CID to GID with /CIDToGIDMap /Identity, so
+        // CID and GID are the same there. A CIDFontType0 with CID-keyed CFF outlines selects the
+        // glyphs by the CIDs in the CFF charset, see CffTable.GetCid.
+        private ushort GetCid(ushort gid)
+        {
+            return Subtype == CIDFontSubtype.CIDFontType0 ? PdfFontResource.GetCharacterCode(FontData, gid) : gid;
+        }
+
         private string BuildWidthsArray()
         {
-            var sortedGids = Gids.OrderBy(g => g).ToList();
+            var sortedGlyphs = Gids
+                .Select(g => new KeyValuePair<ushort, ushort>(GetCid(g), g))
+                .OrderBy(e => e.Key)
+                .ToList();
             var sb = new StringBuilder();
             int i = 0;
-            while (i < sortedGids.Count)
+            while (i < sortedGlyphs.Count)
             {
-                ushort startGid = sortedGids[i];
+                ushort startCid = sortedGlyphs[i].Key;
                 var widths = new List<int>();
 
-                while (i < sortedGids.Count && sortedGids[i] == startGid + widths.Count)
+                while (i < sortedGlyphs.Count && sortedGlyphs[i].Key == startCid + widths.Count)
                 {
-                    int rawWidth = FontData.HmtxTable.GetAdvanceWidth(sortedGids[i]);
+                    int rawWidth = FontData.HmtxTable.GetAdvanceWidth(sortedGlyphs[i].Value);
                     int scaledWidth = (int)Math.Round(1000.0d * rawWidth / FontData.HeadTable.UnitsPerEm);
                     widths.Add(scaledWidth);
                     i++;
                 }
-                sb.Append($"{startGid} [");
+                sb.Append($"{startCid} [");
                 sb.Append(string.Join(" ", widths.Select(w => w.ToPdfStringF0()).ToArray()));
                 sb.Append("] ");
             }
@@ -85,8 +98,8 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
             var sb = new StringBuilder();
             sb.AppendFormat($"<<  /Type /Font\n" +
                             $"    /Subtype /{Subtype.ToString()}\n" +
-                            $"    /BaseFont /{BaseFont}\n" +
-                            $"    /CIDSystemInfo << /Registry ({CIDInfoObject.Registry}) /Ordering ({CIDInfoObject.Ordering}) /Supplement {CIDInfoObject.Supplement} >>\n" +
+                            $"    /BaseFont /{BaseFont.ToPdfName()}\n" +
+                            $"    /CIDSystemInfo << /Registry {CIDInfoObject.Registry.ToPdfLiteral()} /Ordering {CIDInfoObject.Ordering.ToPdfLiteral()} /Supplement {CIDInfoObject.Supplement} >>\n" +
                             $"    /FontDescriptor {FontDescriptorObjectNumber.ToPdfStringF0()} 0 R");
             if (DW != null)
             {

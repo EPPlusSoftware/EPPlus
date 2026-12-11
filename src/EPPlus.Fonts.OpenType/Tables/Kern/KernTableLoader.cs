@@ -19,9 +19,18 @@ namespace EPPlus.Fonts.OpenType.Tables.Kern
     {
         public KernTableLoader(TableLoaderSettings settings) : base(settings, TableNames.Kern)
         {
+            _settings = settings;
         }
 
+        private readonly TableLoaderSettings _settings;
+
         protected override KernTable LoadInternal()
+        {
+            // The legacy kern table is optional: if it exceeds the read budget it is ignored with a warning.
+            return LoadWithReadBudget(LoadKernTable, _settings);
+        }
+
+        private KernTable LoadKernTable()
         {
             var v = _reader.ReadUInt16BigEndian();
             var nt = _reader.ReadUInt16BigEndian();

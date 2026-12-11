@@ -6,6 +6,8 @@ using EPPlus.Fonts.OpenType.Tests;
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Text.RegularExpressions;
 
+namespace EPPlus.Fonts.OpenType.Tests.Subsetting;
+
 [TestClass]
 public class SubsetTagTests : FontTestBase
 {

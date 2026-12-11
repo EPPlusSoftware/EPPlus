@@ -14,6 +14,9 @@
                                                    hardcoded "liga"; unwrap extension-wrapped (Type
                                                    7) ligature lookups, which GSUB does not flatten
                                                    the way GPOS does
+  12/04/2026         EPPlus Software AB           Ligature sets sorted once, not per glyph
+  12/07/2026         EPPlus Software AB           Ligature CharCount is the sum of its components'
+                                                   CharCount; FontId taken from the components
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Scripts;
@@ -27,7 +30,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
 {
     internal class LigatureProcessor
     {
-        private readonly struct IndexedLookup
+        internal readonly struct IndexedLookup
         {
             public readonly int FeatureIndex;
             public readonly LookupTable Lookup;
@@ -47,7 +50,12 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         // for every tag the font defines, not just "liga" - which tags are actually applied is
         // decided per call via the featureTags parameter, driven by ShapingOptions.GsubFeatures.
         private readonly Dictionary<string, List<IndexedLookup>> _lookupsByFeatureTag;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
+
+        // Ligature set -> its ligatures with the longest first. Sorted once per set instead of on
+        // every glyph that starts a possible ligature.
+        private readonly Dictionary<LigatureSetTable, LigatureTable[]> _sortedLigatures =
+            new Dictionary<LigatureSetTable, LigatureTable[]>();
 
         public LigatureProcessor(OpenTypeFont font)
         {
@@ -168,7 +176,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {
@@ -197,9 +205,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                 return false;
 
             // Try longer ligatures first, as recommended by the OpenType spec
-            var sortedLigs = ligSet.Ligatures
-                .OrderByDescending(l => 1 + (l.Components?.Length ?? 0))
-                .ToList();
+            var sortedLigs = GetLigaturesLongestFirst(ligSet);
 
             foreach (var lig in sortedLigs)
             {
@@ -218,7 +224,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
 
                 if (match)
                 {
-                    var ligGlyph = CreateLigatureGlyph(glyphs, startIndex, (byte)compCount, lig.LigatureGlyph);
+                    var ligGlyph = CreateLigatureGlyph(glyphs, startIndex, compCount, lig.LigatureGlyph);
 
                     // MUTATE IN PLACE
                     glyphs.RemoveRange(startIndex, compCount);
@@ -233,6 +239,22 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         }
 
         /// <summary>
+        /// Returns the ligatures of <paramref name="ligSet"/> with the longest first. The sort is
+        /// stable, so ligatures of the same length keep the font's order of preference.
+        /// </summary>
+        private LigatureTable[] GetLigaturesLongestFirst(LigatureSetTable ligSet)
+        {
+            if (!_sortedLigatures.TryGetValue(ligSet, out var sorted))
+            {
+                sorted = ligSet.Ligatures
+                    .OrderByDescending(l => 1 + (l.Components?.Length ?? 0))
+                    .ToArray();
+                _sortedLigatures[ligSet] = sorted;
+            }
+            return sorted;
+        }
+
+        /// <summary>
         /// Builds a map from feature tag to every ligature-relevant lookup recorded under that
         /// tag (LookupType 4, or 7 wrapping 4), together with each lookup's original FeatureList
         /// index. Scans every FeatureRecord in the font, not just "liga" - which tags matter is
@@ -240,7 +262,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         /// FeatureRecords can legitimately share a tag (one per script); both are kept so the
         /// script filter in ApplyLigaturesInPlace has something to choose between.
         /// </summary>
-        private static Dictionary<string, List<IndexedLookup>> BuildLookupsByFeatureTag(GsubTable gsub)
+        internal static Dictionary<string, List<IndexedLookup>> BuildLookupsByFeatureTag(GsubTable gsub)
         {
             var map = new Dictionary<string, List<IndexedLookup>>();
 
@@ -248,6 +270,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                 return map;
 
             var featureRecords = gsub.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -273,6 +296,11 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                     if (lookup.LookupType != 4 && lookup.LookupType != 7)
                         continue;
 
+                    // Every collected lookup has all its subtables applied, so count those.
+                    references += System.Math.Max(1, lookup.SubTables?.Count ?? 0);
+                    if (references > ShapingLimits.MaxSubtableReferences)
+                        return map; // Malformed font: see ShapingLimits.
+
                     if (!map.TryGetValue(tag, out var list))
                     {
                         list = new List<IndexedLookup>();
@@ -292,7 +320,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
         private ShapedGlyph CreateLigatureGlyph(
             List<ShapedGlyph> glyphs,
             int startIndex,
-            byte componentCount,
+            int componentCount,
             ushort ligatureGlyphId)
         {
             var baseAdvance = (short)_font.HmtxTable.GetAdvanceWidth(ligatureGlyphId);
@@ -307,8 +335,27 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Ligatures
                 XOffset = 0,
                 YOffset = 0,
                 ClusterIndex = clusterIndex,
-                CharCount = componentCount
+                CharCount = SumCharCount(glyphs, startIndex, componentCount),
+                FontId = glyphs[startIndex].FontId
             };
+        }
+
+        /// <summary>
+        /// The number of characters a ligature over <paramref name="count"/> glyphs from
+        /// <paramref name="startIndex"/> covers: the sum of the components' CharCount, so a
+        /// component that is a surrogate pair (2) or a continuation of a decomposed character (0)
+        /// is counted right. Saturates at 255, the most a CharCount can hold, instead of wrapping
+        /// around - only a malformed font can build a ligature over that many characters, and then
+        /// the glyphs' CharCount no longer adds up to the text length.
+        /// </summary>
+        internal static byte SumCharCount(List<ShapedGlyph> glyphs, int startIndex, int count)
+        {
+            int sum = 0;
+            for (int i = startIndex; i < startIndex + count; i++)
+            {
+                sum += glyphs[i].CharCount;
+            }
+            return (byte)System.Math.Min(sum, byte.MaxValue);
         }
     }
 }

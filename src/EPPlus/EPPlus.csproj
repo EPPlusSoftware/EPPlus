@@ -889,6 +889,10 @@
 			<Pack>True</Pack>
 			<PackagePath></PackagePath>
 		</None>
+		<None Include="THIRD_PARTY_LICENSES.txt">
+			<Pack>True</Pack>
+			<PackagePath></PackagePath>
+		</None>
 	</ItemGroup>
 	<ItemGroup>
 		<None Update="readme.md">

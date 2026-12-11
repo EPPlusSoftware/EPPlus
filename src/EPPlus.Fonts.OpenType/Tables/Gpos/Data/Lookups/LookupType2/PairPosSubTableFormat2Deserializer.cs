@@ -46,21 +46,36 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType2
             table.Class1Count = _reader.ReadUInt16BigEndian();
             table.Class2Count = _reader.ReadUInt16BigEndian();
 
-            // Read class matrix
+            // Validate the matrix size before allocating it. A malformed font can otherwise
+            // make us allocate billions of records from a few bytes of input.
+            long recordCount = (long)table.Class1Count * table.Class2Count;
+            if (recordCount > 0)
+            {
+                int recordSize = ValueRecord.GetSize(table.ValueFormat1) + ValueRecord.GetSize(table.ValueFormat2);
+
+                // Both value formats empty: the matrix carries no adjustments at all.
+                if (recordSize == 0)
+                    return null;
+
+                // The matrix data must fit in the remaining bytes of the font.
+                long remaining = _reader.BaseStream.Length - _reader.BaseStream.Position;
+                if (recordCount * recordSize > remaining)
+                    return null;
+            }
+
+            // Read class matrix. Cells with equal values share one PairValueRecord: the matrix has
+            // one cell per class pair, but only a few distinct values (most cells are zero).
             table.ClassMatrix = new PairValueRecord[table.Class1Count, table.Class2Count];
+            var pool = new ValueRecordPool();
 
             for (int i = 0; i < table.Class1Count; i++)
             {
                 for (int j = 0; j < table.Class2Count; j++)
                 {
-                    var value1 = ValueRecord.Read(_reader, table.ValueFormat1);
-                    var value2 = ValueRecord.Read(_reader, table.ValueFormat2);
+                    var value1 = pool.Read(_reader, table.ValueFormat1);
+                    var value2 = pool.Read(_reader, table.ValueFormat2);
 
-                    table.ClassMatrix[i, j] = new PairValueRecord
-                    {
-                        Value1 = value1,
-                        Value2 = value2
-                    };
+                    table.ClassMatrix[i, j] = pool.GetPair(value1, value2);
                 }
             }
 

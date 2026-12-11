@@ -461,10 +461,10 @@ namespace OfficeOpenXml.Export.PdfExport
             List<PdfRange> ranges = new List<PdfRange>();
             if (worksheet.Names.ContainsKey("_xlnm.Print_Area"))
             {
-                for (int i = 0; i < worksheet.Names["_xlnm.Print_Area"].Addresses.Count; i++)
+                var printArea = worksheet.Names["_xlnm.Print_Area"];
+                foreach (var address in printArea.GetAllAddresses())
                 {
-                    var range = worksheet.Cells[worksheet.Names["_xlnm.Print_Area"].Addresses[i].Address];
-                    ranges.Add(new PdfRange(range, false));
+                    ranges.Add(new PdfRange(worksheet.Cells[address.Address], false));
                 }
             }
             else
@@ -537,15 +537,23 @@ namespace OfficeOpenXml.Export.PdfExport
             //Check PdfPageSettings overrides
             if (pageSettings.RowsToRepeatAtTop != null)
             {
-                ExcelAddressBase repeatRows = new ExcelAddressBase(pageSettings.RowsToRepeatAtTop);
-                pdfSheet.PrintTitleRowFrom = repeatRows._fromRow;
-                pdfSheet.PrintTitleRowTo = repeatRows._toRow;
+                try
+                {
+                    var repeatRows = new ExcelAddressBase(pageSettings.RowsToRepeatAtTop);
+                    pdfSheet.PrintTitleRowFrom = repeatRows._fromRow;
+                    pdfSheet.PrintTitleRowTo = repeatRows._toRow;
+                }
+                catch {}
             }
             if (pageSettings.ColumnsToRepeatAtLeft != null)
             {
-                ExcelAddressBase repeatCols = new ExcelAddressBase(pageSettings.ColumnsToRepeatAtLeft);
-                pdfSheet.PrintTitleColFrom = repeatCols._fromCol;
-                pdfSheet.PrintTitleColTo = repeatCols._toCol;
+                try
+                {
+                    var repeatCols = new ExcelAddressBase(pageSettings.ColumnsToRepeatAtLeft);
+                    pdfSheet.PrintTitleColFrom = repeatCols._fromCol;
+                    pdfSheet.PrintTitleColTo = repeatCols._toCol;
+                }
+                catch {}
             }
             foreach (var range in pdfSheet.Ranges)
                 MarkPrintTitleCells(pdfSheet, range);
@@ -595,6 +603,7 @@ namespace OfficeOpenXml.Export.PdfExport
                 var cnPageSettings = new PdfRenderSettings(pdfSheet.Worksheet.Workbook.RenderContext.FontEngine);
                 cnPageSettings.CommentsAndNotes = CommentsAndNotes.None;
                 cnPageSettings.ShowHeadings = false;
+                cnPageSettings.ExportTime = pageSettings.ExportTime;
                 pdfSheet.CommentsAndNotesSheet = PdfCommentsAndNotes.CreateCommentAndNotesPages(pdfSheet.CommentsAndNotesCollections, pdfSheet.Worksheet);
                 // Register immediately, so the sheet is removed even if anything below or later in the build throws.
                 _sheetsWithTemporaryComments.Add(pdfSheet);

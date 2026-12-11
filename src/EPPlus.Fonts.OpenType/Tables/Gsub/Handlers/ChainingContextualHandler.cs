@@ -15,43 +15,12 @@ namespace EPPlus.Fonts.OpenType.Tables.Gsub.Handlers
 
         public void Discover(FontSubsettingContext context, LookupTable lookup, GsubSubsetProcessor processor)
         {
-            foreach (var subTable in lookup.SubTables.OfType<ChainingContextualSubstFormat3>())
-            {
-                // 1. Check if we have a match on the first character (e.g., 'f')
-                // Using the name InputCoverage here as it's most common in format 3
-                if (subTable.InputCoverages != null && subTable.InputCoverages.Count > 0)
-                {
-                    var initialCoverage = subTable.InputCoverages[0];
-
-                    if (AnyGlyphInSubset(initialCoverage, context.IncludedGlyphs))
-                    {
-                        // 2. Loop through records to find linked lookups
-                        foreach (var record in subTable.SubstLookupRecords)
-                        {
-                            int lookupIndex = record.LookupListIndex;
-
-                            // 3. Get the actual LookupTable instance from the original font
-                            // We go through context.OriginalFont to find the correct table in the list
-                            if (lookupIndex >= 0 && lookupIndex < context.OriginalFont.GsubTable.LookupList.Lookups.Count)
-                            {
-                                var targetLookup = context.OriginalFont.GsubTable.LookupList.Lookups[lookupIndex];
-
-                                // 4. Now the argument matches! (context, LookupTable)
-                                processor.DiscoverLookup(context, targetLookup);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        private bool AnyGlyphInSubset(CoverageTable coverage, HashSet<ushort> includedGlyphs)
-        {
-            if (coverage == null) return false;
-            // Get all GIDs that this coverage table includes
-            var coveredGids = coverage.GetCoveredGlyphs();
-            // Check if any of these GIDs exist in our current subset
-            return coveredGids.Any(gid => includedGlyphs.Contains(gid));
+            // Intentionally empty. A chaining contextual lookup substitutes nothing itself; it only
+            // invokes other lookups. GsubSubsetProcessor.Discover runs every lookup in the font in a
+            // fixpoint loop, so the referenced lookups are discovered there anyway. Discovering them
+            // recursively from here added nothing to the result, and with a lookup that references
+            // itself (directly or through an extension lookup) it recursed until the process crashed
+            // with a stack overflow.
         }
 
         public LookupTable Rewrite(FontSubsettingContext context, LookupTable oldLookup)

@@ -9,7 +9,9 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/09/2026         EPPlus Software AB           sfnt version OTTO for CFF outlines, table filter
  *************************************************************************************************/
+using EPPlus.Fonts.OpenType.Tables;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,11 +22,23 @@ namespace EPPlus.Fonts.OpenType
 
     internal class OpenTypeFontSerializer
     {
+        private const uint SfntVersionTrueType = 0x00010000;
+        private const uint SfntVersionOtto = 0x4F54544F; // 'OTTO', CFF or CFF2 outlines
+
         private readonly OpenTypeFont _font;
+        private readonly HashSet<string> _includedTables;
 
         public OpenTypeFontSerializer(OpenTypeFont font)
+            : this(font, null)
+        {
+        }
+
+        /// <param name="font">The font to serialize.</param>
+        /// <param name="includedTables">The tags of the tables to write, or null to write all tables.</param>
+        public OpenTypeFontSerializer(OpenTypeFont font, HashSet<string> includedTables)
         {
             _font = font ?? throw new ArgumentNullException(nameof(font));
+            _includedTables = includedTables;
         }
 
         public byte[] Serialize()
@@ -32,7 +46,10 @@ namespace EPPlus.Fonts.OpenType
             using (var stream = new MemoryStream())
             using (var writer = new FontsBinaryWriter(stream))
             {
-                var sortedTags = _font.TableRecords.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+                var sortedTags = _font.TableRecords.Keys
+                    .Where(k => _includedTables == null || _includedTables.Contains(k))
+                    .OrderBy(k => k, StringComparer.Ordinal)
+                    .ToList();
                 int numTables = sortedTags.Count;
 
                 // 1. First pass: serialize all tables to get their actual bytes
@@ -103,7 +120,8 @@ namespace EPPlus.Fonts.OpenType
 
         private void WriteSfntHeader(FontsBinaryWriter writer, int numTables)
         {
-            writer.WriteUInt32BigEndian(0x00010000); // sfntVersion for TrueType
+            bool hasCffOutlines = _font.TableRecords.ContainsKey(TableNames.Cff) || _font.TableRecords.ContainsKey(TableNames.Cff2);
+            writer.WriteUInt32BigEndian(hasCffOutlines ? SfntVersionOtto : SfntVersionTrueType);
             writer.WriteUInt16BigEndian((ushort)numTables);
 
             int maxPower2 = 1;

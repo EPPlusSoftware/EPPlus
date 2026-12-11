@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   27/11/2025         EPPlus Software AB           EPPlus 9
+  12/09/2026         EPPlus Software AB           Fonts with CFF outlines as CIDFontType0
  *************************************************************************************************/
 using EPPlus.Export.Pdf.DocumentObjects.Fonts;
 using EPPlus.Export.Pdf.Settings;
@@ -114,7 +115,10 @@ namespace EPPlus.Export.Pdf.Resources
                 fontData.Os2Table.sCapHeight,
                 embedFontStreamObjectNumber,
                 cidSetObjectNumber,
-                version
+                version,
+                // /FontFile2 may only hold a TrueType font program. A font with CFF outlines is
+                // embedded as an OpenType font program in a /FontFile3 stream.
+                fontData.HasCffOutlines ? PdfFontFileType.FontFile3 : PdfFontFileType.FontFile2
             );
         }
 
@@ -161,7 +165,23 @@ namespace EPPlus.Export.Pdf.Resources
             cidSystemInfo.Registry = "Adobe";
             cidSystemInfo.Ordering = "Identity";
             cidSystemInfo.Supplement = 0;
-            return new PdfCIDFont(objectNumber, fontData, Gids, CIDFontSubtype.CIDFontType2, cidSystemInfo, "/Identity", fontDescObjectNumber);
+            // A font with CFF outlines is embedded as an OpenType font program (/FontFile3), which
+            // makes the descendant font a CIDFontType0. /CIDToGIDMap only applies to CIDFontType2.
+            var subtype = fontData.HasCffOutlines ? CIDFontSubtype.CIDFontType0 : CIDFontSubtype.CIDFontType2;
+            return new PdfCIDFont(objectNumber, fontData, Gids, subtype, cidSystemInfo, "/Identity", fontDescObjectNumber);
+        }
+
+        /// <summary>
+        /// The character code written to the content stream for a glyph of this font. With the
+        /// Identity-H encoding the code is the CID: the glyph ID, except for a font with CID-keyed
+        /// CFF outlines, see <see cref="Fonts.OpenType.Tables.Cff.CffTable.GetCid(ushort)"/>.
+        /// </summary>
+        internal static ushort GetCharacterCode(OpenTypeFont font, ushort glyphId)
+        {
+            if (font == null || !font.HasCffOutlines)
+                return glyphId;
+            var cff = font.CffTable;
+            return cff != null ? cff.GetCid(glyphId) : glyphId;
         }
 
         internal PdfType0FontDict GetType0FontDictObject(int objectNumber, int version = 0)
@@ -173,7 +193,14 @@ namespace EPPlus.Export.Pdf.Resources
         internal PdfToUnicodeCMap GetUnicodeCmapObject(int objectNumber, int version = 0)
         {
             unicodeCMapFontObjectNumber = objectNumber;
-            return new PdfToUnicodeCMap(objectNumber, charactermappings);
+            if (fontData == null || !fontData.HasCffOutlines)
+                return new PdfToUnicodeCMap(objectNumber, charactermappings);
+
+            // The ToUnicode CMap maps character codes, which are CIDs for a CID-keyed CFF font.
+            var mappingsByCode = new Dictionary<ushort, string>(charactermappings.Count);
+            foreach (var mapping in charactermappings)
+                mappingsByCode[GetCharacterCode(fontData, mapping.Key)] = mapping.Value;
+            return new PdfToUnicodeCMap(objectNumber, mappingsByCode);
         }
 
         internal PdfFontStream GetEmbeddedFontStreamObject(int objectNumber, int version = 0)
@@ -186,14 +213,11 @@ namespace EPPlus.Export.Pdf.Resources
         {
             if (!fontData.IsSubset || Gids.Count == 0)
                 return null;
-            int maxGid = Gids.Max();
-            int numBytes = (maxGid / 8) + 1;
-            var cidSet = new byte[numBytes];
-            foreach (var gid in Gids)
+            int numGlyphs = fontData.MaxpTable.numGlyphs;
+            var cidSet = new byte[(numGlyphs + 7) / 8];
+            for (int gid = 0; gid < numGlyphs; gid++)
             {
-                int byteIndex = gid / 8;
-                int bitIndex = 7 - (gid % 8);
-                cidSet[byteIndex] |= (byte)(1 << bitIndex);
+                cidSet[gid / 8] |= (byte)(1 << (7 - (gid % 8)));
             }
             cidSetObjectNumber = objectNumber;
             return new PdfCidSet(objectNumber, cidSet, version);

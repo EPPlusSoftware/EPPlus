@@ -38,6 +38,14 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
             }
         }
 
+        /// <summary>
+        /// Longest substitute sequence applied during shaping. Real fonts use at most 8 glyphs
+        /// (measured on 1345 Multiple Substitution subtables in 600 font faces). A longer sequence
+        /// would let one character expand into up to 65535 glyphs, so it is ignored and the glyph
+        /// is left unchanged.
+        /// </summary>
+        internal const int MaxSequenceLength = 32;
+
         private readonly OpenTypeFont _font;
         private readonly GsubTable _gsubTable;
 
@@ -46,7 +54,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
         // FeatureList index lets ApplySubstitutions filter down to what the requested script can
         // actually reach.
         private readonly Dictionary<string, List<IndexedSubtable>> _featureSubtables;
-        private readonly Dictionary<string, HashSet<int>> _activeIndexCache = new Dictionary<string, HashSet<int>>();
+        private readonly Dictionary<ScriptLanguageKey, HashSet<int>> _activeIndexCache = new Dictionary<ScriptLanguageKey, HashSet<int>>();
 
         public MultipleSubstitutionProcessor(OpenTypeFont font)
         {
@@ -108,7 +116,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
             for (int i = 0; i < glyphs.Count; i++)
             {
                 ushort[] sequence = TryGetSequence(glyphs[i].GlyphId, subtablesToApply);
-                if (sequence == null || sequence.Length == 0)
+                if (sequence == null || sequence.Length == 0 || sequence.Length > MaxSequenceLength)
                     continue;
 
                 ShapedGlyph original = glyphs[i];
@@ -147,7 +155,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
 
         private HashSet<int> GetActiveIndices(string script, string language)
         {
-            string cacheKey = (script ?? string.Empty) + "|" + (language ?? string.Empty);
+            var cacheKey = new ScriptLanguageKey(script, language);
 
             if (!_activeIndexCache.TryGetValue(cacheKey, out var indices))
             {
@@ -214,6 +222,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
                 return;
 
             var featureRecords = _gsubTable.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -235,6 +244,9 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Substitutions
                         {
                             foreach (var subtableObj in lookup.SubTables)
                             {
+                                if (++references > ShapingLimits.MaxSubtableReferences)
+                                    return; // Malformed font: see ShapingLimits.
+
                                 var multiSubst = UnwrapMultipleSubstSubtable(subtableObj);
                                 if (multiSubst == null) continue;
 

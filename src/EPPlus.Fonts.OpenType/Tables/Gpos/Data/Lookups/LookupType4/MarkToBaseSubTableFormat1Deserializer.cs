@@ -47,6 +47,11 @@ namespace EPPlus.Fonts.OpenType.Tables.Gpos.Data.Lookups.LookupType4
                 BaseArrayOffset = _reader.ReadUInt16BigEndian()
             };
 
+            // A subtable without mark classes can never attach a mark (every mark's class must be
+            // below MarkClassCount). Skip it instead of allocating BaseCount empty records.
+            if (subtable.MarkClassCount == 0)
+                return null;
+
             // Read MarkCoverage table
             if (subtable.MarkCoverageOffset > 0)
             {

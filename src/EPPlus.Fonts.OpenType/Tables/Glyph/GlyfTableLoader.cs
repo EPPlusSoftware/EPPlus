@@ -9,49 +9,32 @@
   Date               Author                       Change
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
+  12/04/2026         EPPlus Software AB           Glyphs are parsed on first access
  *************************************************************************************************/
 
 
-using EPPlus.Fonts.OpenType.Tables.Glyph.Serialization;
-using System.Collections.Generic;
 using System.Linq;
 
 namespace EPPlus.Fonts.OpenType.Tables.Glyph
 {
+    /// <summary>
+    /// Creates the glyf table without parsing any glyphs. Each glyph is parsed on first access,
+    /// see <see cref="GlyfTable"/>.
+    /// </summary>
     internal class GlyfTableLoader : TableLoader<GlyfTable>
     {
         private readonly uint[] _glyphOffsets;
-        private readonly BoundingRectangle _emptyGlyph;
+        private readonly TableLoaderSettings _settings;
 
         public GlyfTableLoader(TableLoaderSettings settings) : base(settings, TableNames.Glyf)
         {
             _glyphOffsets = TableLoaders.GetLocaTableLoader(settings).Load().Offsets.ToArray();
-            _emptyGlyph = TableLoaders.GetHeadTableLoader(settings).Load().GetDefaultBounds();
             _settings = settings;
         }
 
-
-        private readonly TableLoaderSettings _settings;
-
         protected override GlyfTable LoadInternal()
         {
-            var glyphs = new Glyph[_glyphOffsets.Length];
-            _reader.SetContext("glyf");
-            for (int i = 0; i < _glyphOffsets.Length - 1; i++)
-            {
-                var start = _glyphOffsets[i];
-                var end = _glyphOffsets[i + 1];
-
-                if (start == end)
-                {
-                    continue;
-                }
-
-                _reader.BaseStream.Position = _offset + start;
-                glyphs[i] = GlyphDeserializer.Deserialize(_reader);
-            }
-            _reader.SetContext(string.Empty);
-            return new GlyfTable(_settings) { Glyphs = new List<Glyph>(glyphs) };
+            return new GlyfTable(_settings.TableReaderFactory, _offset, _length, _glyphOffsets);
         }
     }
 }

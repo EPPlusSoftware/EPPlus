@@ -4,8 +4,10 @@ using EPPlus.Fonts.OpenType.Tests;
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Text.RegularExpressions;
 
+namespace EPPlus.Fonts.OpenType.Tests.Subsetting;
+
 [TestClass]
-public class DocumentFontSubsetBuilderTagTests : FontTestBase   // adjust to your base class
+public class DocumentFontSubsetBuilderTagTests : FontTestBase
 {
     private static readonly Regex TaggedName = new Regex("^[A-Z]{6}\\+.+$");
 

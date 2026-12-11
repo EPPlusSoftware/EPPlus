@@ -8,6 +8,10 @@
   Date               Author                       Change
  *************************************************************************************************
   01/20/2025         EPPlus Software AB           Initial implementation
+  12/04/2026         EPPlus Software AB           Lookups cached per feature, copy glyphs only on substitution
+  12/04/2026         EPPlus Software AB           Positions skipped when no rule's first input glyph matches
+  12/07/2026         EPPlus Software AB           Ligature CharCount is the sum of its components'
+                                                  CharCount; FontId kept on substituted glyphs
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables;
 using EPPlus.Fonts.OpenType.Tables.Common.Layout.Lookups;
@@ -26,6 +30,27 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         private readonly OpenTypeFont _font;
         private readonly SingleSubstitutionProcessor _singleSubstProcessor;
         private readonly LigatureProcessor _ligatureProcessor;
+
+        // Feature tag + script + language -> the Type 6 lookups to apply. The result only depends
+        // on the font, so it is resolved once instead of on every Shape call (which walked every
+        // FeatureRecord and built a new list and HashSet each time).
+        private readonly Dictionary<ScriptLanguageKey, List<LookupTable>> _lookupCache =
+            new Dictionary<ScriptLanguageKey, List<LookupTable>>();
+
+        // Per lookup: its Format 3 rules, and the glyphs any of them accepts as first input glyph.
+        private readonly Dictionary<LookupTable, PreparedLookup> _preparedLookups =
+            new Dictionary<LookupTable, PreparedLookup>();
+
+        private sealed class PreparedLookup
+        {
+            internal ChainingContextualSubstFormat3[] Rules;
+
+            // True for every glyph id that is in the first input coverage of at least one rule.
+            // A rule can only match at a position whose glyph is in its first input coverage, so
+            // positions outside this set are skipped without trying any rule. Null when the set
+            // could not be built; every position is then tried.
+            internal bool[] FirstInput;
+        }
 
         public ChainingContextualProcessor(
             OpenTypeFont font,
@@ -57,7 +82,12 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                 return glyphs;
 
             // Find all Type 6 lookups for this feature
-            var contextualLookups = FindContextualLookupsForFeature(gsub, featureTag, script, language);
+            var cacheKey = new ScriptLanguageKey(featureTag, script, language);
+            if (!_lookupCache.TryGetValue(cacheKey, out var contextualLookups))
+            {
+                contextualLookups = FindContextualLookupsForFeature(gsub, featureTag, script, language);
+                _lookupCache[cacheKey] = contextualLookups;
+            }
             if (contextualLookups.Count == 0)
                 return glyphs;
 
@@ -76,13 +106,14 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         /// legitimately share a tag (one per script); the ScriptList/LangSys lookup is what tells
         /// them apart, since the tag alone does not.
         /// </summary>
-        private List<LookupTable> FindContextualLookupsForFeature(
+        internal static List<LookupTable> FindContextualLookupsForFeature(
             GsubTable gsub, string featureTag, string script, string language)
         {
             var lookups = new List<LookupTable>();
 
             var activeIndices = ScriptFeatureResolver.GetActiveFeatureIndices(gsub.ScriptList, script, language);
             var featureRecords = gsub.FeatureList.FeatureRecords;
+            int references = 0;
 
             for (int featureIndex = 0; featureIndex < featureRecords.Count; featureIndex++)
             {
@@ -103,6 +134,15 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                     if (lookupIndex < gsub.LookupList.Lookups.Count)
                     {
                         var lookup = gsub.LookupList.Lookups[lookupIndex];
+
+                        // The subtables of Type 6 and 7 lookups are examined here or when the
+                        // lookup is applied, so count them.
+                        if (lookup.LookupType == 6 || lookup.LookupType == 7)
+                        {
+                            references += System.Math.Max(1, lookup.SubTables?.Count ?? 0);
+                            if (references > ShapingLimits.MaxSubtableReferences)
+                                return lookups; // Malformed font: see ShapingLimits.
+                        }
 
                         // Only Type 6 (Chaining Contextual) or Type 7 (Extension wrapping Type 6)
                         if (lookup.LookupType == 6)
@@ -130,46 +170,50 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
         }
 
         /// <summary>
-        /// Applies a single chaining contextual lookup to the glyph sequence.
+        /// Applies a single chaining contextual lookup to the glyph sequence. Returns
+        /// <paramref name="glyphs"/> itself when nothing matched; the list is copied only before
+        /// the first substitution, so the input list is never modified.
         /// </summary>
         private List<ShapedGlyph> ApplyContextualLookup(List<ShapedGlyph> glyphs, LookupTable lookup)
         {
-            var result = new List<ShapedGlyph>(glyphs);
+            var prepared = GetPreparedLookup(lookup);
+            if (prepared.Rules.Length == 0)
+                return glyphs;
+
+            var firstInput = prepared.FirstInput;
+            var result = glyphs;
             int i = 0;
 
             while (i < result.Count)
             {
+                if (firstInput != null)
+                {
+                    ushort glyphId = result[i].GlyphId;
+                    if (glyphId >= firstInput.Length || !firstInput[glyphId])
+                    {
+                        i++;
+                        continue;
+                    }
+                }
+
                 bool substituted = false;
 
-                // Try each subtable
-                foreach (var subtable in lookup.SubTables)
+                // Try each rule
+                foreach (var contextual in prepared.Rules)
                 {
-                    ChainingContextualSubstFormat3 contextual = null;
-
-                    if (subtable is ChainingContextualSubstFormat3 format3)
+                    // Try to match and apply contextual rule at position i
+                    if (TryApplyContextualRule(result, i, contextual, out var newGlyphs, out int glyphsConsumed))
                     {
-                        contextual = format3;
-                    }
-                    else if (subtable is ExtensionSubstSubTable ext &&
-                             ext.ExtendedSubTable is ChainingContextualSubstFormat3 extFormat3)
-                    {
-                        contextual = extFormat3;
-                    }
+                        // Replace glyphs at position i with the result
+                        if (ReferenceEquals(result, glyphs))
+                            result = new List<ShapedGlyph>(glyphs);
+                        result.RemoveRange(i, glyphsConsumed);
+                        result.InsertRange(i, newGlyphs);
 
-                    if (contextual != null)
-                    {
-                        // Try to match and apply contextual rule at position i
-                        if (TryApplyContextualRule(result, i, contextual, out var newGlyphs, out int glyphsConsumed))
-                        {
-                            // Replace glyphs at position i with the result
-                            result.RemoveRange(i, glyphsConsumed);
-                            result.InsertRange(i, newGlyphs);
-
-                            // Move past the substituted sequence
-                            i += newGlyphs.Count;
-                            substituted = true;
-                            break;
-                        }
+                        // Move past the substituted sequence
+                        i += newGlyphs.Count;
+                        substituted = true;
+                        break;
                     }
                 }
 
@@ -180,6 +224,68 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
             }
 
             return result;
+        }
+
+        private PreparedLookup GetPreparedLookup(LookupTable lookup)
+        {
+            if (_preparedLookups.TryGetValue(lookup, out var prepared))
+                return prepared;
+
+            var rules = new List<ChainingContextualSubstFormat3>();
+            foreach (var subtable in lookup.SubTables)
+            {
+                if (subtable is ChainingContextualSubstFormat3 format3)
+                {
+                    rules.Add(format3);
+                }
+                else if (subtable is ExtensionSubstSubTable ext &&
+                         ext.ExtendedSubTable is ChainingContextualSubstFormat3 extFormat3)
+                {
+                    rules.Add(extFormat3);
+                }
+            }
+
+            prepared = new PreparedLookup
+            {
+                Rules = rules.ToArray(),
+                FirstInput = BuildFirstInputSet(rules)
+            };
+            _preparedLookups[lookup] = prepared;
+            return prepared;
+        }
+
+        private static bool[] BuildFirstInputSet(List<ChainingContextualSubstFormat3> rules)
+        {
+            var covered = new List<ushort[]>(rules.Count);
+            int maxGlyphId = -1;
+            foreach (var rule in rules)
+            {
+                // A rule without input glyphs never matches (see TryApplyContextualRule).
+                if (rule.InputCoverages == null || rule.InputCoverages.Count == 0)
+                    continue;
+
+                var coverage = rule.InputCoverages[0];
+                if (coverage == null)
+                    return null;
+
+                var glyphIds = coverage.GetCoveredGlyphs();
+                covered.Add(glyphIds);
+                foreach (var glyphId in glyphIds)
+                {
+                    if (glyphId > maxGlyphId)
+                        maxGlyphId = glyphId;
+                }
+            }
+
+            var set = new bool[maxGlyphId + 1];
+            foreach (var glyphIds in covered)
+            {
+                foreach (var glyphId in glyphIds)
+                {
+                    set[glyphId] = true;
+                }
+            }
+            return set;
         }
 
         /// <summary>
@@ -386,7 +492,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                         {
                             // Create ligature
                             var result = new List<ShapedGlyph>(glyphs);
-                            var ligatureGlyph = CreateLigatureGlyph(glyphs, position, (byte)componentCount, ligature.LigatureGlyph);
+                            var ligatureGlyph = CreateLigatureGlyph(glyphs, position, componentCount, ligature.LigatureGlyph);
 
                             result.RemoveRange(position, componentCount);
                             result.Insert(position, ligatureGlyph);
@@ -413,14 +519,15 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                 XOffset = 0,
                 YOffset = 0,
                 ClusterIndex = original.ClusterIndex,
-                CharCount = original.CharCount
+                CharCount = original.CharCount,
+                FontId = original.FontId
             };
         }
 
         private ShapedGlyph CreateLigatureGlyph(
             List<ShapedGlyph> glyphs,
             int startIndex,
-            byte componentCount,
+            int componentCount,
             ushort ligatureGlyphId)
         {
             var baseAdvance = (short)_font.HmtxTable.GetAdvanceWidth(ligatureGlyphId);
@@ -435,7 +542,8 @@ namespace EPPlus.Fonts.OpenType.TextShaping.Contextual
                 XOffset = 0,
                 YOffset = 0,
                 ClusterIndex = clusterIndex,
-                CharCount = componentCount
+                CharCount = LigatureProcessor.SumCharCount(glyphs, startIndex, componentCount),
+                FontId = glyphs[startIndex].FontId
             };
         }
     }
