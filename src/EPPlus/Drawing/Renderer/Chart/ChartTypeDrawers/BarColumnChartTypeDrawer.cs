@@ -271,9 +271,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 else
 
                 {
-                    if (isColumn)
+                    if (isColumn || baseUnit.HasValue)
                     {
-                        x = ConvertUtil.GetValueDouble(catValues[i], false, true);
+                        //A date axis places each value by its own date, so the value and the date must have the same index.
+                        x = i < catValues.Count ? ConvertUtil.GetValueDouble(catValues[i], false, true) : 0;
                     }
                     else
                     {
@@ -292,13 +293,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 var y = ConvertUtil.GetValueDouble(valValues[i], false, false);
                 
                 var rect = new RectRenderItem(ChartRenderer.Plotarea.Rectangle);
-                var yPos = valAx.GetPositionInPlotarea(y);
+                var yPos = GetValuePosition(valAx, y);
                 double xPos;
                 if (isColumn)
                 {
                     if(baseUnit.HasValue) //Date axis should handle month or year slots.
                     {
                         var slot = ToBaseIndex(x, baseUnit.Value) - baseMin;
+                        if (catAx.Axis.Orientation == eAxisOrientation.MaxMin)
+                        {
+                            slot = (int)slotSize - 1 - slot;  //The first date is to the right.
+                        }
                         var slotLeft = slot * slotWidth;
                         xPos = slotLeft;
                     }
@@ -327,6 +332,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     if (baseUnit.HasValue) //Date axis should handle month or year slots.
                     {
                         var slot = ToBaseIndex(x, baseUnit.Value) - baseMin;
+                        if (catAx.Axis.Orientation == eAxisOrientation.MinMax)
+                        {
+                            slot = (int)slotSize - 1 - slot;  //The vertical axis starts at the bottom, so the first date is in the bottom slot.
+                        }
                         var slotLeft = slot * slotWidth;
                         xPos = slotLeft + halfGap + (seriesCount - position - 1) * barWidth * step;
 
@@ -351,7 +360,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     //Stacked
                     var pAxisEnd = GetPrevY(y, position, valSeries, i);
                     //var pAxisEnd = ConvertUtil.GetValueDouble(pYValues[i]);
-                    var yPrevPos = valAx.GetPositionInPlotarea(pAxisEnd, false);
+                    var yPrevPos = GetValuePosition(valAx, pAxisEnd);
                     if (isColumn)
                     {
                         if (y < 0)
@@ -492,6 +501,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 ix--;
             }
             return 0;
+        }
+
+        /// <summary>
+        /// The position of a value on the value axis. A value outside the axis min and max is placed at the nearest end,
+        /// so the bar is cut off at the edge of the plot area (or gets no width), as in Excel, instead of getting a NaN position.
+        /// </summary>
+        private static double GetValuePosition(ChartAxisRenderer valAx, double value)
+        {
+            if (double.IsNaN(value)) return value;
+            if (value < valAx.Min) value = valAx.Min;
+            else if (value > valAx.Max) value = valAx.Max;
+            return valAx.GetPositionInPlotarea(value, false);
         }
 
         static int ToBaseIndex(double oaDate, eTimeUnit baseUnit)

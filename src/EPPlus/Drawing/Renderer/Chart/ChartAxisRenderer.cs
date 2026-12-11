@@ -89,7 +89,8 @@ namespace EPPlusImageRenderer.Svg
 
             IsCount = isCount;
             IsNumeric = isNumeric;
-            IsDateAutoAxis = isDate && isCount == false;
+            //Excel scales a value axis by number, even if it has a date format. The format only affects the labels.
+            IsDateAutoAxis = isDate && isCount == false && ax.AxisType != eAxisType.Val;
             _isMulti = isMulti;
 
             if (sc.Chart.Series.Count == 0)
@@ -1846,7 +1847,19 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                if (Axis.AxisType == eAxisType.Cat || Axis.AxisType == eAxisType.Date)
+                if (IsDateSlotAxis && Values != null && i < Values.Count)
+                {
+                    //A date axis has one slot per base unit (day, month or year). The label is centered on the slot of its date, as in Excel,
+                    //not spread out evenly, since the labels are a major unit apart and the first label is in the first slot.
+                    var v = ConvertUtil.GetValueDouble(Values[i]);
+                    var center = GetDateSlotPosition(v, Rectangle.Height, false);
+                    if (Axis.Orientation == eAxisOrientation.MinMax)
+                    {
+                        center = Rectangle.Height - center;  //The first date is at the bottom.
+                    }
+                    return center - height / 2;
+                }
+                else if (Axis.AxisType == eAxisType.Cat || Axis.AxisType == eAxisType.Date)
                 {
                     var majorHeight = Rectangle.Height / count;
                     //Slot index counted from the top: normally category 0 is at the bottom, reversed (MaxMin) at the top.
@@ -2517,7 +2530,8 @@ namespace EPPlusImageRenderer.Svg
             {
                 AdjustminMaxFromChartObjects(ax, ref min, ref max);
             }
-            if (IsDateAutoAxis || ax.IsDate)
+            //A value axis with a date format is scaled as numbers, as in Excel. Only category and date axes get a date scale.
+            if ((IsDateAutoAxis || ax.IsDate) && ax.AxisType != eAxisType.Val)
             {
                 AxisScale res;
                 if (ax.IsVertical)
@@ -2526,14 +2540,7 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    if (ax.AxisType == eAxisType.Val)
-                    {
-                        res = DateAxisScaleCalculator.Calculate(min ?? 0D, max ?? 0D, options);
-                    }
-                    else
-                    {
-                        res = DateAxisScaleCalculator.CalculateByWidthAllowDiagonal(_values, min ?? 0D, max ?? 0D, shaper, fontSize, options);
-                    }
+                    res = DateAxisScaleCalculator.CalculateByWidthAllowDiagonal(_values, min ?? 0D, max ?? 0D, shaper, fontSize, options);
                 }
 
                 orientation = res.TextOrientation;
