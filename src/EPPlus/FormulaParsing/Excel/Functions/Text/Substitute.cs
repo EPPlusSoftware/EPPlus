@@ -38,16 +38,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             var text = ArgToString(arguments, 0);
             var find = ArgToString(arguments, 1);
             var replaceWith = ArgToString(arguments, 2);
-            if (string.IsNullOrEmpty(text)) return CreateResult(text, DataType.String);
             if(arguments.Count > 3)
             {
                 var instanceNumber = ArgToInt(arguments, 3, out ExcelErrorValue e1);
                 if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
+                if (instanceNumber < 1) return CompileResult.GetErrorResult(eErrorType.Value);
+                if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(find)) return CreateResult(text, DataType.String);
                 var result = ReplaceFirst(text, find, replaceWith, instanceNumber);
                 return CreateResult(result, DataType.String);
             }
             else
             {
+                if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(find)) return CreateResult(text, DataType.String);
                 var result = text.Replace(find, replaceWith);
                 return CreateResult(result, DataType.String);
             }

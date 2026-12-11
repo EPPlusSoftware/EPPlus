@@ -32,10 +32,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var arg = ArgToString(arguments, 0);
-            if (!IsString(arg, allowNullOrEmpty: false)) return CreateResult(ExcelErrorValue.Values.Value, DataType.ExcelError);
-            var firstChar = arg.Substring(0, 1);
-            var bytes = Encoding.UTF32.GetBytes(firstChar);
-            var code = BitConverter.ToInt32(bytes, 0);
+            if (!IsString(arg, allowNullOrEmpty: false)) return CompileResult.GetErrorResult(eErrorType.Value);
+            int code;
+            if (char.IsHighSurrogate(arg[0]) && arg.Length > 1 && char.IsLowSurrogate(arg[1]))
+            {
+                code = char.ConvertToUtf32(arg[0], arg[1]);
+            }
+            else
+            {
+                code = arg[0];
+            }
             return CreateResult(code, DataType.Integer);
         }
     }

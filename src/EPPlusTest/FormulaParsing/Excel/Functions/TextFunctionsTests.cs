@@ -495,5 +495,45 @@ namespace EPPlusTest.Excel.Functions.Text
             }
             Thread.CurrentThread.CurrentCulture = cc;
         }
+
+        [TestMethod]
+        public void FindWithEmptyFindTextShouldReturnStartNum()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "FIND(\"\",\"abc\",3)";
+                sheet.Cells["A2"].Formula = "FIND(\"\",\"abc\")";
+                sheet.Cells["A3"].Formula = "FIND(\"b\",\"abc\")";
+                sheet.Cells["A4"].Formula = "FIND(\"\",\"abc\",5)";
+                sheet.Calculate();
+                Assert.AreEqual(3d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(2d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A4"].Value);
+            }
+        }
+
+        [TestMethod]
+        public void UnicharAndUnicodeShouldHandleAllCodePoints()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "UNICHAR(40000)";
+                sheet.Cells["A2"].Formula = "ISERROR(UNICHAR(1114112))";
+                sheet.Cells["A3"].Formula = "UNICHAR(0)";
+                sheet.Cells["A4"].Formula = "UNICODE(UNICHAR(128512))";
+                sheet.Cells["A5"].Formula = "UNICODE(\"A\")";
+                sheet.Calculate();
+                Assert.AreEqual("\u9C40", sheet.Cells["A1"].Value);
+                Assert.AreEqual(true, sheet.Cells["A2"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A3"].Value);
+                Assert.AreEqual(128512d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(65d, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+            }
+        }
     }
 }
