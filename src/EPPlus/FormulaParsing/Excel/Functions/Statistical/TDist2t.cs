@@ -50,7 +50,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 return CreateResult(eErrorType.Num);
             }
 
-            var result = 2 * (1 - StudenttHelper.CumulativeDistributionFunction(x, degreesOfFreedom));
+            var result = 2 * StudenttHelper.RightTailedDistribution(x, degreesOfFreedom);
 
             return CreateResult(result, DataType.Decimal);
         }
