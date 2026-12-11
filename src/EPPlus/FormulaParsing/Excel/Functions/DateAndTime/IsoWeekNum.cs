@@ -44,7 +44,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
         /// </summary>
         /// <param name="fromDate"></param>
         /// <returns></returns>
-        private int WeekNumber(DateTime fromDate)
+        internal static int WeekNumber(DateTime fromDate)
         {
             // Get jan 1st of the year
             var startOfYear = fromDate.AddDays(-fromDate.Day + 1).AddMonths(-fromDate.Month + 1);

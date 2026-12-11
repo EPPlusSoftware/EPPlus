@@ -64,7 +64,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
             {
                 result = calculator.ReduceWorkdaysWithHolidays(result, arguments[3]);
             }
-            return new CompileResult(result.NumberOfWorkdays, DataType.Integer);
+            //Excel returns a negative number of workdays when the start date is after the end date.
+            var numberOfWorkdays = startDate > endDate ? -result.NumberOfWorkdays : result.NumberOfWorkdays;
+            return new CompileResult(numberOfWorkdays, DataType.Integer);
         }
     }
 }

@@ -156,5 +156,22 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
             }
             Thread.CurrentThread.CurrentCulture = culture;
         }
+
+        [TestMethod]
+        public void DateDifYmShouldCountMonthEndingOnSameDay()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "DATEDIF(DATE(1990,2,15),DATE(1993,9,15),\"ym\")";
+                sheet.Cells["A2"].Formula = "DATEDIF(DATE(1990,2,15),DATE(1993,9,14),\"ym\")";
+                sheet.Cells["A3"].Formula = "DATEDIF(DATE(1990,2,15),DATE(1993,2,14),\"ym\")";
+                sheet.Calculate();
+                Assert.AreEqual(7d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(6d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(11d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+            }
+        }
     }
 }
