@@ -83,7 +83,8 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 sheet.Cells["A1"].Formula = "T.INV.2T(0.12,9.678)";
                 sheet.Calculate();
                 var result = System.Math.Round((double)sheet.Cells["A1"].Value, 7);
-                Assert.AreEqual(1.7175789, result);
+                // Excel returns 1.71757897085778.
+                Assert.AreEqual(1.717579, result);
             }
         }
 

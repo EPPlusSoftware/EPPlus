@@ -75,5 +75,19 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
             }
         }
 
+        [TestMethod]
+        public void TDist2tShouldHaveDoublePrecision()
+        {
+            // Issue #2643. Expected values are from Excel.
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "T.DIST.2T(1.959999998,60)";
+                sheet.Cells["A2"].Formula = "T.DIST.2T(3.2,120)";
+                sheet.Calculate();
+                Assert.AreEqual(0.054644929975920957, System.Convert.ToDouble(sheet.Cells["A1"].Value), System.Math.Abs(0.054644929975920957) * 1E-12);
+                Assert.AreEqual(0.0017585699238892927, System.Convert.ToDouble(sheet.Cells["A2"].Value), System.Math.Abs(0.0017585699238892927) * 1E-12);
+            }
+        }
     }
 }
