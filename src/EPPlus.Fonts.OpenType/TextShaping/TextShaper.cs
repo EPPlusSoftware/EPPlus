@@ -13,6 +13,7 @@
   02/05/2026         EPPlus Software AB           Added IFontProvider support for fallback fonts
   03/20/2026         EPPlus Software AB           ResetFontTracking made private, called automatically
   12/07/2026         EPPlus Software AB           GSUB per font run, keeping mixed-font text in order
+  12/09/2026         EPPlus Software AB           Emoji sequence parts follow the font of their base glyph
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.TextShaping.Kerning;
 using EPPlus.Fonts.OpenType.TextShaping.Positioning;
@@ -32,6 +33,10 @@ namespace EPPlus.Fonts.OpenType.TextShaping
         private readonly SingleAdjustmentProvider _singleAdjustmentProvider;
         private readonly GsubPipeline _primaryGsub;
         private readonly IFontProvider _fontProvider;
+
+        // The provider's emoji font, for the parts of an emoji sequence that are not emoji on
+        // their own (U+20E3). Null when the provider has no emoji font to offer.
+        private readonly IEmojiFontProvider _emojiFontProvider;
 
         // GSUB pipelines for fallback fonts, created the first time a font contributes a run of
         // glyphs. The shaper is not thread-safe (OpenTypeFonts.GetTextShaper hands out one per
@@ -87,6 +92,7 @@ namespace EPPlus.Fonts.OpenType.TextShaping
             var gposTable = fontProvider.PrimaryFont.GposTable;  // Force load now - thread-safe via TableLoader
 
             _fontProvider = fontProvider;
+            _emojiFontProvider = fontProvider as IEmojiFontProvider;
             _primaryFont = fontProvider.PrimaryFont;
 
             // Initialize processors with primary font
@@ -306,10 +312,17 @@ namespace EPPlus.Fonts.OpenType.TextShaping
         /// Maps characters to glyphs using the cmap table.
         /// CORRECTLY handles surrogate pairs for emoji and supplementary plane characters.
         /// Supports multi-font fallback via IFontProvider.
+        ///
+        /// A character that attaches to the preceding one in an emoji sequence (see
+        /// <see cref="IsClusterExtender"/>) is looked up in the font of the preceding glyph first,
+        /// so that a whole sequence lands in one font and that font's GSUB can join it. One of
+        /// them that no font can show, and that is invisible by definition, is folded into the
+        /// preceding glyph instead of becoming a .notdef box.
         /// </summary>
         private List<ShapedGlyph> MapToGlyphs(string text)
         {
             var glyphs = new List<ShapedGlyph>(text.Length);
+            OpenTypeFont previousFont = null;
 
             int i = 0;
             while (i < text.Length)
@@ -318,10 +331,26 @@ namespace EPPlus.Fonts.OpenType.TextShaping
                 int charCount;
                 DecodeCodePoint(text, i, out codePoint, out charCount);
 
-                // Use font provider to find glyph (with fallback support)
                 OpenTypeFont font;
                 ushort glyphId;
-                _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+                if (previousFont != null && IsClusterExtender(codePoint))
+                {
+                    if (!TryGetClusterExtenderGlyph(codePoint, previousFont, out font, out glyphId))
+                    {
+                        if (IsInvisibleClusterExtender(codePoint) && TryFoldIntoPrevious(glyphs, charCount))
+                        {
+                            i += charCount;
+                            continue;
+                        }
+
+                        _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+                    }
+                }
+                else
+                {
+                    // Use font provider to find glyph (with fallback support)
+                    _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+                }
 
                 // Unicode Variation Sequence lookahead: if the next code point is a variation
                 // selector, check whether (codePoint, selector) is a registered sequence in the
@@ -371,10 +400,77 @@ namespace EPPlus.Fonts.OpenType.TextShaping
                     FontId = fontId  // Track which font this glyph comes from
                 });
 
+                previousFont = font;
                 i += charCount;
             }
 
             return glyphs;
+        }
+
+        /// <summary>
+        /// Finds the glyph for a cluster extender in the font of the glyph it attaches to, or,
+        /// for one that is visible on its own, in the provider's emoji font.
+        /// </summary>
+        private bool TryGetClusterExtenderGlyph(uint codePoint, OpenTypeFont previousFont, out OpenTypeFont font, out ushort glyphId)
+        {
+            if (previousFont.CmapTable.TryGetGlyphId(codePoint, out glyphId) && glyphId != 0)
+            {
+                font = previousFont;
+                return true;
+            }
+
+            // An invisible extender is not worth a switch to the emoji font: it would draw
+            // nothing there either, and would split the run of the preceding font.
+            if (_emojiFontProvider != null
+                && !IsInvisibleClusterExtender(codePoint)
+                && _emojiFontProvider.TryGetEmojiGlyph(codePoint, out font, out glyphId))
+            {
+                return true;
+            }
+
+            font = null;
+            glyphId = 0;
+            return false;
+        }
+
+        /// <summary>
+        /// Adds the characters of an invisible extender to the preceding glyph's cluster, so they
+        /// are accounted for without a glyph of their own. Fails when the preceding glyph cannot
+        /// take more characters.
+        /// </summary>
+        private static bool TryFoldIntoPrevious(List<ShapedGlyph> glyphs, int charCount)
+        {
+            var last = glyphs.Count - 1;
+            var previous = glyphs[last];
+            if (previous.CharCount + charCount > byte.MaxValue)
+                return false;
+
+            previous.CharCount = (byte)(previous.CharCount + charCount);
+            glyphs[last] = previous;
+            return true;
+        }
+
+        /// <summary>
+        /// True if <paramref name="codePoint"/> attaches to the preceding character in an emoji
+        /// sequence: zero width joiner, variation selectors, skin tone modifiers, the combining
+        /// enclosing keycap and tag characters.
+        /// </summary>
+        private static bool IsClusterExtender(uint codePoint)
+        {
+            return IsInvisibleClusterExtender(codePoint)
+                || (codePoint >= 0x1F3FB && codePoint <= 0x1F3FF)   // Skin tone modifiers
+                || codePoint == 0x20E3;                             // Combining enclosing keycap
+        }
+
+        /// <summary>
+        /// True for the cluster extenders that are default ignorable in Unicode, and so never
+        /// drawn when no font gives them a glyph: zero width joiner, variation selectors and tags.
+        /// </summary>
+        private static bool IsInvisibleClusterExtender(uint codePoint)
+        {
+            return codePoint == 0x200D                                  // Zero width joiner
+                || IsVariationSelector(codePoint)
+                || (codePoint >= 0xE0020 && codePoint <= 0xE007F);      // Tags
         }
 
         /// <summary>
