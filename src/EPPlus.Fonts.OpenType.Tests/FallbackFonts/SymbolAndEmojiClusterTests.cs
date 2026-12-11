@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   12/09/2026         EPPlus Software AB           Symbol fallback and emoji sequences in a text font
+  12/11/2026         EPPlus Software AB           Emoji sequences in vertical shaping
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.TextShaping;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -299,6 +300,84 @@ namespace EPPlus.Fonts.OpenType.Tests.FallbackFonts
 
         #endregion
 
+        #region Vertical
+
+        [TestMethod]
+        [DataRow(FamilyZwj)]
+        [DataRow(SwedishFlag)]
+        [DataRow(RedHeart)]
+        [DataRow(ScotlandFlag)]
+        [DataRow(ThumbsUpMediumSkin)]
+        public void ShapeVertical_EmojiSequence_AllPartsFromEmojiFont(string sequence)
+        {
+            // The vertical pipeline has no GSUB, so nothing is joined, but every part must reach
+            // the emoji font instead of becoming .notdef in Roboto.
+            var text = "x" + sequence + "y";
+            var shaped = _shaper.ShapeVertical(text);
+            var fonts = _shaper.GetUsedFonts().ToList();
+            var glyphs = shaped.Glyphs;
+            var description = DescribeVertical(glyphs);
+
+            Assert.IsFalse(glyphs.Any(g => g.GlyphId == 0), "No glyph may be .notdef: " + description);
+            AssertCoversTextInOrder(text, glyphs.Select(g => (g.ClusterIndex, g.CharCount)), description);
+            Assert.AreEqual(0, glyphs[0].FontId);
+            Assert.AreEqual(0, glyphs[glyphs.Length - 1].FontId);
+            foreach (var g in glyphs.Skip(1).Take(glyphs.Length - 2))
+            {
+                AssertIsNotoEmoji(fonts[g.FontId], "Every part of the sequence must come from Noto Emoji: " + description);
+            }
+        }
+
+        [TestMethod]
+        public void ShapeVertical_KeycapWithBaseInPrimary_SelectorFoldedIntoDigit()
+        {
+            var text = "x" + KeycapOne + "y";
+            var shaped = _shaper.ShapeVertical(text);
+            var fonts = _shaper.GetUsedFonts().ToList();
+            var glyphs = shaped.Glyphs;
+            var description = DescribeVertical(glyphs);
+
+            Assert.IsFalse(glyphs.Any(g => g.GlyphId == 0), "No glyph may be .notdef: " + description);
+            AssertCoversTextInOrder(text, glyphs.Select(g => (g.ClusterIndex, g.CharCount)), description);
+            Assert.AreEqual(4, glyphs.Length, description);
+            Assert.AreEqual(0, glyphs[1].FontId, "The digit stays in the primary font");
+            Assert.AreEqual((byte)2, glyphs[1].CharCount, "FE0F must be folded into the digit");
+            AssertIsNotoEmoji(fonts[glyphs[2].FontId]);
+        }
+
+        [TestMethod]
+        public void ShapeVertical_ZwjBetweenLettersInPrimary_IsFolded()
+        {
+            var glyphs = _shaper.ShapeVertical("a‍b").Glyphs;
+
+            Assert.AreEqual(2, glyphs.Length, DescribeVertical(glyphs));
+            Assert.AreEqual((byte)2, glyphs[0].CharCount);
+            Assert.IsFalse(glyphs.Any(g => g.GlyphId == 0 || g.FontId != 0));
+        }
+
+        [TestMethod]
+        [DataRow("Hello, world!")]
+        [DataRow("Привет мир")]
+        [DataRow("Åsa Öberg, 1 234,50 kr")]
+        public void ShapeVertical_PlainText_SameAsPrimaryOnlyProvider(string text)
+        {
+            var reference = new TextShaper(new CustomFontProvider(_roboto));
+
+            var expected = reference.ShapeVertical(text).Glyphs
+                .Select(g => (g.GlyphId, g.YAdvance, g.ClusterIndex, g.CharCount)).ToList();
+            var actual = _shaper.ShapeVertical(text).Glyphs
+                .Select(g => (g.GlyphId, g.YAdvance, g.ClusterIndex, g.CharCount)).ToList();
+
+            CollectionAssert.AreEqual(expected, actual);
+        }
+
+        private static string DescribeVertical(IEnumerable<VerticalShapedGlyph> glyphs)
+        {
+            return string.Join(" ", glyphs.Select(g => "[" + g.GlyphId + " c" + g.ClusterIndex + " n" + g.CharCount + " f" + g.FontId + "]"));
+        }
+
+        #endregion
+
         #region Plain text is unchanged
 
         [TestMethod]
@@ -338,6 +417,17 @@ namespace EPPlus.Fonts.OpenType.Tests.FallbackFonts
         private static void AssertNoNotdef(ShapedText shaped)
         {
             Assert.IsFalse(shaped.Glyphs.Any(g => g.GlyphId == 0), "No glyph may be .notdef: " + Describe(shaped));
+        }
+
+        private static void AssertCoversTextInOrder(string text, IEnumerable<(ushort ClusterIndex, byte CharCount)> glyphs, string description)
+        {
+            int expected = 0;
+            foreach (var g in glyphs)
+            {
+                Assert.AreEqual(expected, (int)g.ClusterIndex, "Glyphs out of text order: " + description);
+                expected += g.CharCount;
+            }
+            Assert.AreEqual(text.Length, expected, "The glyphs' CharCount must add up to the text length: " + description);
         }
 
         private static void AssertCoversTextInOrder(string text, ShapedText shaped)

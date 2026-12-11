@@ -14,6 +14,7 @@
   03/20/2026         EPPlus Software AB           ResetFontTracking made private, called automatically
   12/07/2026         EPPlus Software AB           GSUB per font run, keeping mixed-font text in order
   12/09/2026         EPPlus Software AB           Emoji sequence parts follow the font of their base glyph
+  12/11/2026         EPPlus Software AB           Glyph resolution shared with vertical mapping
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.TextShaping.Kerning;
 using EPPlus.Fonts.OpenType.TextShaping.Positioning;
@@ -333,22 +334,14 @@ namespace EPPlus.Fonts.OpenType.TextShaping
 
                 OpenTypeFont font;
                 ushort glyphId;
-                if (previousFont != null && IsClusterExtender(codePoint))
+                if (!TryResolveGlyph(codePoint, previousFont, out font, out glyphId))
                 {
-                    if (!TryGetClusterExtenderGlyph(codePoint, previousFont, out font, out glyphId))
+                    if (TryFoldIntoPrevious(glyphs, charCount))
                     {
-                        if (IsInvisibleClusterExtender(codePoint) && TryFoldIntoPrevious(glyphs, charCount))
-                        {
-                            i += charCount;
-                            continue;
-                        }
-
-                        _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+                        i += charCount;
+                        continue;
                     }
-                }
-                else
-                {
-                    // Use font provider to find glyph (with fallback support)
+
                     _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
                 }
 
@@ -405,6 +398,29 @@ namespace EPPlus.Fonts.OpenType.TextShaping
             }
 
             return glyphs;
+        }
+
+        /// <summary>
+        /// Resolves the font and glyph for a code point. A cluster extender is looked up in the
+        /// font of the preceding glyph first; any other code point goes to the font provider.
+        /// Returns false for an invisible cluster extender that no font can show: the caller
+        /// folds it into the preceding glyph instead of giving it a glyph of its own.
+        /// Shared by the horizontal and the vertical mapping.
+        /// </summary>
+        private bool TryResolveGlyph(uint codePoint, OpenTypeFont previousFont, out OpenTypeFont font, out ushort glyphId)
+        {
+            if (previousFont != null && IsClusterExtender(codePoint))
+            {
+                if (TryGetClusterExtenderGlyph(codePoint, previousFont, out font, out glyphId))
+                    return true;
+
+                if (IsInvisibleClusterExtender(codePoint))
+                    return false;
+            }
+
+            // Use font provider to find glyph (with fallback support)
+            _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+            return true;
         }
 
         /// <summary>
