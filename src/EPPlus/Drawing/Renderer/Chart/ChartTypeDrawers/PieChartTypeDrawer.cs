@@ -146,6 +146,27 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
 
         bool _shouldShrink = false;
 
+        /// <summary>
+        /// If a data label shows anything. A dLbls element with all show-flags off draws nothing, so Excel does not shrink the pie for it.
+        /// Labels set on individual data points are also checked.
+        /// </summary>
+        private static bool ShowsLabelContent(ExcelChartDataLabel dataLabel)
+        {
+            if (dataLabel == null) return false;
+            if (dataLabel.ShowValue || dataLabel.ShowCategory || dataLabel.ShowSeriesName || dataLabel.ShowPercent || dataLabel.ShowLegendKey || dataLabel.ShowBubbleSize)
+            {
+                return true;
+            }
+            if (dataLabel is ExcelChartSerieDataLabel serieDataLabel)
+            {
+                foreach (var item in serieDataLabel.DataLabels)
+                {
+                    if (ShowsLabelContent(item)) return true;
+                }
+            }
+            return false;
+        }
+
         List<ExcelChartDataLabel> _serieLabels;
 
         void LoadSeriesValues(ExcelPieChart chartType)
@@ -171,7 +192,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                         {
                             //_serieLabels.Add(serie.DataLabel);
                             datalabel = new ChartSerieDataLabelRenderer(ChartRenderer, serie.DataLabel, ChartRenderer.Bounds, serie, catValues, valValues, _serCounter);
-                            if ((serie.DataLabel.Position == eLabelPosition.BestFit || serie.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false)
+                            if ((serie.DataLabel.Position == eLabelPosition.BestFit || serie.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false && ShowsLabelContent(serie.DataLabel))
                             {
                                 _shouldShrink = true;
                             }
@@ -180,7 +201,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                         {
                             //_serieLabels.Add(chartType.DataLabel);
                             datalabel = new ChartSerieDataLabelRenderer(ChartRenderer, chartType.DataLabel, ChartRenderer.Bounds, serie, catValues, valValues, _serCounter);
-                            if ((chartType.DataLabel.Position == eLabelPosition.BestFit || chartType.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false)
+                            if ((chartType.DataLabel.Position == eLabelPosition.BestFit || chartType.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false && ShowsLabelContent(chartType.DataLabel))
                             {
                                 _shouldShrink = true;
                             }

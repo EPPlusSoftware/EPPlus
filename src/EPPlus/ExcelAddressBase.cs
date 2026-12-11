@@ -467,7 +467,7 @@ namespace OfficeOpenXml
         /// <param name="wsName"></param>
         protected internal void SetAddress(string address, ExcelWorkbook wb, string wsName)
         {
-            address = address.Trim();
+            address = RemoveEnclosingParentheses(address.Trim());
             if (address.Length > 0 && (address[0] == '\'' || address[0] == '['))
             {
                 SetWbWs(address);
@@ -492,6 +492,47 @@ namespace OfficeOpenXml
             }
             _address = address;
             Validate();
+        }
+
+        /// <summary>
+        /// Removes parentheses around a whole address. Excel uses them for a union (a non-contiguous range), for example in chart series formulas: (Sheet1!$B$2,Sheet1!$B$9).
+        /// Parentheses inside quoted worksheet names are ignored, and parentheses that do not enclose the whole address are kept.
+        /// </summary>
+        internal static string RemoveEnclosingParentheses(string address)
+        {
+            while (address.Length > 1 && address[0] == '(' && address[address.Length - 1] == ')')
+            {
+                var level = 0;
+                var isText = false;
+                var closesAtEnd = false;
+                for (int i = 0; i < address.Length; i++)
+                {
+                    var c = address[i];
+                    if (c == '\'')
+                    {
+                        isText = !isText;
+                    }
+                    else if (isText == false)
+                    {
+                        if (c == '(')
+                        {
+                            level++;
+                        }
+                        else if (c == ')')
+                        {
+                            level--;
+                            if (level == 0)
+                            {
+                                closesAtEnd = i == address.Length - 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (closesAtEnd == false) break;
+                address = address.Substring(1, address.Length - 2).Trim();
+            }
+            return address;
         }
 
         internal ExcelAddressBase ToInternalAddress()
