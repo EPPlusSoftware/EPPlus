@@ -45,9 +45,22 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             var format = (noCommas ? "F" : "N") + nDecimals.ToString(CultureInfo.InvariantCulture);
             if (nDecimals < 0)
             {
-                number = number - (number % (System.Math.Pow(10, nDecimals * -1)));
-                number = System.Math.Floor(number);
+                //Round to tens, hundreds etc, half away from zero.
+                var factor = System.Math.Pow(10, nDecimals * -1);
+                number = System.Math.Round(number / factor, MidpointRounding.AwayFromZero) * factor;
                 format = noCommas ? "F0" : "N0";
+            }
+            else if (nDecimals <= 15)
+            {
+                //Round half away from zero, like Excel. Decimal is used to round the number as it is displayed, e.g. 1.005 to 1.01.
+                if (System.Math.Abs(number) < 7.9E27)
+                {
+                    number = (double)System.Math.Round((decimal)number, nDecimals, MidpointRounding.AwayFromZero);
+                }
+                else
+                {
+                    number = System.Math.Round(number, nDecimals, MidpointRounding.AwayFromZero);
+                }
             }
             var retVal = number.ToString(format);
             return CreateResult(retVal, DataType.String);

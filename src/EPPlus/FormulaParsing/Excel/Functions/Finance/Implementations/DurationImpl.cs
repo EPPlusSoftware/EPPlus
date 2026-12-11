@@ -35,7 +35,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance.Implementations
             yield /= nFreq;
             yield += 1.0;
 
-            double nDiff = fYearfrac * nFreq - fNumOfCoups;
+            // The time to the first coupon, in periods, is DSC/E. The coupon times below are t + nDiff, t = 1..N.
+            double nDiff = _couponProvider.GetCoupdaysnc(settlement, maturity, nFreq, nBase) / _couponProvider.GetCoupdays(settlement, maturity, nFreq, nBase) - 1d;
 
             double t;
 

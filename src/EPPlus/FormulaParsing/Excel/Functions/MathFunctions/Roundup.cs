@@ -32,10 +32,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             if (arguments[0].Value == null) return CreateResult(0d, DataType.Decimal);
-            var number = (decimal)ArgToDecimal(arguments, 0, out ExcelErrorValue e1, context.Configuration.PrecisionAndRoundingStrategy);
+            var dNumber = ArgToDecimal(arguments, 0, out ExcelErrorValue e1, context.Configuration.PrecisionAndRoundingStrategy);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var nDigits = ArgToInt(arguments, 1, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            var rawNumber = ArgToDecimal(arguments, 0, out ExcelErrorValue _);
+            if (!Rounddown.CanRoundAsDecimal(rawNumber, nDigits))
+            {
+                return CreateResult(Rounddown.RoundAwayOrTowardsZero(rawNumber, nDigits, true), DataType.Decimal);
+            }
+            var number = (decimal)dNumber;
             double result = (double)((number >= 0) 
                 ? System.Math.Ceiling(number * (decimal)Math.Pow(10, nDigits)) / (decimal)Math.Pow(10, nDigits)
                 : System.Math.Floor(number * (decimal)Math.Pow(10, nDigits)) / (decimal)Math.Pow(10, nDigits));

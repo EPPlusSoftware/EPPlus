@@ -31,11 +31,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             if (arguments[0].Value == null) return CreateResult(0d, DataType.Decimal);
-            var number = (decimal)ArgToDecimal(arguments, 0, out ExcelErrorValue e1, context.Configuration.PrecisionAndRoundingStrategy);
+            var dNumber = ArgToDecimal(arguments, 0, out ExcelErrorValue e1, context.Configuration.PrecisionAndRoundingStrategy);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             
             var nDecimals = ArgToInt(arguments, 1, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            //The significant figure rounding can not handle very small or large numbers, so these are rounded from the raw value.
+            var rawNumber = ArgToDecimal(arguments, 0, out ExcelErrorValue _);
+            if (!CanRoundAsDecimal(rawNumber, nDecimals))
+            {
+                return CreateResult(RoundAwayOrTowardsZero(rawNumber, nDecimals, false), DataType.Decimal);
+            }
+            var number = (decimal)dNumber;
 
             var nFactor = number < 0 ? -1 : 1;
             number *= nFactor;
@@ -51,6 +58,36 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 result = result - (result % System.Math.Pow(10, (nDecimals*-1)));
             }
             return CreateResult((double)result * nFactor, DataType.Decimal);
+        }
+
+        /// <summary>
+        /// The decimal based calculation avoids floating point errors, but decimal and long can not represent
+        /// very small or very large numbers.
+        /// </summary>
+        internal static bool CanRoundAsDecimal(double number, int nDigits)
+        {
+            if (number == 0d) return true;
+            var abs = Math.Abs(number);
+            if (abs < 1E-10 || abs >= 1E15) return false;
+            return nDigits <= 13 && nDigits >= -15;
+        }
+
+        /// <summary>
+        /// Rounds away from zero (ROUNDUP) or towards zero (ROUNDDOWN) using double arithmetic.
+        /// </summary>
+        internal static double RoundAwayOrTowardsZero(double number, int nDigits, bool awayFromZero)
+        {
+            var factor = Math.Pow(10d, nDigits);
+            var scaled = number * factor;
+            if (double.IsInfinity(scaled) || double.IsInfinity(factor) || factor == 0d || Math.Abs(scaled) >= 9007199254740992d)
+            {
+                // The number has no digits to round at this position.
+                return number;
+            }
+            var abs = Math.Abs(scaled);
+            var rounded = awayFromZero ? Math.Ceiling(abs) : Math.Floor(abs);
+            // Adding 0 avoids returning -0.
+            return Math.Sign(number) * rounded / factor + 0d;
         }
 
         private static double RoundDownDecimalNumber(decimal number, int nDecimals)
