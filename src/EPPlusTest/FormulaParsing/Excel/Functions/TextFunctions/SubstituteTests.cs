@@ -32,5 +32,22 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.TextFunctions
             Assert.AreEqual("abg123", ws.Cells["H10"].Value);
 
         }
+
+        [TestMethod]
+        public void SubstituteShouldHandleEmptyFindTextAndInvalidInstance()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "SUBSTITUTE(\"abc\",\"\",\"x\")";
+                sheet.Cells["A2"].Formula = "SUBSTITUTE(\"Hello\",\"H\",\"J\",0)";
+                sheet.Cells["A3"].Formula = "SUBSTITUTE(\"Hello\",\"H\",\"J\",1)";
+                sheet.Calculate();
+                Assert.AreEqual("abc", sheet.Cells["A1"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A2"].Value);
+                Assert.AreEqual("Jello", sheet.Cells["A3"].Value);
+            }
+        }
     }
 }

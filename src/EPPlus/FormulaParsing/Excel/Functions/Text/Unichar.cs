@@ -30,14 +30,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
         public override int ArgumentMinLength => 1;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            if (
-                IsNumeric(arguments.ElementAt(0).Value)
-                &&
-                short.TryParse(ArgToString(arguments, 0), out short arg))
+            var number = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
+            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
+            number = System.Math.Truncate(number);
+            // Valid Unicode code points, excluding the surrogate range.
+            if (number < 1 || number > 0x10FFFF || (number >= 0xD800 && number <= 0xDFFF))
             {
-                return CreateResult(char.ConvertFromUtf32(arg).ToString(), DataType.String);
+                return CompileResult.GetErrorResult(eErrorType.Value);
             }
-            return CreateResult(ExcelErrorValue.Values.Value, DataType.ExcelError);
+            return CreateResult(char.ConvertFromUtf32((int)number), DataType.String);
         }
     }
 }
