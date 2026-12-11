@@ -942,7 +942,7 @@ namespace OfficeOpenXml
                 }
 
                 //Invoke before save delegates
-                foreach (var action in BeforeSave)
+                foreach (var action in BeforeSave.ToArray())
                 {
                     action.Invoke();
                 }

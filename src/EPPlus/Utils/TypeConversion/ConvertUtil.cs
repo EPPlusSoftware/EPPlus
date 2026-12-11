@@ -883,7 +883,9 @@ namespace OfficeOpenXml.Utils.TypeConversion
             {
                 return " t=\"b\"";
             }
-            else if (v is double && double.IsInfinity((double)v) || v is ExcelErrorValue)
+            else if (v is double d && double.IsInfinity(d) ||
+                     v is float f && double.IsInfinity(f) ||
+                     v is ExcelErrorValue)
             {
                 return " t=\"e\"";
             }

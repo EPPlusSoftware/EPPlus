@@ -266,6 +266,16 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 return GetAddressValue(HeaderAddress);
             }
+            else if (this is ExcelChartStandardSerie standardSerie && standardSerie.HasHeaderReference)
+            {
+                //A reference without an address (an empty c:f). Excel uses the cached text, which is blank if there is no cached point.
+                //Exception, found by testing in Excel: if any series in the chart has no c:tx but has a c15:filteredSeriesTitle extension
+                //(written by charts created from a template), a reference without a cached point gets the default "Series n" name instead.
+                if (standardSerie.HasHeaderCachePoint || ExcelChartStandardSerie.ChartHasUntitledFilteredSerie(_chart) == false)
+                {
+                    return standardSerie.HeaderCacheText;
+                }
+            }
 
             return $"Series{index + 1}";
         }
@@ -432,8 +442,27 @@ namespace OfficeOpenXml.Drawing.Chart
                 }
             }
         }
-
-        private int? GetCount(string address, double[] numberLiterals, string[] stringLiterals)
+        internal int SeriesCount(bool xOnly)
+        {
+            var cx = GetCount(XSeries, NumberLiteralsX, StringLiteralsX) ?? 0;
+            if (xOnly)
+            {
+                return cx;
+            }
+            var cy = GetCount(Series, NumberLiteralsY, StringLiteralsY) ?? 0;
+            return cy > cx ? cy : cx;
+        }
+        /// <summary>
+        /// The number of values in the serie.
+        /// </summary>
+        internal int ValueCount
+        {
+            get
+            {
+                return GetCount(Series, NumberLiteralsY, StringLiteralsY) ?? 0;
+            }
+        }
+        private static int? GetCount(string address, double[] numberLiterals, string[] stringLiterals)
         {
             if (ExcelAddressBase.IsValidAddress(address))
             {
@@ -496,6 +525,8 @@ namespace OfficeOpenXml.Drawing.Chart
                     }
                     if (useText)
                     {
+                        //The second item is the cell address. GetUniqueValues keys on text + address, so repeated texts get a slot each,
+                        //while series sharing the same category cells share the slots.
                         if (headerInfo == null)
                         {
                             o = v.Text;
@@ -505,11 +536,11 @@ namespace OfficeOpenXml.Drawing.Chart
                             if (v.Style.Numberformat.IsDateFormat && !(v.Value is DateTime) && ConvertUtil.IsNumericOrDate(v.Value))
                             {
                                 var d = ConvertUtil.GetValueDouble(v.Value);
-                                o=new object[] { v.Text, a.Address, headerInfo[1], DateTime.FromOADate(d) }; //Last value is for sorting.
+                                o=new object[] { v.Text, v.FullAddress, headerInfo[1], DateTime.FromOADate(d) }; //Last value is for sorting.
                             }
                             else
                             {
-                                o=new object[] { v.Text, a.Address, headerInfo[1], v.Value };                //Last value is for sorting.
+                                o=new object[] { v.Text, v.FullAddress, headerInfo[1], v.Value };                //Last value is for sorting.
                             }
                         }
                     }

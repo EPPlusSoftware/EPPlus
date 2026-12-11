@@ -210,7 +210,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                         }
                         if (ls.Marker.Border.IsEmpty)
                         {
-                            sls.MarkerIcon.Style.SetDrawingPropertiesBorder(chart.Theme, ls.Border, chart.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartTypeDrawer.GetVaryColor(chart.Theme, null, index, s.NumberOfItems, numSeries == 1), 0.75d);
+                            sls.MarkerIcon.Style.SetDrawingPropertiesBorder(chart.Theme, ls.Border, chart.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, ls.Index, chart.Chart.Series.Count) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, index, s.NumberOfItems, numSeries == 1), 0.75d);
                         }
                     }
                 }
@@ -280,7 +280,14 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
                 sls.Textbox.Style.FillColor = "#" + chart.InbuiltStyleFontColor.Value.ToColorString();
-                sls.Textbox.ImportParagraph(chart.Chart.Legend.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
+                if (chart.Chart.Legend.TextBody.HasParagraphs && (chart.Chart.Legend.TextBody.Paragraphs.Any()))
+                {
+                    sls.Textbox.ImportParagraph(chart.Chart.Legend.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
+                }
+                else
+                {
+                    sls.Textbox.AddParagraph(catValues[i].ToString());
+                }
 
                 //si.Left += sls.Textbox.LeftMargin;
 
@@ -314,21 +321,84 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var position = chart.Chart.Legend.Position;
             if (position == eLegendPosition.Top || position == eLegendPosition.Bottom)
             {
-                //Rectangle.Bounds.Width = totalWidth;
-                parent.Rectangle.Width = parent.SeriesIcon.Last().Textbox.GetGlobalBoundingbox().Right - parent.SeriesIcon[0].SeriesIcon.GlobalLeft + 4d + firstIconWidth * 2;
-                parent.Rectangle.Left = ((chart.Bounds.Width) / 2d) - (totalWidth / 2d) + 1.5d;
-
-                if (parent.Rectangle.Width < parent.MaxWidth)
-                {
-                    parent.Rectangle.Height = entryHeight + parent.TopMargin + parent.BottomMargin;
-                    if(position == eLegendPosition.Bottom)
-                    {
-                        parent.Rectangle.Top = chart.ChartArea.Rectangle.Height - parent.Rectangle.Height - parent.BottomMargin - parent.TopMargin;
-                    }
-                }
+                LayoutHorizontalLegend(chart, parent, entryHeight, position);
             }
             pSls = null;
             sls = null;
+        }
+
+        /// <summary>
+        /// The smallest space between the end of a legend entry text and the next legend key in a horizontal legend.
+        /// Excel shrinks the space towards this before it wraps the entries to a new row. Calibrated against Excel.
+        /// </summary>
+        const double MinHorizontalEntrySpacing = 1.75;
+        /// <summary>
+        /// Lays out the entries of a top or bottom legend in rows. Each entry is as wide as its own text, as in Excel.
+        /// The space between entries is half the font size (<see cref="ILegendKeyContainer.MarginItemsWidth"/>), as in Excel.
+        /// If a row does not fit, the space is reduced down to <see cref="MinHorizontalEntrySpacing"/>, and the entries that still do not fit start a new row.
+        /// The legend rectangle gets the size of the rows, so the legend stays within the chart and the plot area leaves room for it.
+        /// </summary>
+        private static void LayoutHorizontalLegend<T>(ChartRenderer chart, T parent, double entryHeight, eLegendPosition position) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        {
+            var entries = parent.SeriesIcon;
+            var count = entries.Count;
+            if (count == 0) return;
+
+            var first = entries[0];
+            var iconToText = first.Textbox.Left - first.SeriesIcon.Left;
+            var iconTop = first.SeriesIcon.Top;
+            var textTop = first.Textbox.Top;
+            var available = parent.MaxWidth - parent.LeftMargin - parent.RightMargin;
+            var rowStep = entryHeight * 1.25;
+
+            var spacing = Math.Max(parent.MarginItemsWidth, MinHorizontalEntrySpacing);
+
+            //Split the entries in rows, using the smallest spacing. The text boxes are auto sized, so the width is the width of the rendered text.
+            var widths = entries.Select(e => iconToText + e.Textbox.Width).ToList();
+            var rows = new List<List<int>>() { new List<int>() };
+            var rowWidth = 0D;
+            for (int i = 0; i < count; i++)
+            {
+                var current = rows[rows.Count - 1];
+                var needed = current.Count == 0 ? widths[i] : rowWidth + MinHorizontalEntrySpacing + widths[i];
+                if (current.Count > 0 && needed > available)
+                {
+                    current = new List<int>();
+                    rows.Add(current);
+                    needed = widths[i];
+                }
+                current.Add(i);
+                rowWidth = needed;
+            }
+
+            //Place the entries. Each row uses the full spacing if it fits, otherwise the spacing that makes the row fit.
+            var widest = 0D;
+            for (int row = 0; row < rows.Count; row++)
+            {
+                var r = rows[row];
+                var sumWidths = r.Sum(ix => widths[ix]);
+                var rowSpacing = r.Count > 1 ? Math.Max(MinHorizontalEntrySpacing, Math.Min(spacing, (available - sumWidths) / (r.Count - 1))) : 0D;
+                var x = 0D;
+                foreach (var ix in r)
+                {
+                    var e = entries[ix];
+                    e.SeriesIcon.Left = parent.LeftMargin + x;
+                    e.SeriesIcon.Top = iconTop + row * rowStep;
+                    e.Textbox.Left = e.SeriesIcon.Left + iconToText;
+                    e.Textbox.Top = textTop + row * rowStep;
+                    x += widths[ix] + rowSpacing;
+                }
+                widest = Math.Max(widest, x - rowSpacing);
+            }
+            var lastRow = rows.Count - 1;
+
+            parent.Rectangle.Width = parent.LeftMargin + widest + parent.RightMargin;
+            parent.Rectangle.Height = parent.TopMargin + entryHeight + lastRow * rowStep + parent.BottomMargin;
+            parent.Rectangle.Left = (chart.ChartArea.Rectangle.Width - parent.Rectangle.Width) / 2d;
+            if (position == eLegendPosition.Bottom)
+            {
+                parent.Rectangle.Top = chart.ChartArea.Rectangle.Height - parent.Rectangle.Height - parent.BottomMargin - parent.TopMargin;
+            }
         }
 
         internal static LineRenderItem GetLineSeriesIcon<T>(ChartRenderer chart, T parent, ExcelChartStandardSerie cStandardSerie, DrawingLegendSerie pSls, double entryWidth, double entryHeight, int numSeries) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
@@ -338,7 +408,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var totalVariations = numSeries == 1 ? cStandardSerie.NumberOfItems : numSeries;
             totalVariations = totalVariations / 6;
 
-            line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartTypeDrawer.GetVaryColor(chart.Theme, null, cStandardSerie.Index, totalVariations, numSeries == 1), 2.25);
+            line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, cStandardSerie.Index, numSeries) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, cStandardSerie.Index, totalVariations, numSeries == 1), ChartDrawingObject.GetLegacyLegendLineWidth((int)chart.Chart.Style));
             double iconTop = 0, iconLeft = 0;
             pSls?.GetIconTopLeft(out iconTop, out iconLeft);
 
@@ -387,6 +457,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             {
                 ChartTypeDrawer.SetFillSerie(chart.Chart, ct, chartSerie, serieIndex, index, item.Style, chartSerie.NumberOfItems);
             }
+            ChartTypeDrawer.SetEffects(chart.Chart, chart.Theme, chartSerie, index >= 0 && chartSerie.DataPoints.ContainsKey(index) ? chartSerie.DataPoints[index] : null, item.Style, false);
 
             return item;
         }
@@ -432,7 +503,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
             double borderWidth = pcS.Border.Width;
 
-            if (pcS.DataPoints != null && pcS.DataPoints.Count != 0 && i < pcS.DataPoints.Count)
+            if (pcS.DataPoints != null && pcS.DataPoints.Count != 0 && pcS.DataPoints.ContainsKey(i))
             {
                 if (borderWidth < pcS.DataPoints[i].Border.Width)
                 {
@@ -540,7 +611,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             const float MarginExtra = 1.5f;
             const float DefaultStrokeWidth = 0.75f;
 
-            var theme = s._chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            var theme = s._chart.GetRenderTheme();
 
             if(s._chart.IsTypeLine())
             {

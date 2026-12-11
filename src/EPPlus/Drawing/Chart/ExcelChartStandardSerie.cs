@@ -315,6 +315,62 @@ namespace OfficeOpenXml.Drawing.Chart
         }
         const string headerAddressPath = "c:tx/c:strRef/c:f";
         /// <summary>
+        /// If the serie has a header reference (c:tx/c:strRef), even if the address is empty.
+        /// </summary>
+        internal bool HasHeaderReference
+        {
+            get
+            {
+                return ExistsNode("c:tx/c:strRef");
+            }
+        }
+        /// <summary>
+        /// True if the header reference has a cached point (c:strCache/c:pt).
+        /// </summary>
+        internal bool HasHeaderCachePoint
+        {
+            get
+            {
+                return ExistsNode("c:tx/c:strRef/c:strCache/c:pt");
+            }
+        }
+        /// <summary>
+        /// True if the serie has no c:tx element but has a c15:filteredSeriesTitle extension.
+        /// local-name() is used as the c15 prefix may not be registered when the chart is loaded.
+        /// </summary>
+        internal bool IsUntitledWithFilteredTitle
+        {
+            get
+            {
+                return ExistsNode("c:tx") == false && ExistsNode("c:extLst/c:ext/*[local-name()='filteredSeriesTitle']");
+            }
+        }
+        /// <summary>
+        /// True if any serie in any chart type of the chart has no c:tx but has a c15:filteredSeriesTitle extension.
+        /// </summary>
+        internal static bool ChartHasUntitledFilteredSerie(ExcelChart chart)
+        {
+            var topChart = chart._topChart ?? chart;
+            foreach (var ct in topChart.PlotArea.ChartTypes)
+            {
+                foreach (var s in ct.Series)
+                {
+                    if (s is ExcelChartStandardSerie ss && ss.IsUntitledWithFilteredTitle) return true;
+                }
+            }
+            return false;
+        }
+        /// <summary>
+        /// The cached header text of the header reference. Empty if there is no cached value.
+        /// </summary>
+        internal string HeaderCacheText
+        {
+            get
+            {
+                return GetXmlNodeString("c:tx/c:strRef/c:strCache/c:pt/c:v");
+            }
+        }
+        /// <summary>
         /// Header address for the serie.
         /// </summary>
         public override ExcelAddressBase HeaderAddress
@@ -988,7 +1044,7 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
-                return ExistsNode($"c:extLst/c:ext[@uri='{ExtLstUris.InvertIfNegagiveFill}']/c14:invertSolidFillFmt");
+                return ExistsNode($"c:extLst/c:ext[@uri='{ExtLstUris.InvertIfNegativeFill}']/c14:invertSolidFillFmt");
             }
         }
         ExcelDrawingColorManager _invertColor=null;
@@ -1002,7 +1058,7 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 if (_invertColor == null)
                 {
-                    var ext = GetOrCreateExtLstSubNode(ExtLstUris.InvertIfNegagiveFill, "c14", "c");
+                    var ext = GetOrCreateExtLstSubNode(ExtLstUris.InvertIfNegativeFill, "c14", "c");
                     var spPr = CreateNode(ext, "c14:invertSolidFillFmt/c14:spPr");
                     _invertColor = new ExcelDrawingColorManager(NameSpaceManager, spPr, "a:solidFill",
                                                                 SchemaNodeOrder);                    

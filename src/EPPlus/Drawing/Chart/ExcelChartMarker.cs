@@ -87,6 +87,16 @@ namespace OfficeOpenXml.Drawing.Chart
                 SetXmlNodeString("c:marker/c:size/@val", value.ToString(CultureInfo.InvariantCulture));
             }
         }
+        /// <summary>
+        /// If the marker size is set in the xml. Without a size Excel uses an automatic size.
+        /// </summary>
+        internal bool HasSize
+        {
+            get
+            {
+                return ExistsNode("c:marker/c:size");
+            }
+        }
         ExcelDrawingFill _fill = null;
         /// <summary>
         /// A reference to the fill properties

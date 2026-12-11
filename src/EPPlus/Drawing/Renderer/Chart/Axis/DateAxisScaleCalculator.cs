@@ -34,7 +34,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 majorValue = axisOptions.LockedInterval.Value;
             }
             var ax = axisOptions.Axis;
-            if (ax.TextBody.Rotation.HasValue == false)
+            if (HasFixedRotation(ax) == false)
             {
                 return new AxisScale
                 {
@@ -58,6 +58,15 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                     TextOrientation = ax.TextBody.Rotation == -45d || ax.TextBody.Rotation == 45d ? eTextOrientation.Diagonal : eTextOrientation.Custom 
                 };
             }
+        }
+        /// <summary>
+        /// True if the axis has a fixed label angle. rot="-60000000" (-1000 in EPPlus) is Excel's automatic orientation:
+        /// horizontal if the labels fit, otherwise diagonal or vertical.
+        /// </summary>
+        private static bool HasFixedRotation(ExcelChartAxisStandard ax)
+        {
+            var rot = ax.TextBody?.Rotation;
+            return rot.HasValue && rot.Value != -1000;
         }
         // Excel's date serial epoch: Dec 30, 1899
         private static readonly DateTime ExcelEpoch = new DateTime(1899, 12, 30);
@@ -367,10 +376,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 lockedInterval = false;
             }
 
-            if (ax.TextBody.Rotation.HasValue == false)
+            if (HasFixedRotation(ax) == false)
             {
                 //Get interval for maximum width with vertical text.
-                while(lockedInterval==false && FitAsVerticalDiagonalText(min, max, interval, unit, textHeight, textHeight * 0.3, plotAreaWidth) == false)
+                while(lockedInterval==false && CanGrowInterval(interval, plotAreaWidth) && FitAsVerticalDiagonalText(min, max, interval, unit, textHeight, textHeight * 0.3, plotAreaWidth) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                 }
@@ -381,7 +390,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
 
                 if (FitAsVerticalDiagonalText(min, max, interval, unit, width, margin, plotAreaWidth)) //Check diagonal
                 {
-                    if (FitAsHorizontalText(shaper, fontSize, min, max, interval, unit, plotAreaWidth)) //Check horizontal
+                    if (FitAsHorizontalText(shaper, fontSize, nf, min, max, interval, unit, plotAreaWidth)) //Check horizontal
                     {
                         return new AxisScale()
                         {
@@ -411,15 +420,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             }
             else
             {
-                double rot;
-                if(ax.TextBody.Rotation == -1000)
-                {
-                    rot = -45d;
-                }
-                else
-                {
-                    rot = ax.TextBody.Rotation.Value;
-                }
+                double rot = ax.TextBody.Rotation.Value;
                 rot = rot % 360;
                 if (rot < 0) rot = 360 + rot;
                 var sin = Math.Sin(MathHelper.Radians(rot));
@@ -427,7 +428,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 var width = textWidth * cos + textHeight * sin;
 
                 //Get interval for maximum width with vertical text.
-                while(lockedInterval == false && FitAsVerticalDiagonalText(min, max, interval, unit, width, width * 0.3, plotAreaWidth) == false)
+                while(lockedInterval == false && CanGrowInterval(interval, plotAreaWidth) && FitAsVerticalDiagonalText(min, max, interval, unit, width, width * 0.3, plotAreaWidth) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                 }
@@ -569,37 +570,37 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 interval = (int)Math.Round(nice * magnitude);
             }
         }
-        private static bool FitAsHorizontalText(ITextShaper shaper, float fontSize, double min, double max, int interval, eTimeUnit unit, double width)
+        private static bool FitAsHorizontalText(ITextShaper shaper, float fontSize, ExcelFormatTranslator nf, double min, double max, int interval, eTimeUnit unit, double width)
         {
-            var minMargin = 2; //2 Points
+            const double minMargin = 2; //2 Points
             var minDate = DateTime.FromOADate(min);
             var maxDate = DateTime.FromOADate(max);
-            var date = minDate;
             var horizontalWidth = 0D;
-            while (date < maxDate)
+            for (var n = 0; ; n++)
             {
-                var textWidth = GetTextWidth(shaper, date.ToString(), fontSize);
-                horizontalWidth += textWidth + minMargin;
+                //Each label is calculated from the start date, so month lengths don't add up to a drift.
+                var date = AddDateUnits(minDate, unit, interval * n);
+                if (date > maxDate) break;
+                //Measure the label as it is shown, with the axis number format.
+                var text = ValueToTextHandler.FormatValue(date, false, nf, null, out _);
+                horizontalWidth += GetTextWidth(shaper, text, fontSize) + minMargin;
                 if (horizontalWidth > width)
                 {
                     return false;
-                }
-                if (unit == eTimeUnit.Days)
-                {
-                    date = date.AddDays(interval);
-                }
-                else if (unit == eTimeUnit.Months)
-                {
-                    date = minDate.AddDays(1).AddMonths(interval).AddDays(-1); //Extra adds to keep last day of month
-                }
-                else
-                {
-                    date = minDate.AddDays(1);
                 }
             }
             return true;
         }
 
+        private static DateTime AddDateUnits(DateTime date, eTimeUnit unit, int count)
+        {
+            switch (unit)
+            {
+                case eTimeUnit.Months: return date.AddDays(1).AddMonths(count).AddDays(-1);   //Keeps the last day of a month.
+                case eTimeUnit.Years: return date.AddDays(1).AddYears(count).AddDays(-1);     //Handles leap years.
+                default: return date.AddDays(count);
+            }
+        }
         private static bool FitAsVerticalDiagonalText(double min, double max, int interval,eTimeUnit unit, double textWidth, double margin, double plotAreaWidth)
         {
             if (unit == eTimeUnit.Days)
@@ -667,7 +668,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                     axis_max = max;
                 }
                 //Get interval for maximum width with vertical text.
-                while (FitAsVerticalDiagonalText(axis_min, axis_max, interval, unit, textHeight, textHeight * 0.3, widthOrHeight) == false)
+                while (CanGrowInterval(interval, widthOrHeight) && FitAsVerticalDiagonalText(axis_min, axis_max, interval, unit, textHeight, textHeight * 0.3, widthOrHeight) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                     double days;
@@ -704,6 +705,16 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 Max = max,
                 TextOrientation = eTextOrientation.Horizontal
             };
+        }
+        private const int MaxIntervalSearch = 1000;
+
+        /// <summary>
+        /// Stops the interval search when the plot area has no room, or the interval would
+        /// make dates overflow (AddYears beyond year 9999).
+        /// </summary>
+        private static bool CanGrowInterval(int interval, double plotAreaSize)
+        {
+            return plotAreaSize > 0 && interval < MaxIntervalSearch;
         }
     }
 }

@@ -20,6 +20,7 @@ using OfficeOpenXml.ExternalReferences;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Drawing;
 using System.Linq;
 
@@ -31,6 +32,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         internal List<ChartTrendlineRenderer> Trendlines { get; } = new List<ChartTrendlineRenderer>();
         internal ChartErrorBarRenderer ErrorBars { get; private set; }
         internal virtual bool SupportsTrendlines { get { return false; } }
+        /// <summary>
+        /// If the series are drawn over the axis lines and tick marks. Excel draws bar and column series under the axes and line series over them.
+        /// </summary>
+        internal virtual bool DrawSeriesOverAxes { get { return false; } }
         internal virtual bool SupportsErrorBars { get { return false; } }
         internal virtual bool SupportsUpDownBars { get { return false; } }
         internal virtual bool SupportsDataTable { get { return false; } }
@@ -49,7 +54,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
 
 
-        protected List<object> LoadSeriesValues(string serieAddressInput, double[] numLiterals, string[] strLiterals)
+        protected List<object> LoadSeriesValues(string serieAddressInput, double[] numLiterals, string[] strLiterals, bool addTrendlineForward)
         {
             string serieAddress = serieAddressInput;
 
@@ -88,7 +93,75 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     FillValuesFromAddress(address, ref values);
                 }
             }
+
+            //Make room for forward on trendlines.
+            if(addTrendlineForward)
+            {
+                AddTrendlineForwarding(ChartRenderer, values);
+            }
+
             return values;
+        }
+
+        private ChartAxisRenderer GetAxis(string id)
+        {
+            if(ChartRenderer.HorizontalAxis?.Axis.Id==id)
+            {
+                return ChartRenderer.HorizontalAxis;
+            }
+            if(ChartRenderer.VerticalAxis?.Axis.Id == id)
+            {
+                return ChartRenderer.VerticalAxis;
+            }
+            if (ChartRenderer.SecondHorizontalAxis?.Axis.Id == id)
+            {
+                return ChartRenderer.SecondHorizontalAxis;
+            }
+            if (ChartRenderer.SecondVerticalAxis?.Axis.Id == id)
+            {
+                return ChartRenderer.SecondVerticalAxis;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Add items for trendline forwarding.
+        /// </summary>
+        /// <param name="axisRenderer"></param>
+        /// <param name="list"></param>
+        internal static void AddTrendlineForwarding(ChartRenderer chartRenderer, List<object> list)
+        {
+            if (chartRenderer.TrendLineForward > 0)
+            {
+                for (double i = 0; i < chartRenderer.TrendLineForward; i += 1)
+                {
+                    if (ConvertUtil.IsExcelNumeric(list[list.Count - 1]))
+                    {
+                        var d = ConvertUtil.GetValueDouble(list[list.Count - 1]);
+                        list.Add(d + 1);
+                    }
+                    else
+                    {
+                        list.Add("");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Excel plots text in a value range as zero, for example a header cell included in the range.
+        /// Blanks (null) and error values are kept, as they are handled by DisplayBlanksAs and DisplayNaAsBlank.
+        /// </summary>
+        protected static void SetTextValuesToZero(List<object> values)
+        {
+            if (values == null) return;
+            for (var i = 0; i < values.Count; i++)
+            {
+                if (values[i] is string)
+                {
+                    values[i] = 0D;
+                }
+            }
         }
 
         protected void FillValuesFromAddress(ExcelAddressBase address, ref List<object> values)
@@ -157,6 +230,11 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         public List<Transform> SeriesRenderItems { get; } = new List<Transform>();
         public List<Transform> ChartAreaRenderItems { get; } = new List<Transform>();
+        /// <summary>
+        /// How far the drawer's items may reach outside the plot area without being clipped.
+        /// Excel draws a whole marker on a data point at the plot area edge.
+        /// </summary>
+        internal double SeriesClipMargin { get; set; } = 0D;
         internal static List<ChartTypeDrawer> Create(ChartRenderer svgChart)
         {
             var drawers = new List<ChartTypeDrawer>();
@@ -200,15 +278,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
             }
         }
+
         protected void CreateTrendlines(ExcelChart chartType, List<List<object>> xValues, List<List<object>> yValues)
         {
             var serieIndex = 0;
+            var pa = ChartRenderer.Plotarea;
             foreach (ExcelChartSerie serie in chartType.Series)
             {
                 if (serie.TrendLines.Count > 0)
                 {
                     var xSerie = xValues[serieIndex];
                     var ySerie = yValues[serieIndex];
+                    
                     foreach (var trendline in serie.TrendLines)
                     {
                         var tr = new ChartTrendlineRenderer(ChartRenderer, trendline, xSerie, ySerie, _chartType, serieIndex);
@@ -243,28 +324,66 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         internal static void SetFillDataPoint(ExcelChart chart, ExcelChartStandardSerie cStandardSerie, int index, RenderItemStyle style, ExcelChartDataPoint dp, ExcelChartStyleEntry entry, int numDataPoints, UserSpaceSettings spaceSettings = UserSpaceSettings.UserSpaceOnUse_Object)
         {
             var legacyVariationCount = numDataPoints / 6;
-            var theme = chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            var theme = chart.GetRenderTheme();
             var color = GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, true);
 
             style.SetDrawingPropertiesFill(theme, dp.Fill.IsEmpty ? cStandardSerie.Fill : dp.Fill, entry?.FillReference.Color, spaceSettings, color);
             style.SetDrawingPropertiesBorder(theme, dp.Border.IsEmpty ? cStandardSerie.Border : dp.Border, entry?.BorderReference.Color, dp.Border.Fill.Style != eFillStyle.NoFill, () => Color.Transparent, 0.75);
         }
-        internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries)
+        /// <summary>
+        /// Sets the effects (glow, shadow) and the top bevel of a data point, from the data point, the serie or the legacy chart style.
+        /// </summary>
+        /// <param name="useLegacyShadow">If false the default shadow of the legacy chart style is not applied. Excel draws no shadow on the legend keys.</param>
+        internal static void SetEffects(ExcelChart chart, ExcelTheme theme, ExcelChartSerie serie, ExcelChartDataPoint dp, RenderItemStyle style, bool useLegacyShadow = true)
+        {
+            var effect = DefaultChartEffect.GetEffect(serie.Effect, dp?.Effect);
+            if (effect != null)
+            {
+                style.SetDrawingPropertiesEffects(theme, effect);
+            }
+            else if (useLegacyShadow)
+            {
+                style.OuterShadowEffect = DefaultChartEffect.GetDefaultOuterShadow(chart, theme);
+            }
+            style.TopBevel = DefaultChartEffect.GetTopBevel(chart, theme, serie.ThreeD, dp?.ThreeD);
+        }
+        /// <summary>
+        /// Sets the fill of a data point or serie. If there is no fill and no chart style part, 
+        /// a legacy chart style with the intense effect uses the theme's intense fill with the data point color as placeholder color (phClr).
+        /// </summary>
+        private static void SetDataPointFill(ExcelChart chart, ExcelTheme theme, RenderItemStyle style, ExcelDrawingFill fill, ExcelDrawingColorManager styleReference, UserSpaceSettings spaceSettings, Color? color)
+        {
+            if (color.HasValue && (fill == null || fill.IsEmpty) && chart.StyleManager.Style == null)
+            {
+                var themeFill = DefaultChartEffect.GetDefaultFill(chart, theme);
+                if (themeFill != null && themeFill.Style == eFillStyle.GradientFill)
+                {
+                    style.GradientFill = new DrawingRenderGradientFill(theme, themeFill.GradientFill, spaceSettings, color.Value);
+                    style.FillType = FillType.GradientFill;
+                    style.FillColor = null;
+                    return;
+                }
+            }
+            style.SetDrawingPropertiesFill(theme, fill, styleReference, spaceSettings, color);
+        }
+        internal static void SetFillSerie(ExcelChart chart, ExcelChart ct, ExcelChartStandardSerie cStandardSerie, int serieIndex, int index, RenderItemStyle style, int numValuesInSeries, UserSpaceSettings spaceSettings = UserSpaceSettings.UserSpaceOnUse_Object)
         {
             var isSingleSeries = ct.Series.Count == 1;
-            var theme = chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            var theme = chart.GetRenderTheme();
             var legacyVariationCount = numValuesInSeries / 6;
             if (ct.VaryColors)
             {
                 var chartStyle =(int)chart.Style;
                 //Get the color based on the index, if no style is set. Accent1, Accent2, Accent3...
-                var color = GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, isSingleSeries);
-                style.SetDrawingPropertiesFill(theme, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
+                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, index, numValuesInSeries) ?? GetVaryColor(theme, chart.StyleManager, index, legacyVariationCount, isSingleSeries);
+                SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }
             else
             {
-                var color = GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
-                style.SetDrawingPropertiesFill(theme, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, UserSpaceSettings.UserSpaceOnUse_Object, color);
+                legacyVariationCount = 0;
+                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, serieIndex, ct.Series.Count) ?? GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
+                //SetDataPointFill also applies the gradient of the legacy intense styles (rows 25-32 and 41-48).
+                SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }
             var styleFormat = DefaultChartBorder.GetDefaulDataPoint2d(theme, chart, serieIndex);
             style.SetDrawingPropertiesBorder(theme, cStandardSerie.Border, chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.Fill.Style != eFillStyle.NoFill || styleFormat.width>0, () => styleFormat.color, 0.75);
@@ -281,10 +400,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 ExcelChartColorsManager colorsManager = styleManager?.ColorsManager;
                 if ((colorsManager == null || baseColorIndex >= colorsManager.Colors.Count))
                 {
-                    if (styleManager != null && styleManager.Style != null)
+                    if (styleManager != null)
                     {
-                        //TODO: Check Chart.Style here. Only when THAT is set to None should the below line happen
-                        baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        if(styleManager.Style != null)
+                        {
+                            //TODO: Check Chart.Style here. Only when THAT is set to None should the below line happen
+                            baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        }
+                        else
+                        {
+                            baseColor = theme.ColorScheme.GetColorByEnum(eSchemeColor.Accent1 + baseColorIndex).GetColor();
+                        }
                     }
                     else
                     {
@@ -297,7 +423,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
 
                 var variationIndex = index / 6;
-                if (variationIndex == 0 && styleManager != null && styleManager.Style != null && isSingleSeries == false)
+                if ((variationIndex == 0 || legacyVariationCount == 0) && styleManager != null)
                 {
                     return baseColor;
                 }
@@ -306,7 +432,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     ExcelColorTransformCollection variation;
                     if (colorsManager == null)
                     {
-                        if (styleManager == null || styleManager.Style == null)
+                        if (styleManager == null /*|| styleManager.Style == null*/)
                         {
                             var variations = ExcelColorTransformCollection.GetLegacyDefaultPattern2(legacyVariationCount);
                             variation = variations[variationIndex % variations.Count];

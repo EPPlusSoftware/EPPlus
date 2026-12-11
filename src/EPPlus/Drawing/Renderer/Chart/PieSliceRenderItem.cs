@@ -308,6 +308,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
         int totalSliceCount = 0;
 
+        PieSliceTransform sliceBase;
+
         public PieSliceRenderItem(ChartRenderer renderer, BoundingBox parent, PieSliceTransform slice, double percentOfPie, BoundingBox circleCenter, double firstSliceOffset, double prevDegrees, int totalSlices) : base(renderer)
         {
             totalSliceCount = totalSlices;
@@ -354,66 +356,68 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             CalculateExplosionDir();
             CalculateWidthHeight(prevDegrees);
 
-            var minX = Math.Min(_startPoint.LocalPosition.X, _endPoint.LocalPosition.X);
-            minX = Math.Min(_midPoint.LocalPosition.X, minX);
-            var maxX = Math.Max(_startPoint.LocalPosition.X, _endPoint.LocalPosition.X);
-            maxX = Math.Max(_midPoint.LocalPosition.X, maxX);
-
-            var minY = Math.Min(_startPoint.LocalPosition.Y, _endPoint.LocalPosition.Y);
-            minY = Math.Min(_midPoint.LocalPosition.Y, minY);
-            var maxY = Math.Max(_startPoint.LocalPosition.Y, _endPoint.LocalPosition.Y);
-            maxY = Math.Max(_midPoint.LocalPosition.Y, maxY);
-
             var circlePos = _innerGroup.TransformPointToLocal(circleCenter.Position);
 
-            var txtBoxWidth = maxX - minX;
-            var txtBoxHeight = maxY - minY;
+            sliceBase = slice;
+
+            //var minX = Math.Min(_startPoint.LocalPosition.X, _endPoint.LocalPosition.X);
+            //minX = Math.Min(_midPoint.LocalPosition.X, minX);
+            //var maxX = Math.Max(_startPoint.LocalPosition.X, _endPoint.LocalPosition.X);
+            //maxX = Math.Max(_midPoint.LocalPosition.X, maxX);
+
+            //var minY = Math.Min(_startPoint.LocalPosition.Y, _endPoint.LocalPosition.Y);
+            //minY = Math.Min(_midPoint.LocalPosition.Y, minY);
+            //var maxY = Math.Max(_startPoint.LocalPosition.Y, _endPoint.LocalPosition.Y);
+            //maxY = Math.Max(_midPoint.LocalPosition.Y, maxY);
+
+            //var txtBoxWidth = maxX - minX;
+            //var txtBoxHeight = maxY - minY;
 
 
-            if (ExistWithinRange(0.1, slice.StartDegrees,slice.EndDegrees) || ExistWithinRange( 90, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(180, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(270, slice.StartDegrees, slice.EndDegrees))
-            {
-                //When passing over those points a direct line can be drawn to the center
-                //Which means we could have a larger space available
+            //if (ExistWithinRange(0.1, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(90, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(180, slice.StartDegrees, slice.EndDegrees) || ExistWithinRange(270, slice.StartDegrees, slice.EndDegrees))
+            //{
+            //    //When passing over those points a direct line can be drawn to the center
+            //    //Which means we could have a larger space available
 
-                if (slice.Degrees >= 180 && slice.StartDegrees <= 90)
-                {
-                    minX = circlePos.X - _radius;
-                    maxX = circlePos.X + _radius;
-                }
-                else
-                {
-                    minX = Math.Min(minX, circlePos.X);
-                    maxX = Math.Max(maxX, circlePos.X);
-                }
+            //    if (slice.Degrees >= 180 && slice.StartDegrees <= 90)
+            //    {
+            //        minX = circlePos.X - _radius;
+            //        maxX = circlePos.X + _radius;
+            //    }
+            //    else
+            //    {
+            //        minX = Math.Min(minX, circlePos.X);
+            //        maxX = Math.Max(maxX, circlePos.X);
+            //    }
 
-                if(slice.Degrees >= 180 && slice.StartDegrees <= 0.1)
-                {
-                    minY = circlePos.Y - _radius;
-                    maxY = circlePos.Y + _radius;
-                }
-                else
-                {
-                    minY = Math.Min(minY, circlePos.Y);
-                    maxY = Math.Max(maxY, circlePos.Y);
-                }
+            //    if (slice.Degrees >= 180 && slice.StartDegrees <= 0.1)
+            //    {
+            //        minY = circlePos.Y - _radius;
+            //        maxY = circlePos.Y + _radius;
+            //    }
+            //    else
+            //    {
+            //        minY = Math.Min(minY, circlePos.Y);
+            //        maxY = Math.Max(maxY, circlePos.Y);
+            //    }
 
-                _minX = minX;
-                _maxX = maxX;
+            //    _minX = minX;
+            //    _maxX = maxX;
 
 
-                txtBoxWidth = maxX - minX;
-                txtBoxHeight = maxY - minY;
-            }
-           
-            largestInscribedRectangleOuter = new RectRenderItem();
-            largestInscribedRectangleOuter.Parent = _innerGroup;
-            largestInscribedRectangleOuter.Top = minY;
-            largestInscribedRectangleOuter.Left = minX;
-            largestInscribedRectangleOuter.Width = txtBoxWidth;
-            largestInscribedRectangleOuter.Height = txtBoxHeight;
+            //    txtBoxWidth = maxX - minX;
+            //    txtBoxHeight = maxY - minY;
+            //}
 
-            //largestInscribedRectangleOuter.Style.FillColor = "blue";
-            largestInscribedRectangleOuter.Style.FillOpacity = 0.0d;
+            //largestInscribedRectangleOuter = new RectRenderItem();
+            //largestInscribedRectangleOuter.Parent = _innerGroup;
+            //largestInscribedRectangleOuter.Top = minY;
+            //largestInscribedRectangleOuter.Left = minX;
+            ////largestInscribedRectangleOuter.Width = txtBoxWidth;
+            ////largestInscribedRectangleOuter.Height = txtBoxHeight;
+
+            //////largestInscribedRectangleOuter.Style.FillColor = "blue";
+            //largestInscribedRectangleOuter.Style.FillOpacity = 0.0d;
 
             _innerItems = new GroupRenderItem(_innerGroup, 0);
             _innerItems.Name = "Inner_Items";
@@ -557,21 +561,32 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         }
 
 
-        internal void ImportStlyeInfo(ExcelPieChartSerie serie, ExcelPieChart chartType, int position)
+        internal void ImportStyleInfo(ExcelPieChartSerie serie, ExcelPieChart chartType, int position)
         {
             _position = position;
 
             var defaultFill = GetDefaultFillColor();
 
 
+            var dp = position >= 0 && serie.DataPoints.ContainsKey(position) ? serie.DataPoints[position] : null;
             if (position >= 0 && serie.DataPoints.ContainsKey(position))
             {
-                var dp = serie.DataPoints[position];
                 ChartTypeDrawer.SetFillDataPoint(Chart, serie, position, _slicePath.Style, dp, Chart.StyleManager.Style?.SeriesLine, serie.NumberOfItems, UserSpaceSettings.ObjectBoundingBox);
             }
             else
             {
-                ChartTypeDrawer.SetFillSerie(Chart, chartType, serie, totalSliceCount, position, _slicePath.Style, serie.NumberOfItems);
+                //The slice path has no bounds of its own, so a gradient must use the object bounding box (as Excel, from the top to the bottom of the slice).
+                ChartTypeDrawer.SetFillSerie(Chart, chartType, serie, totalSliceCount, position, _slicePath.Style, serie.NumberOfItems, UserSpaceSettings.ObjectBoundingBox);
+            }
+            var theme = Chart.GetRenderTheme();
+            ChartTypeDrawer.SetEffects(Chart, theme, serie, dp, _slicePath.Style);
+
+            //The slice is drawn in a scaled group, and the filter works in the group's local units.
+            var bevel = _slicePath.Style.TopBevel;
+            if (bevel != null && _sliceScaleFactor > 0)
+            {
+                bevel.Width /= _sliceScaleFactor;
+                bevel.Height /= _sliceScaleFactor;
             }
         }
 
@@ -925,6 +940,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             box.Position = new Vector2(largestInscribedRectangleOuter.Position.X, largestInscribedRectangleOuter.Position.Y);
             //box.Left = ExtremePoints.Left;
             return box;
+        }
+
+        internal PieSliceTransform GetSlice()
+        {
+            //sliceBase.Parent = ExtremePoints.Parent;
+            //sliceBase.Position = new Vector2(largestInscribedRectangleOuter.Position.X, largestInscribedRectangleOuter.Position.Y);
+            return sliceBase;
         }
 
         public override void AppendRenderItems(List<Transform> renderItems)

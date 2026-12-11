@@ -32,14 +32,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             _valValues = new List<List<object>>();
             _origValValues = new List<List<object>>();
 
-            int serCounter = 0;
-
             foreach (ExcelBarChartSerie serie in chartType.Series)
             {
                 List<object> valValue, catValue;
-                valValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY);
-                catValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX);
-
+                valValue = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY, false);
+                catValue = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, true);
+                
                 _catValues.Add(catValue);
                 _valValues.Add(valValue);
 
@@ -265,7 +263,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     }
                     else
                     {
-                        x = valValues.Count - i - 1;
+                        //Count slots on the axis, not in this series' category range: with fewer categories than values
+                        //(or a shorter series in a multi-series chart), the series count shifts every bar by one slot.
+                        x = catAx.Values.Count - i - 1;
                     }
                 }
                 else
@@ -301,11 +301,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         var slot = ToBaseIndex(x, baseUnit.Value) - baseMin;
                         var slotLeft = slot * slotWidth;
                         xPos = slotLeft;
-
                     }
                     else
                     {
-                        if(catAx.Axis.Orientation==eAxisOrientation.MaxMin)
+                        if(catAx.Axis.Orientation == eAxisOrientation.MaxMin)
                         {
                             x++;
                         }
@@ -420,7 +419,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     SetFillSerie(Chart, chartType, serie, seriesStart + position, i, rect.Style, serie.NumberOfItems);
                 }
 
-                rect.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, serie.Effect);
+                SetEffects(Chart, ChartRenderer.Theme, serie, i >= 0 && serie.DataPoints.ContainsKey(i) ? serie.DataPoints[i] : null, rect.Style);
 
                 if(serie.InvertIfNegative && y < 0)
                 {

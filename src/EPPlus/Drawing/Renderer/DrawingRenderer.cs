@@ -49,7 +49,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             Bounds = drawing.GetBoundingBox();
 
             var wb = drawing._drawings.Worksheet.Workbook;
-            Theme = wb.ThemeManager.GetOrCreateTheme();
+            Theme = drawing is OfficeOpenXml.Drawing.Chart.ExcelChart chart ? chart.GetRenderTheme() : wb.ThemeManager.GetOrCreateTheme();
             RenderContext = wb.RenderContext.ForTarget(target, substituteWebFonts);
             ShapeDefaultFont = new RichTextFormatDrawing();
             if (drawing is ExcelShapeBase shapeBase)

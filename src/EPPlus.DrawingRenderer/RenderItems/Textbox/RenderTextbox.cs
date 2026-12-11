@@ -108,7 +108,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var radians = MathHelper.Radians(Rotation);
                 var sin = Math.Abs(Math.Sin(radians));
                 var cos = Math.Abs(Math.Cos(radians));
-                return Width * sin + Height * cos;
+                return Width * cos + Height * sin;
             }
         }
         public double Height
@@ -159,6 +159,18 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             set
             {
                 _group.Rotation = value;
+            }
+        }
+
+        public double TextRotation
+        {
+            get
+            {
+                return TextBody.Rotation;
+            }
+            set
+            {
+                TextBody.Rotation = value;
             }
         }
 

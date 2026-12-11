@@ -23,6 +23,7 @@ using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Utils.EnumUtils;
@@ -89,7 +90,7 @@ namespace EPPlusImageRenderer.Svg
                     _maxHeight = sc.ChartArea.Rectangle.Height * 0.6d;
                     break;
                 default:
-                    _maxWidth = sc.ChartArea.Rectangle.Width * 0.6d;
+                    _maxWidth = sc.ChartArea.Rectangle.Width * 0.27d;
                     _maxHeight = sc.ChartArea.Rectangle.Height * 0.85d;
                     break;
             }
@@ -296,7 +297,7 @@ namespace EPPlusImageRenderer.Svg
                     rect.Left = (ChartRenderer.ChartArea.Rectangle.Width - rect.Width) / 2;
                     if (l.Position == eLegendPosition.Top)
                     {                        
-                        rect.Top = ChartRenderer.Title.Rectangle.Bottom + MarginHeight;
+                        rect.Top = ChartRenderer.Title?.Rectangle.Bottom ?? 0D + MarginHeight;
                     }
                     else
                     {
@@ -312,6 +313,12 @@ namespace EPPlusImageRenderer.Svg
                     if (rect.Height > _maxHeight)
                     {
                         rect.Height = _maxHeight;
+                    }
+
+                    if(rect.Width > _maxWidth)
+                    {
+                        rect.Width = _maxWidth;
+                        entryWidth = _maxWidth - LeftMargin - RightMargin;
                     }
 
                     if (l.Position == eLegendPosition.Right ||
@@ -562,9 +569,20 @@ namespace EPPlusImageRenderer.Svg
 
                         SetTrendlineLegend(ct, ix, index, pSls, pos, tl, sls, entryWidth, entryHeight);
 
+                        
                         if (sls.Textbox.Bottom > Rectangle.Height)
                         {
-                            return;
+                            if(sls.Textbox.Bottom < _maxHeight)
+                            {
+                                //E.g. if entryWidth is larger than _maxWidth
+                                //the line was wrapped.
+                                //In that case we need to increase height by (at least) one line
+                                Rectangle.Height = sls.Textbox.Bottom;
+                            }
+                            else
+                            {
+                                return;
+                            }
                         }
 
                         SeriesIcon.Add(sls);

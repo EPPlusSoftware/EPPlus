@@ -54,7 +54,11 @@ namespace EPPlusImageRenderer.Svg
                 (Chart.Legend.Position == eLegendPosition.Right || Chart.Legend.Position == eLegendPosition.Left) &&
                 ((ExcelChartStandard)Chart).Legend.Layout.HasLayout == false)
             {
-                ChartRenderer.Legend.Rectangle.Top = Group.Top + rect.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                var legendTop = Group.Top + rect.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                //Keep the legend inside the chart area, also if the plot area is very small.
+                var maxTop = ChartRenderer.ChartArea.Rectangle.Height - ChartRenderer.Legend.Rectangle.Height - ChartRenderer.Legend.BottomMargin;
+                legendTop = Math.Max(Math.Min(legendTop, maxTop), ChartRenderer.Legend.TopMargin);
+                ChartRenderer.Legend.Rectangle.Top = legendTop;
             }
 
             rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _pa.Fill, ChartRenderer.Chart.StyleManager.Style?.PlotArea.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
@@ -129,39 +133,14 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetPlotAreaWidth(RectRenderItem rect)
         {
-            var rightActualAxis = GetAxisActualByPosition(eActualAxisPosition.Right, 0);
-            var rightSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Right, 1);
             var lp = ChartRenderer.Chart.Legend?.Position;
             var right = ((lp == eLegendPosition.Right || lp == eLegendPosition.TopRight) && ChartRenderer.Legend != null && ChartRenderer.Legend.Overlay==false ?
                         ChartRenderer.ChartArea.Rectangle.Width - ChartRenderer.Legend.Rectangle.Width - RightMargin :
                         ChartRenderer.ChartArea.Rectangle.Width - RightMargin);
 
-            var leftAxis = GetAxisActualByPosition(eActualAxisPosition.Left, 0);
-            var leftSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Left, 1);
-            var left = (leftAxis?.Rectangle?.Width ?? 0D) + ((leftAxis?.Title?.Rectangle?.RotatedWidth ?? 0D) + (leftAxis?.Title?.LeftMargin ?? 0D)) + LeftMargin +
-                       (leftSecondAxis?.Rectangle?.Width ?? 0D) + ((leftSecondAxis?.Title?.Rectangle?.RotatedWidth ?? 0D) + (leftSecondAxis?.Title?.LeftMargin ?? 0D)) +
-                       (leftAxis?.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D); 
-            if(lp==eLegendPosition.Left)
-            {
-                left += ChartRenderer.Legend.Rectangle.Width;
-            }
-            double rightAxisWidth;
-            if (rightActualAxis == null)
-            {
-                var rightAxis = GetAxisByPosition(eAxisPosition.Right);
-                if (rightAxis == null)
-                {
-                    rightAxisWidth = (rightSecondAxis?.Rectangle?.Width ?? 0D);
-                }
-                else
-                {
-                    rightAxisWidth = (rightAxis.Title?.TextBox.GetActualWidth() ?? 0D) + (rightAxis.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D) + (rightSecondAxis?.Rectangle?.Width ?? 0D);
-                }
-            }
-            else
-            {
-                rightAxisWidth = (rightActualAxis.Title?.TextBox.GetActualWidth() ?? 0D) + (rightActualAxis.DisplayUnitTitle?.TextBox.GetActualWidth() ?? 0D) + (rightActualAxis.Rectangle?.Width ?? 0D) + (rightSecondAxis?.Rectangle?.Width ?? 0D);
-            }
+            //The left edge the plot area actually got (GetPlotAreaLeft): includes the legend, the left axes and the rotated-label overflow.
+            var left = rect.GlobalLeft;
+            var rightAxisWidth = GetVerticalAxesSpace(eActualAxisPosition.Right);
 
             if (ChartRenderer.HorizontalAxis != null && ChartRenderer.HorizontalAxis.AxisValues != null)
             {
@@ -199,43 +178,17 @@ namespace EPPlusImageRenderer.Svg
                 left += ChartRenderer.Legend.Rectangle.Width + ChartRenderer.Legend.RightMargin;
             }
 
-            var leftAxis = GetAxisActualByPosition(eActualAxisPosition.Left, 0);
-            var leftSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Left,1);
-            if (leftAxis == null)
+            left += GetVerticalAxesSpace(eActualAxisPosition.Left);
+            if (ChartRenderer.HasDataTable)
             {
-                leftAxis = GetAxisByPosition(eAxisPosition.Left);
-                left += leftAxis?.Title?.TextBox.Width ?? 0D;
+                var fc = ChartRenderer.DataTable.GetLegendColWidth() + LeftMargin + ChartRenderer.DataTable.RightMargin;
+                if (fc > left) left = fc;
             }
-            else
-            {
-                if (leftAxis.Title!=null && leftAxis.Title.Overlay==false)
-                {
-                    left += leftAxis.Title.TextBox.GetActualWidth();
-                }
-                if (leftAxis.Rectangle != null)
-                {
-                    left += (leftAxis.Rectangle?.Width ?? 0) + 1.5;
-                }
 
-                if (leftAxis.DisplayUnitTitle != null)
-                {
-                    left += leftAxis.DisplayUnitTitle.TextBox.GetActualWidth();
-                }
-
-                if (leftSecondAxis!=null)
-                {
-                    left += leftSecondAxis.Rectangle.Width;
-                }
-                if(ChartRenderer.HasDataTable)
-                {
-                    var fc = ChartRenderer.DataTable.GetLegendColWidth() + LeftMargin + ChartRenderer.DataTable.RightMargin;
-                    if(fc>left)
-                    {
-                        left = fc;
-                    }
-                }
-            }
-            return left;
+            //Rotated bottom/top labels may reach left of the axis start; keep them inside the chart area.
+            var hAxisOverflow = Math.Max(ChartRenderer.HorizontalAxis?.LabelOverflowLeft ?? 0D,
+                                         ChartRenderer.SecondHorizontalAxis?.LabelOverflowLeft ?? 0D);
+            return Math.Max(left, LeftMargin + hAxisOverflow);
         }
         private double GetPlotAreaTop()
         {
@@ -255,7 +208,34 @@ namespace EPPlusImageRenderer.Svg
 
             return (Chart.Legend?.Position == eLegendPosition.Top ? ChartRenderer.Legend.GetBottomOverlay(0) : ChartRenderer.Title?.GetBottomOverlay(TopMargin) ?? TopMargin) + haHeight;
         }
-
+        /// <summary>
+        /// Space needed beside the plot area on the left or right: the label columns drawn on that side
+        /// (AxisTextboxPosition, so tickLblPos high/low is respected), the gap between stacked columns,
+        /// and the axis titles drawn on that side (AxisPosition, as PlaceVerticalAxisTitle uses).
+        /// </summary>
+        private double GetVerticalAxesSpace(eActualAxisPosition side)
+        {
+            var titleSide = side == eActualAxisPosition.Left ? eAxisPosition.Left : eAxisPosition.Right;
+            double space = 0;
+            int columns = 0;
+            foreach (var ax in new[] { ChartRenderer.VerticalAxis, ChartRenderer.SecondVerticalAxis })
+            {
+                if (ax == null) continue;
+                if (ax.Axis.Deleted == false && ax.Rectangle != null && ax.Axis.LabelPosition != eTickLabelPosition.None &&
+                    ax.Axis.AxisTextboxPosition == side)
+                {
+                    if (columns > 0) space += ax.LeftMargin;   //Gap between stacked columns, see AddTickmarksAndValues.
+                    space += ax.Rectangle.Width;
+                    columns++;
+                    if (ax.DisplayUnitTitle != null) space += ax.DisplayUnitTitle.TextBox.GetActualWidth();
+                }
+                if (ax.Title != null && ax.Title.Overlay == false && ax.Axis.AxisPosition == titleSide)
+                {
+                    space += ax.Title.TextBox.GetActualWidth() + 1.5;
+                }
+            }
+            return space;
+        }
         private ChartAxisRenderer GetAxisActualByPosition(eActualAxisPosition pos, int index)
         {
             if (ChartRenderer.HorizontalAxis != null && ChartRenderer.HorizontalAxis.Axis.AxisTextboxPosition == pos)
@@ -320,9 +300,68 @@ namespace EPPlusImageRenderer.Svg
 
         public override void AppendRenderItems(List<Transform> renderItems)
         {
+            //Gridlines on the plot area edge are centred on it. Excel draws them in full, so let the clip include half their width.
+            Group.ClipMargin = Math.Max(GetMaxHalfBorderWidth(MajorGridlinePositions), GetMaxHalfBorderWidth(MinorGridlinePositions));
             renderItems.Add(Group);
             AddSubGroupingOfRenderItems("MinorGridLines", MinorGridlinePositions, Group);
             AddSubGroupingOfRenderItems("MajorGridLines", MajorGridlinePositions, Group);
+        }
+
+        HashSet<Transform> _itemsBeforeSeries;
+        /// <summary>
+        /// A group with the same position and clipping as the plot area group, for the series.
+        /// Bar and column series are drawn under the axis lines and tick marks, line series over them, as in Excel.
+        /// </summary>
+        internal GroupRenderItem SeriesGroup { get; private set; }
+
+        /// <summary>
+        /// Creates a series group. Call after <see cref="AppendRenderItems(List{Transform})"/> and before the chart type drawers append their items.
+        /// </summary>
+        internal GroupRenderItem CreateSeriesGroup(string name)
+        {
+            _itemsBeforeSeries = new HashSet<Transform>(Group.ChildObjects);
+            SeriesGroup = new GroupRenderItem(ChartRenderer.Bounds)
+            {
+                Name = name,
+                ClipToBounds = true,
+                ClipRectangle = Rectangle,
+                ClipMargin = Group.ClipMargin
+            };
+            SeriesGroup.Left = Group.Left;
+            SeriesGroup.Top = Group.Top;
+            return SeriesGroup;
+        }
+
+        /// <summary>
+        /// Moves the items the chart type drawers added to the plot area group into the series group.
+        /// The plot area fill, border and gridlines stay in the plot area group.
+        /// </summary>
+        internal void MoveSeriesToSeriesGroup(IEnumerable<ChartTypeDrawer> drawers)
+        {
+            if (SeriesGroup == null || _itemsBeforeSeries == null) return;
+            foreach (var item in Group.ChildObjects.Where(x => _itemsBeforeSeries.Contains(x) == false).ToList())
+            {
+                //The list is changed directly, so the item keeps its parent and local position. The series group has the same position.
+                Group.ChildObjects.Remove(item);
+                SeriesGroup.ChildObjects.Add(item);
+            }
+            //Markers on data points at the plot area edge are drawn whole, so the clip is widened by the largest marker.
+            foreach (var drawer in drawers)
+            {
+                SeriesGroup.ClipMargin = Math.Max(SeriesGroup.ClipMargin, drawer.SeriesClipMargin);
+            }
+        }
+
+        private static double GetMaxHalfBorderWidth(List<RenderItem> items)
+        {
+            double max = 0D;
+            if (items == null) return max;
+            foreach (var item in items)
+            {
+                var w = item.Style?.BorderWidth ?? 0D;
+                if (w / 2 > max) max = w / 2;
+            }
+            return max;
         }
 
         internal void DrawSeries()

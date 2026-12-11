@@ -245,6 +245,11 @@ namespace EPPlusImageRenderer.RenderItems
                     style.CompoundLineStyle = (CompoundLineStyle)border.CompoundLineStyle;
                     //TODO:Add support double compound borders.
                 }
+                //The cap attribute on a:ln, for example cap="rnd" on a line series. A missing attribute is flat, so the style's default is kept.
+                if (border != null && border.IsEmpty == false && border.LineCap != eLineCap.Flat)
+                {
+                    style.LineCap = border.LineCap == eLineCap.Round ? LineCap.Round : LineCap.Square;
+                }
             }
         }
 
@@ -310,7 +315,7 @@ namespace EPPlusImageRenderer.RenderItems
             if (effect.HasGlow)
             {
                 style.GlowRadius = effect.Glow.Radius;
-                var gc = tc.ColorConverter.GetThemeColor(theme, effect.Glow.Color);
+                var gc = GetEffectColor(theme, effect.Glow.Color);
                 if(gc.A>0)
                 {
                     style.GlowOpacity = Math.Round(gc.A / 255D * 100); 
@@ -320,11 +325,39 @@ namespace EPPlusImageRenderer.RenderItems
             if (effect.HasOuterShadow)
             {
                 style.OuterShadowEffect = new RenderShadowEffect();
-                style.OuterShadowEffect.OuterShadowEffectColor = tc.ColorConverter.GetThemeColor(theme, effect.OuterShadow.Color);
+                style.OuterShadowEffect.OuterShadowEffectColor = GetEffectColor(theme, effect.OuterShadow.Color);
                 style.OuterShadowEffect.Direction = effect.OuterShadow.Direction;
                 style.OuterShadowEffect.BlurRadius = effect.OuterShadow.BlurRadius;
                 style.OuterShadowEffect.Distance = effect.OuterShadow.Distance;
+                SetShadowTransform(style.OuterShadowEffect, effect.OuterShadow);
             }
+        }
+        /// <summary>
+        /// Sets the scale, skew and alignment of a shadow. Excel uses these for the perspective shadows.
+        /// </summary>
+        internal static void SetShadowTransform(RenderShadowEffect shadow, ExcelDrawingOuterShadowEffect outerShadow)
+        {
+            shadow.ScaleX = outerShadow.HorizontalScalingFactor / 100D;
+            shadow.ScaleY = outerShadow.VerticalScalingFactor / 100D;
+            shadow.SkewX = outerShadow.HorizontalSkewAngle;
+            shadow.SkewY = outerShadow.VerticalSkewAngle;
+            var alignment = outerShadow.Alignment.ToString();
+            shadow.AlignX = alignment.Contains("Left") ? 0D : (alignment.Contains("Right") ? 1D : 0.5D);
+            shadow.AlignY = alignment.StartsWith("Top") ? 0D : (alignment.StartsWith("Bottom") ? 1D : 0.5D);
+        }
+
+        /// <summary>
+        /// The color of a glow or shadow effect set directly on the drawing (not through a chart style or theme reference).
+        /// A placeholder color (phClr) there has nothing to take its color from, and Excel draws it black.
+        /// Other colors are resolved from the theme.
+        /// </summary>
+        private static Color GetEffectColor(ExcelTheme theme, ExcelDrawingColorManager color)
+        {
+            if (color != null && color.ColorType == eDrawingColorType.Scheme && color.SchemeColor.Color == eSchemeColor.Style)
+            {
+                return tc.ColorConverter.ApplyTransforms(Color.Black, color.Transforms);
+            }
+            return tc.ColorConverter.GetThemeColor(theme, color);
         }
 
         private static double[] GetDashArray(ExcelDrawingBorder border, double width)

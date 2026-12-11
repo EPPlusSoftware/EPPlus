@@ -161,6 +161,19 @@ namespace OfficeOpenXml.Drawing
             }
         }
         /// <summary>
+        /// True if the text body has neither a rot attribute nor a vertical text direction (vert missing or horz).
+        /// <see cref="Rotation"/> returns 0 for a missing rot, so it can't tell a missing rotation from rot="0".
+        /// </summary>
+        internal bool HasNoRotationOrVerticalText
+        {
+            get
+            {
+                if (ExistsNode($"{_path}/@rot")) return false;
+                var vert = GetXmlNodeString($"{_path}/@vert");
+                return string.IsNullOrEmpty(vert) || vert == "horz";
+            }
+        }
+        /// <summary>
         /// The rotation that is being applied to the text within the bounding box
         /// </summary>
         public double? Rotation

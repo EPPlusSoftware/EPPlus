@@ -1334,9 +1334,9 @@ namespace EPPlusTest.ConditionalFormatting
             Assert.AreEqual(cf.As.ThreeIconSet.Icon2.Type, eExcelConditionalFormattingValueObjectType.Percent);
             Assert.AreEqual(cf.As.ThreeIconSet.Icon3.Type, eExcelConditionalFormattingValueObjectType.Percent);
 
-            Assert.AreEqual(cf.As.ThreeIconSet.Icon1.Value, 0);
-            Assert.AreEqual(cf.As.ThreeIconSet.Icon2.Value, Math.Round(100D / 3, 0));
-            Assert.AreEqual(cf.As.ThreeIconSet.Icon3.Value, Math.Round(100D * (2D / 3), 0));
+            Assert.AreEqual(0, cf.As.ThreeIconSet.Icon1.Value);
+            Assert.AreEqual(Math.Round(100D / 3), cf.As.ThreeIconSet.Icon2.Value);
+            Assert.AreEqual(Math.Round(100D * (2D / 3), 0), cf.As.ThreeIconSet.Icon3.Value);
         }
 
         [TestMethod]
@@ -1358,10 +1358,10 @@ namespace EPPlusTest.ConditionalFormatting
             Assert.AreEqual(cf.As.FourIconSet.Icon3.Type, eExcelConditionalFormattingValueObjectType.Percent);
             Assert.AreEqual(cf.As.FourIconSet.Icon4.Type, eExcelConditionalFormattingValueObjectType.Percent);
 
-            Assert.AreEqual(cf.As.FourIconSet.Icon1.Value, 0);
-            Assert.AreEqual(cf.As.FourIconSet.Icon2.Value, Math.Round(100D / 4, 0));
-            Assert.AreEqual(cf.As.FourIconSet.Icon3.Value, Math.Round(100D * (2D / 4), 0));
-            Assert.AreEqual(cf.As.FourIconSet.Icon4.Value, 75);
+            Assert.AreEqual(0, cf.As.FourIconSet.Icon1.Value);
+            Assert.AreEqual(Math.Round(100D / 4, 0), cf.As.FourIconSet.Icon2.Value);
+            Assert.AreEqual(Math.Round(100D * (2D / 4), 0), cf.As.FourIconSet.Icon3.Value);
+            Assert.AreEqual(75, cf.As.FourIconSet.Icon4.Value);
         }
 
 
@@ -1385,11 +1385,11 @@ namespace EPPlusTest.ConditionalFormatting
             Assert.AreEqual(cf.As.FiveIconSet.Icon4.Type, eExcelConditionalFormattingValueObjectType.Percent);
             Assert.AreEqual(cf.As.FiveIconSet.Icon5.Type, eExcelConditionalFormattingValueObjectType.Percent);
 
-            Assert.AreEqual(cf.As.FiveIconSet.Icon1.Value, 0);
-            Assert.AreEqual(cf.As.FiveIconSet.Icon2.Value, 20);
-            Assert.AreEqual(cf.As.FiveIconSet.Icon3.Value, 40);
-            Assert.AreEqual(cf.As.FiveIconSet.Icon4.Value, 60);
-            Assert.AreEqual(cf.As.FiveIconSet.Icon5.Value, 80);
+            Assert.AreEqual(0, cf.As.FiveIconSet.Icon1.Value);
+            Assert.AreEqual(20, cf.As.FiveIconSet.Icon2.Value);
+            Assert.AreEqual(40, cf.As.FiveIconSet.Icon3.Value);
+            Assert.AreEqual(60, cf.As.FiveIconSet.Icon4.Value);
+            Assert.AreEqual(80, cf.As.FiveIconSet.Icon5.Value);
         }
 
         [TestMethod]

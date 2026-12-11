@@ -51,9 +51,36 @@ namespace OfficeOpenXml.Drawing
                 LoadFill();
             }
             _package = pck;
-            if (pck != null)
+            //The BeforeSave callback is registered lazily by RegisterBeforeSave, when a gradient, pattern or blip fill
+            //is handed out or created. Solid and no fills write directly to the xml and never need it.
+        }
+
+        bool _beforeSaveRegistered = false;
+        /// <summary>
+        /// Registers <see cref="BeforeSave"/> with the package, once per instance.
+        /// Called when a fill object that holds state in memory (gradient, pattern or blip) can be changed by the caller.
+        /// </summary>
+        internal void RegisterBeforeSave()
+        {
+            if (_beforeSaveRegistered || _package == null) return;
+            _package.BeforeSave.Add(BeforeSave);
+            _beforeSaveRegistered = true;
+        }
+
+        /// <summary>
+        /// False when the fill node has been removed from the document, for example when the drawing was deleted.
+        /// </summary>
+        internal bool IsFillNodeInDocument
+        {
+            get
             {
-                pck.BeforeSave.Add(BeforeSave);
+                var n = _fillTypeNode;
+                while (n != null)
+                {
+                    if (n is XmlDocument) return true;
+                    n = n.ParentNode;
+                }
+                return false;
             }
         }
         internal void SetTopNode(XmlNode topNode)
@@ -81,6 +108,7 @@ namespace OfficeOpenXml.Drawing
 
         internal virtual void BeforeSave()
         {
+            if (IsFillNodeInDocument == false) return;
             if(_gradientFill!=null)
             {
                 _gradientFill.UpdateXml();
@@ -173,6 +201,7 @@ namespace OfficeOpenXml.Drawing
                     break;
                 case "gradFill":
                     _gradientFill = new ExcelDrawingGradientFill(NameSpaceManager, _fillTypeNode, SchemaNodeOrder, _initXml);
+                    RegisterBeforeSave();
                     break;
                 default:
                     if(this is ExcelDrawingFillBasic && _style!=eFillStyle.NoFill)
@@ -299,6 +328,8 @@ namespace OfficeOpenXml.Drawing
         {
             get
             {
+                //The caller can change the gradient, so make sure it is written on save.
+                if (_gradientFill != null) RegisterBeforeSave();
                 return _gradientFill;
             }
         }
@@ -402,6 +433,11 @@ namespace OfficeOpenXml.Drawing
         /// </summary>
         public void Dispose()
         {
+            if (_beforeSaveRegistered)
+            {
+                _package?.BeforeSave.Remove(BeforeSave);
+                _beforeSaveRegistered = false;
+            }
             _fillNode = null;
             _solidFill = null;
             _gradientFill = null;

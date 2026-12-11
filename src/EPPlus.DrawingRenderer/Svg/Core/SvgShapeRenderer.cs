@@ -13,15 +13,16 @@
 using DrawingRenderer.Constants;
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.DrawingRenderer.Svg;
+using EPPlus.DrawingRenderer.Svg.Core;
 using EPPlus.DrawingRenderer.Utils;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
+using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer.Utils;
+using OfficeOpenXml.Utils;
 using System.Drawing;
 using System.Globalization;
 using System.Text;
-using OfficeOpenXml.Utils;
-using EPPlus.Fonts.OpenType.Utils;
 
 namespace EPPlus.DrawingRenderer
 {
@@ -148,7 +149,8 @@ namespace EPPlus.DrawingRenderer
                                 group.Name = $"Group{ix}";
                             }
                             var clipId = $"{group.Name}_clip";
-                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{0}\" y=\"{0}\" width=\"{group.ClippingRecangle.Width.PointToPixelString()}\" height=\"{group.ClippingRecangle.Height.PointToPixelString()}\"/></clipPath>");
+                            var m = group.ClipMargin;
+                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{(-m).PointToPixelString()}\" y=\"{(-m).PointToPixelString()}\" width=\"{(group.ClippingRecangle.Width + 2 * m).PointToPixelString()}\" height=\"{(group.ClippingRecangle.Height + 2 * m).PointToPixelString()}\"/></clipPath>");
                             hs.Add(clipId);
                         }
                         PreRenderGroup(group.ChildObjects, defSb, hs, ref ix);
@@ -272,55 +274,34 @@ namespace EPPlus.DrawingRenderer
                 }
                 style.BorderColor = $"Url(#{name})";
             }
-            if (style.GlowColor != null)
+            //A scaled or skewed shadow is drawn as a separate shape under a rectangle (see SvgRectRenderer), with a blur filter of its own.
+            var shadow = style.OuterShadowEffect;
+            var drawShadowSeparately = shadow != null && shadow.HasTransform && item is RectRenderItem;
+            if (drawShadowSeparately)
             {
-                var key = style.GetFilterKey();
-                if (_defsCache.TryGetValue(key, out string? name) == false)
+                var blur = (shadow.BlurRadius ?? 0D) / 3;
+                var blurKey = "ShadowBlur " + blur.ToString(CultureInfo.InvariantCulture);
+                if (_defsCache.TryGetValue(blurKey, out string? blurName) == false)
                 {
-                    if (string.IsNullOrEmpty(style.FilterName))
-                    {
-                        name = GetFilterName(ix);
-                        style.FilterName = $"Url(#{name})";
-                        filter = $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">";
-                        double stdev = (style.GlowRadius??0) / 4D;
-                        filter += $"<feMorphology in=\"SourceAlpha\" operator=\"dilate\" radius=\"{stdev.ToString("#.###", CultureInfo.InvariantCulture)}\" result=\"thick\"/>" +
-                        $"<feGaussianBlur in=\"thick\" stdDeviation=\"{stdev.ToString("#.###",CultureInfo.InvariantCulture)}\" result=\"blur\"/>" +
-                        $"<feFlood flood-color=\"{style.GlowColor}\" flood-opacity=\"{style.GlowOpacity}%\" result=\"glowColor\"/>" +
-                        $"<feComposite in=\"glowColor\" in2=\"blur\" operator=\"in\" result=\"coloredBlur\"/>" +
-                        $"<feMerge><feMergeNode in=\"coloredBlur\"/><feMergeNode in=\"SourceGraphic\"/></feMerge>";
-
-                        _defsCache[key] = name;
-                    }
+                    blurName = $"ShadowBlur{ix}";
+                    _defsCache[blurKey] = blurName;
+                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"><feGaussianBlur stdDeviation=\"{blur.PointToPixelString()}\"/></filter>");
                 }
-                else
+                shadow.BlurFilterName = blurName;
+            }
+            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || (shadow != null && drawShadowSeparately == false)))
+            {
+                var key = style.GetFilterKey() + (drawShadowSeparately ? " noShadow" : "");
+                if (_defsCache.TryGetValue(key, out string? name))
                 {
                     style.FilterName = $"Url(#{name})";
                 }
-            }
-            if (style.OuterShadowEffect != null)
-            {
-                if (string.IsNullOrEmpty(style.FilterName))
+                else if (string.IsNullOrEmpty(style.FilterName))
                 {
-                    var key = style.GetFilterKey();
-                    if (_defsCache.TryGetValue(key, out string? name) == false)
-                    {
-                        var filterName = GetFilterName(ix);
-                        style.FilterName = $"Url(#{filterName})";
-                        filter = $"<filter id=\"{filterName}\" >";
-                        _defsCache[key] = filterName;
-                    }
-                    else
-                    {
-                        style.FilterName = $"Url(#{name})";
-                    }
-                }
-                if (string.IsNullOrEmpty(filter) == false)
-                {
-                    style.GetOuterShadowColor(out string shadowColor, out double opacity);
-                    var dx = Math.Round(style.OuterShadowEffect.Distance * Math.Cos(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
-                    var dy = Math.Round(style.OuterShadowEffect.Distance * Math.Sin(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
-                    var blurRadius = (style.OuterShadowEffect.BlurRadius ?? 0D) / 2;
-                    filter += $"<feDropShadow dx=\"{dx.PointToPixelString()}\" dy=\"{dy.PointToPixelString()}\" stdDeviation=\"{blurRadius.PointToPixelString()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />";
+                    name = GetFilterName(ix);
+                    _defsCache[key] = name;
+                    style.FilterName = $"Url(#{name})";
+                    filter = GetEffectFilter(name, style, drawShadowSeparately == false);
                 }
             }
             if (string.IsNullOrEmpty(filter) == false)
@@ -328,6 +309,43 @@ namespace EPPlus.DrawingRenderer
                 defSb.Append(filter + "</filter>");
             }
             ix++;
+        }
+
+        /// <summary>
+        /// Gets the filter for the bevel, glow and outer shadow of an item, without the end tag.
+        /// The bevel shades the source graphic first, the glow and shadow are then applied to the beveled shape.
+        /// </summary>
+        private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow)
+        {
+            var sb = new StringBuilder();
+            //A glow or shadow reaches outside the item. The default filter region (10% around the bounding box) clips it,
+            //which cuts the blur off on the sides of narrow items such as columns. userSpaceOnUse uses the whole viewport instead.
+            sb.Append(style.GlowColor != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
+            var source = "SourceGraphic";
+            if (style.TopBevel != null)
+            {
+                sb.Append(SvgBevelFilter.GetPrimitives(style.TopBevel, BevelLightRig.Get(style.TopBevel), "bevel"));
+                source = "bevel";
+            }
+            if (style.GlowColor != null)
+            {
+                double stdev = (style.GlowRadius ?? 0) / 4D;
+                sb.Append($"<feMorphology in=\"SourceAlpha\" operator=\"dilate\" radius=\"{stdev.ToString("#.###", CultureInfo.InvariantCulture)}\" result=\"thick\"/>" +
+                          $"<feGaussianBlur in=\"thick\" stdDeviation=\"{stdev.ToString("#.###", CultureInfo.InvariantCulture)}\" result=\"blur\"/>" +
+                          $"<feFlood flood-color=\"{style.GlowColor}\" flood-opacity=\"{style.GlowOpacity}%\" result=\"glowColor\"/>" +
+                          $"<feComposite in=\"glowColor\" in2=\"blur\" operator=\"in\" result=\"coloredBlur\"/>" +
+                          $"<feMerge result=\"glow\"><feMergeNode in=\"coloredBlur\"/><feMergeNode in=\"{source}\"/></feMerge>");
+                source = "glow";
+            }
+            if (style.OuterShadowEffect != null && includeShadow)
+            {
+                style.GetOuterShadowColor(out string shadowColor, out double opacity);
+                var dx = Math.Round(style.OuterShadowEffect.Distance * Math.Cos(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
+                var dy = Math.Round(style.OuterShadowEffect.Distance * Math.Sin(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
+                var blurRadius = (style.OuterShadowEffect.BlurRadius ?? 0D) / 3;
+                sb.Append($"<feDropShadow in=\"{source}\" dx=\"{dx.PointToPixelString()}\" dy=\"{dy.PointToPixelString()}\" stdDeviation=\"{blurRadius.PointToPixelString()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />");
+            }
+            return sb.ToString();
         }
 
         private static string GetFilterName(int ix)

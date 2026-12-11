@@ -161,25 +161,30 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeDrawers
                 if (_errorbars.NoEndCap == false)
                 {
                     //Bottom cap
-                    //path.Commands.Add(new PathCommands(PathCommandType.Move, leftPos, yPos - 3, leftPos, yPos + 3));
-                    var bc = new LineRenderItem(ChartRenderer.Bounds)
+                    if (_errorbars.BarType == eErrorBarType.Minus || _errorbars.BarType == eErrorBarType.Both)
                     {
-                        X1 = leftPos,
-                        Y1 = xPos - 3,
-                        X2 = leftPos,
-                        Y2 = xPos + 3
-                    };
+                        var bc = new LineRenderItem(ChartRenderer.Bounds)
+                        {
+                            X1 = leftPos,
+                            Y1 = xPos - 3,
+                            X2 = leftPos,
+                            Y2 = xPos + 3
+                        };
+                        l.Add(bc);
+                    }
+
                     //Top cap
-                    //path.Commands.Add(new PathCommands(PathCommandType.Move, rightPos, yPos - 3, rightPos, yPos + 3));
-                    var tc = new LineRenderItem(ChartRenderer.Bounds)
+                    if (_errorbars.BarType == eErrorBarType.Plus || _errorbars.BarType == eErrorBarType.Both)
                     {
-                        X1 = rightPos,
-                        Y1 = xPos - 3,
-                        X2 = rightPos,
-                        Y2 = xPos + 3
-                    };
-                    l.Add(bc);
-                    l.Add(tc);
+                        var tc = new LineRenderItem(ChartRenderer.Bounds)
+                        {
+                            X1 = rightPos,
+                            Y1 = xPos - 3,
+                            X2 = rightPos,
+                            Y2 = xPos + 3
+                        };
+                        l.Add(tc);
+                    }
                 }
             }
             else

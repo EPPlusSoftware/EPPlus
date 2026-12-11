@@ -26,7 +26,9 @@ using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using d = OfficeOpenXml.Drawing.Renderer;
+using EPPlus.Graphics;
 namespace EPPlusImageRenderer
 {
     internal class ChartRenderer : d.DrawingRenderer
@@ -47,12 +49,12 @@ namespace EPPlusImageRenderer
             }
 
             //Support for old chart styles 1-48
-            //Chart styles  40 -> 48 are black background with white text
+            //Chart styles 41 -> 48 are black background with white text
             if (chartId >= 0 && chartId < 41)
             {
                 return Color.Black;
             }
-            else if(chartId> 41 && chartId < 49)
+            else if(chartId >= 41 && chartId < 49)
             {
                 return Color.White;
             }
@@ -86,7 +88,7 @@ namespace EPPlusImageRenderer
             {
                 ChartTypeDrawers = ChartTypeDrawer.Create(this)
             };
-
+            
             if (chart.HasLegend)
             {
                 Legend = new ChartLegendRenderer(this);
@@ -112,17 +114,28 @@ namespace EPPlusImageRenderer
             {
                 DataTable = new ChartDataTableRenderer(this);
             }
-            
-            Plotarea.SetPlotAreaRectangle(); //Set the width and height of the plotarea, so we can calculate the width and height of the axis. We will do this once more later to adjust the plotarea for the axis.
-
-            VerticalAxis?.UpdateValueScale();
-            Plotarea.SetPlotAreaRectangle(); //Set the width and height of the plotarea, so we can calculate the width and height of the axis. We will do this once more later to adjust the plotarea for the axis.
-            HorizontalAxis?.UpdateValueScale();
-            SecondHorizontalAxis?.UpdateValueScale();
-            SecondVerticalAxis?.UpdateValueScale();
 
             Plotarea.SetPlotAreaRectangle();
-            
+            for (int pass = 0; pass < 3; pass++)
+            {
+                var prevWidth = Plotarea.Rectangle.Width;
+                var prevHeight = Plotarea.Rectangle.Height;
+
+                //The horizontal axis first, so a vertical value axis can use the category levels the horizontal axis keeps (see GetMultiLevelExtraLength).
+                HorizontalAxis?.UpdateValueScale();
+                VerticalAxis?.UpdateValueScale();
+                SecondHorizontalAxis?.UpdateValueScale();
+                SecondVerticalAxis?.UpdateValueScale();
+
+                Plotarea.SetPlotAreaRectangle();
+
+                if (Math.Abs(prevWidth - Plotarea.Rectangle.Width) < 0.5 &&
+                    Math.Abs(prevHeight - Plotarea.Rectangle.Height) < 0.5)
+                {
+                    break;
+                }
+            }
+                
             //As we need the plotarea dimensions to calculate the axis positions we need to set the axis positions after creating the plotarea.
             SetAxisPositionsFromPlotarea();
 
@@ -265,7 +278,7 @@ namespace EPPlusImageRenderer
                     case eTickLabelPosition.NextTo:
                         if(VerticalAxis.Line != null && horizontalAxis.Line.Y1==0) //Top
                         {
-                            if(ax.AxisPosition == eAxisPosition.Top)
+                            if (axisPos == eAxisPosition.Top)
                             {
                                 horizontalAxis.Rectangle.Top = Plotarea.Group.GlobalTop - horizontalAxis.Rectangle.Height;
 
@@ -485,13 +498,17 @@ namespace EPPlusImageRenderer
             if (verticalAxis == null) return;
             if (verticalAxis.Title != null)
             {
-                var sinRot = Math.Abs(Math.Sin(MathHelper.Radians(verticalAxis.Title.TextBox.Rotation)));
-                var cosRot = Math.Abs(Math.Cos(MathHelper.Radians(verticalAxis.Title.TextBox.Rotation)));
+                var rot = verticalAxis.Title.TextBox.Rotation < 0 ? 360 + verticalAxis.Title.TextBox.Rotation : verticalAxis.Title.TextBox.Rotation;
+                rot %= 360;
+                var sinRot = Math.Abs(Math.Sin(MathHelper.Radians(rot)));
+                var cosRot = Math.Abs(Math.Cos(MathHelper.Radians(rot)));
 
-                if(verticalAxis.Title.TextBox.Rotation < 0)
+                if(rot >= 0 && rot < 180)
                 {
+                    //verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
                     verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
                 }
+                else
                 {
                     verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) + ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
                 }
@@ -502,7 +519,7 @@ namespace EPPlusImageRenderer
                 }
                 else
                 {
-                    verticalAxis.Title.TextBox.Left = GetRightAxisTitlePos() - 1.5;
+                    verticalAxis.Title.TextBox.Left = GetRightAxisTitlePos() + 1.5;
                 }
             }
 
@@ -643,9 +660,11 @@ namespace EPPlusImageRenderer
                 Chart.Border,
                 reference?.Color,
                 true/*Chart.Border.Fill.Style != eFillStyle.NoFill*/,
-                () => item.GetDefaultBorderColor(), 0.75d);
+                () => item.GetDefaultBorderColor(), ChartDrawingObject.IsLegacyLightStyle((int)Chart.Style) ? 1d : 0.75d);   //Without c:style, and with the legacy styles 1-40, Excel draws the default chart area border 1 pt wide.
 
-            item.Rectangle.RoundedCornerRadius = Chart.RoundedCorners ? 9 : 0;
+            //Without a roundedCorners element Excel draws rounded corners (the RoundedCorners property returns false).
+            var roundedCorners = Chart.RoundedCorners || (Chart is ExcelChartStandard standardChart && standardChart.HasRoundedCornersElement == false);
+            item.Rectangle.RoundedCornerRadius = roundedCorners ? 9 : 0;
             item.AppendRenderItems(RenderItems);
             item.SetMargins(Chart.TextBody);
             ChartArea = item;
@@ -691,20 +710,18 @@ namespace EPPlusImageRenderer
         {
             Plotarea?.AppendRenderItems(RenderItems);
 
-            if (Plotarea != null)
-            {
-                //TODO: Add typeDrawers group?
-                //Currently drawer.AppendRenderItems rarely if ever actually adds anything
-                //It goes directly on PlotArea mostly
-                foreach (var drawer in Plotarea?.ChartTypeDrawers)
-                {
-                    drawer.AppendRenderItems(RenderItems);
-                }
-            }
+            //Excel draws bar and column series under the axis lines and tick marks, and line series (with up-down bars) over them.
+            //Data labels are drawn after all series and axis lines.
+            var dataLabelItems = new List<Transform>();
+            AppendSeries(Plotarea?.ChartTypeDrawers?.Where(x => x.DrawSeriesOverAxes == false).ToList(), "PlotArea_Series", dataLabelItems);
+
             HorizontalAxis?.AppendRenderItems(RenderItems);
             VerticalAxis?.AppendRenderItems(RenderItems);
             SecondHorizontalAxis?.AppendRenderItems(RenderItems);
             SecondVerticalAxis?.AppendRenderItems(RenderItems);
+
+            AppendSeries(Plotarea?.ChartTypeDrawers?.Where(x => x.DrawSeriesOverAxes).ToList(), "PlotArea_SeriesOverAxes", dataLabelItems);
+            RenderItems.AddRange(dataLabelItems);
 
             HorizontalAxis?.Textboxes?.AppendRenderItems(RenderItems);
             VerticalAxis?.Textboxes?.AppendRenderItems(RenderItems);
@@ -718,6 +735,17 @@ namespace EPPlusImageRenderer
             RenderItems.AddRange(DebugRenderItems);
 
             return true;
+        }
+        private void AppendSeries(List<ChartTypeDrawer> drawers, string groupName, List<Transform> dataLabelItems)
+        {
+            if (Plotarea == null || drawers == null || drawers.Count == 0) return;
+            RenderItems.Add(Plotarea.CreateSeriesGroup(groupName));
+            foreach (var drawer in drawers)
+            {
+                //The drawers add the series to the plot area group and the data labels to the list.
+                drawer.AppendRenderItems(dataLabelItems);
+            }
+            Plotarea.MoveSeriesToSeriesGroup(drawers);
         }
         internal double GetPlotAreaTop()
         {
@@ -735,6 +763,64 @@ namespace EPPlusImageRenderer
                 return margin;
             }
 
+        }
+
+        internal int GetMaxSerieCount()
+        {
+            var count = 0;
+            foreach(var s in Chart.Series)
+            {
+                var c = s.SeriesCount(true);
+                if(c > count)
+                {
+                    count = c;
+                }
+            }
+            return count;
+        }
+        internal double _trendLineBackwardMax = double.NaN;
+        internal double _trendLineForwardMax = double.NaN;
+        public double TrendLineBackward
+        {
+            get
+            {
+                if (double.IsNaN(_trendLineBackwardMax))
+                { 
+                    UpdateTrendlineForwardBackwardMax();
+                }
+                return _trendLineBackwardMax;
+            }
+        }
+        public double TrendLineForward
+        {
+            get
+            {
+                if (double.IsNaN(_trendLineForwardMax))
+                {
+                    UpdateTrendlineForwardBackwardMax();
+                }
+                return _trendLineForwardMax;
+            }
+        }
+
+        private void UpdateTrendlineForwardBackwardMax()
+        {
+            _trendLineBackwardMax = 0;
+            _trendLineForwardMax = 0;
+            foreach (var ct in Chart.PlotArea.ChartTypes)
+            {
+                if (ct is ExcelChartStandard cts)
+                {
+                    foreach (var s in (cts.Series))
+                    {
+                        foreach (var tl in s.TrendLines)
+                        {
+                            if(!double.IsNaN(tl.Backward)) _trendLineBackwardMax = Math.Max(_trendLineBackwardMax, tl.Backward);
+                            if (!double.IsNaN(tl.Forward))  _trendLineForwardMax = Math.Max(_trendLineForwardMax, tl.Forward);
+                        }
+                    }
+                }
+            }
         }
     }
 }

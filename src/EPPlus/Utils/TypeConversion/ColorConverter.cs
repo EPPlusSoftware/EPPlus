@@ -102,28 +102,35 @@ namespace OfficeOpenXml.Utils.TypeConversion
 
         internal static Color ApplyTransforms(Color c, ExcelColorTransformCollection transforms)
         {
-            if (transforms==null || transforms.Count == 0) return c;
-
-            var r = c.R;
-            var g = c.G;
-            var b = c.B;
+            if (transforms == null || transforms.Count == 0) return c;
 
             foreach (var t in transforms)
             {
-                var v = t.Value / 100;
-                switch(t.Type)
+                var v = t.Value / 100;  //Percentages as a fraction. Angles (Hue, HueOff) are in degrees and use t.Value.
+                switch (t.Type)
                 {
                     case eColorTransformType.Shade:
-                        c = ApplyTintDrawing(c, -(1-v));
+                        c = ApplyTintDrawing(c, -(1 - v));
                         break;
                     case eColorTransformType.Tint:
                         c = ApplyTintDrawing(c, 1 - v);
+                        break;
+
+                    //Hue, saturation and luminance.
+                    case eColorTransformType.Hue:
+                        c = ApplyHsl(c, hue: t.Value);
                         break;
                     case eColorTransformType.HueMod:
                         c = ApplyHueMod(c, v);
                         break;
                     case eColorTransformType.HueOff:
-                        c = ApplyHueMod(c, 1, v);
+                        c = ApplyHueMod(c, 1, t.Value);
+                        break;
+                    case eColorTransformType.Comp:
+                        c = ApplyHueMod(c, 1, 180);   //The complement has the opposite hue.
+                        break;
+                    case eColorTransformType.Sat:
+                        c = ApplyHsl(c, saturation: v);
                         break;
                     case eColorTransformType.SatMod:
                         c = ApplySatMod(c, v);
@@ -131,61 +138,176 @@ namespace OfficeOpenXml.Utils.TypeConversion
                     case eColorTransformType.SatOff:
                         c = ApplySatMod(c, 1, v);
                         break;
+                    case eColorTransformType.Lum:
+                        c = ApplyHsl(c, luminance: v);
+                        break;
                     case eColorTransformType.LumMod:
                         c = ApplyLumMod(c, v);
                         break;
                     case eColorTransformType.LumOff:
                         c = ApplyLumMod(c, 1, v);
                         break;
+
+                    //Red, green and blue. Applied to linear RGB.
+                    case eColorTransformType.Red:
+                        c = ApplyLinearChannel(c, 0, v, 0, true);
+                        break;
+                    case eColorTransformType.RedMod:
+                        c = ApplyLinearChannel(c, 0, v, 0);
+                        break;
+                    case eColorTransformType.RedOff:
+                        c = ApplyLinearChannel(c, 0, 1, v);
+                        break;
+                    case eColorTransformType.Green:
+                        c = ApplyLinearChannel(c, 1, v, 0, true);
+                        break;
+                    case eColorTransformType.GreenMod:
+                        c = ApplyLinearChannel(c, 1, v, 0);
+                        break;
+                    case eColorTransformType.GreenOff:
+                        c = ApplyLinearChannel(c, 1, 1, v);
+                        break;
+                    case eColorTransformType.Blue:
+                        c = ApplyLinearChannel(c, 2, v, 0, true);
+                        break;
+                    case eColorTransformType.BlueMod:
+                        c = ApplyLinearChannel(c, 2, v, 0);
+                        break;
+                    case eColorTransformType.BlueOff:
+                        c = ApplyLinearChannel(c, 2, 1, v);
+                        break;
+
+                    //Boolean transforms.
+                    case eColorTransformType.Inv:
+                        c = ApplyInverse(c);
+                        break;
+                    case eColorTransformType.Gray:
+                        c = ApplyGray(c);
+                        break;
+                    case eColorTransformType.Gamma:
+                        c = ApplyGamma(c, 1 / 2.3);
+                        break;
+                    case eColorTransformType.InvGamma:
+                        c = ApplyGamma(c, 2.3);
+                        break;
+
+                    //Alpha.
                     case eColorTransformType.Alpha:
-                        c = Color.FromArgb((byte)Math.Round(255 * v), c.R, c.G, c.B);
+                        c = Color.FromArgb(ToByte(v), c.R, c.G, c.B);
                         break;
                     case eColorTransformType.AlphaMod:
-                        c = Color.FromArgb((byte)Math.Round(c.A * v), c.R, c.G, c.B);
+                        c = Color.FromArgb(ToByte(c.A / 255D * v), c.R, c.G, c.B);
                         break;
                     case eColorTransformType.AlphaOff:
-                        c = Color.FromArgb((byte)(c.A + v), c.R, c.G, c.B);
+                        c = Color.FromArgb(ToByte(c.A / 255D + v), c.R, c.G, c.B);
                         break;
                 }
             }
             return c;
-            //return Color.FromArgb(r, g, b);
-        }
-        internal static Color ApplyHueMod(Color c, double hueMod = 1, double hueOff = 0)
-        {
-            ExcelDrawingRgbColor.GetHslColor(c, out double h, out double s, out double l);
-
-            h = Math.Max(0, Math.Min(1, l * hueMod + hueOff));
-            var ret = ExcelDrawingHslColor.GetRgb(h, s, l);
-            return ret;
-        }
-
-        internal static Color ApplyLumMod(Color c, double lumMod=1, double lumOff=0)
-        {
-            ExcelDrawingRgbColor.GetHslColor(c, out double h, out double s, out double l);
-
-            l = Math.Max(0, Math.Min(1, l * lumMod + lumOff));
-            var ret = ExcelDrawingHslColor.GetRgb(h, s, l);
-            return ret;
-        }
-        internal static Color ApplySatMod(Color c, double satMod = 1, double satOff = 0)
-        {
-            var h = c.GetHue();
-            var s = c.GetSaturation();
-            var l = c.GetBrightness();
-
-            ExcelDrawingRgbColor.GetHslColor(c, out double h2, out double s2, out double l2);
-
-            var ret1 = ExcelDrawingHslColor.GetRgb(h, s* satMod + satOff, l);
-            var ret2 = ExcelDrawingHslColor.GetRgb(h2, s2 * satMod + satOff, l2);
-            return ret2;
         }
 
         /// <summary>
-        /// Converts the color to a <see cref="Color"/>
+        /// Modulates and offsets the hue. The hue is in degrees and wraps around.
         /// </summary>
-        /// <param name="cm">The theme color manager</param>
-        /// <returns>The RGB color</returns>
+        internal static Color ApplyHueMod(Color c, double hueMod = 1, double hueOff = 0)
+        {
+            ExcelDrawingRgbColor.GetHslColor(c, out double h, out double s, out double l);
+            return FromHsl(c.A, h * hueMod + hueOff, s, l);
+        }
+
+        internal static Color ApplyLumMod(Color c, double lumMod = 1, double lumOff = 0)
+        {
+            ExcelDrawingRgbColor.GetHslColor(c, out double h, out double s, out double l);
+            return FromHsl(c.A, h, s, l * lumMod + lumOff);
+        }
+
+        internal static Color ApplySatMod(Color c, double satMod = 1, double satOff = 0)
+        {
+            ExcelDrawingRgbColor.GetHslColor(c, out double h, out double s, out double l);
+            return FromHsl(c.A, h, s * satMod + satOff, l);
+        }
+
+        /// <summary>
+        /// Sets the absolute hue (degrees), saturation or luminance (0-1). Components that are null are kept.
+        /// </summary>
+        internal static Color ApplyHsl(Color c, double? hue = null, double? saturation = null, double? luminance = null)
+        {
+            ExcelDrawingRgbColor.GetHslColor(c, out double h, out double s, out double l);
+            return FromHsl(c.A, hue ?? h, saturation ?? s, luminance ?? l);
+        }
+
+        /// <summary>
+        /// Sets, modulates or offsets one channel in linear RGB, as DrawingML's red, green and blue transforms.
+        /// </summary>
+        /// <param name="c">The color</param>
+        /// <param name="channel">0 red, 1 green, 2 blue</param>
+        /// <param name="mod">The modulation, or the absolute value if <paramref name="absolute"/> is set</param>
+        /// <param name="off">The offset</param>
+        /// <param name="absolute">If the channel is set to <paramref name="mod"/></param>
+        internal static Color ApplyLinearChannel(Color c, int channel, double mod, double off, bool absolute = false)
+        {
+            var rgb = new[] { ToLinear(c.R), ToLinear(c.G), ToLinear(c.B) };
+            rgb[channel] = absolute ? mod : rgb[channel] * mod + off;
+            return Color.FromArgb(c.A, ToSrgb(rgb[0]), ToSrgb(rgb[1]), ToSrgb(rgb[2]));
+        }
+
+        /// <summary>
+        /// The inverse color, inverted in linear RGB.
+        /// </summary>
+        internal static Color ApplyInverse(Color c)
+        {
+            return Color.FromArgb(c.A, ToSrgb(1 - ToLinear(c.R)), ToSrgb(1 - ToLinear(c.G)), ToSrgb(1 - ToLinear(c.B)));
+        }
+
+        /// <summary>
+        /// A gray scale color with the weights used by Office (22% red, 72% green, 6% blue).
+        /// </summary>
+        internal static Color ApplyGray(Color c)
+        {
+            var gray = ToByte((c.R * 0.22 + c.G * 0.72 + c.B * 0.06) / 255D);
+            return Color.FromArgb(c.A, gray, gray, gray);
+        }
+
+        /// <summary>
+        /// A gamma shift of the color in linear RGB. Gamma uses 1/2.3, which lightens the color. InvGamma uses 2.3, which darkens it.
+        /// </summary>
+        internal static Color ApplyGamma(Color c, double gamma)
+        {
+            return Color.FromArgb(c.A, ToSrgb(Math.Pow(ToLinear(c.R), gamma)), ToSrgb(Math.Pow(ToLinear(c.G), gamma)), ToSrgb(Math.Pow(ToLinear(c.B), gamma)));
+        }
+
+        /// <summary>
+        /// Creates a color from hue (degrees, wrapped), saturation and luminance (0-1, clamped), keeping the alpha.
+        /// </summary>
+        private static Color FromHsl(int alpha, double h, double s, double l)
+        {
+            h %= 360;
+            if (h < 0) h += 360;
+            s = Math.Max(0, Math.Min(1, s));
+            l = Math.Max(0, Math.Min(1, l));
+            return Color.FromArgb(alpha, ExcelDrawingHslColor.GetRgb(h, s, l));
+        }
+
+        private static double ToLinear(byte v)
+        {
+            var c = v / 255D;
+            return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        private static byte ToSrgb(double c)
+        {
+            c = Math.Max(0, Math.Min(1, c));
+            return ToByte(c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1 / 2.4) - 0.055);
+        }
+
+        private static byte ToByte(double v)
+        {
+            return (byte)Math.Round(Math.Max(0, Math.Min(1, v)) * 255);
+        }        /// <summary>
+                 /// Converts the color to a <see cref="Color"/>
+                 /// </summary>
+                 /// <param name="cm">The theme color manager</param>
+                 /// <returns>The RGB color</returns>
         public static Color GetThemeColor(ExcelDrawingThemeColorManager cm)
         {
             Color color;

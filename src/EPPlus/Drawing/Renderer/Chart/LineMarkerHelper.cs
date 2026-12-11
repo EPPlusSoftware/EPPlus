@@ -28,14 +28,23 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
                 else if (ls.Fill.IsEmpty)
                 {
-                    style.SetDrawingPropertiesFillBasic(sc.Theme, ls.Fill, sc.Chart.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartTypeDrawer.GetVaryColor(sc.Theme, null, ls.Index, ls.NumberOfItems, sc.Chart.Series.Count == 1));
+                    style.SetDrawingPropertiesFillBasic(sc.Theme, ls.Fill, sc.Chart.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartDrawingObject.GetLegacySeriesColor(sc.Theme, sc.Chart, ls.Index, sc.Chart.Series.Count) ?? ChartTypeDrawer.GetVaryColor(sc.Theme, null, ls.Index, ls.NumberOfItems, sc.Chart.Series.Count == 1));
                 }
                 else
                 {
                     style?.SetDrawingPropertiesFill(sc.Theme, ls.Fill, sc.Chart.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox);
                 }
 
-                if (marker.Border.IsEmpty==false)
+                if (marker.Border.IsEmpty && IsLegacyAutoMarker(sc, marker))
+                {
+                    //Legacy chart styles outline the marker with 1pt in the series color.
+                    var legacyColor = ChartDrawingObject.GetLegacySeriesColor(sc.Theme, sc.Chart, ls.Index, sc.Chart.Series.Count);
+                    if (legacyColor.HasValue)
+                    {
+                        style.SetDrawingPropertiesBorder(sc.Theme, marker.Border, null, true, () => legacyColor, 1d);
+                    }
+                }
+                else if (marker.Border.IsEmpty==false)
                 {
                     if (marker.Border.Fill.IsEmpty)
                     {
@@ -55,8 +64,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
         private static RenderItem GetMarkerRenderItem(ChartRenderer sc, double x, double y, bool isLegend, ExcelChartMarker m, ExcelLineChartSerie ls, int index)
         {
             RenderItem item;
-            float maxSize = isLegend ? 7f : float.MaxValue;
-            var size = m.Size > maxSize ? maxSize : m.Size;
+            var size = (float)GetMarkerSize(sc, m, isLegend);
             var halfSize = size / 2;
             var xPath = x;
             var yPath = y;
@@ -202,12 +210,39 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             return item;
         }
 
+        /// <summary>
+        /// Marker size of a legacy chart style (no chart style part) without an explicit size, in points.
+        /// Excel scales the automatic marker with the line width: (line width + 1) * 24/11 pt.
+        /// Verified against Excel's svg export: 3pt lines (style 1 and 5) give 8.73pt, 5pt lines (style 34) give 13.09pt markers.
+        /// </summary>
+        const double LegacyMarkerSizeFactor = 24D / 11D;
+        /// <summary>
+        /// Legend marker size of a legacy chart style without an explicit size, in points (26 Excel svg units, about 7.6 pixels).
+        /// </summary>
+        const double LegacyLegendMarkerSize = 312D / 55D;
+        /// <summary>
+        /// Gets the marker size in points.
+        /// </summary>
+        internal static double GetMarkerSize(ChartRenderer sc, ExcelChartMarker m, bool isLegend)
+        {
+            if (IsLegacyAutoMarker(sc, m))
+            {
+                if (isLegend) return LegacyLegendMarkerSize;
+                return (ChartDrawingObject.GetLegacyLineSeriesWidth((int)sc.Chart.Style) + 1D) * LegacyMarkerSizeFactor;
+            }
+            float maxSize = isLegend ? 7f : float.MaxValue;
+            return m.Size > maxSize ? maxSize : m.Size;
+        }
+        private static bool IsLegacyAutoMarker(ChartRenderer sc, ExcelChartMarker m)
+        {
+            return m.HasSize == false && sc.Chart.StyleManager?.Style == null;
+        }
+
         internal static RenderItem GetMarkerBackground(ChartRenderer sc, ExcelLineChartSerie ls,  double x, double y, bool isLegend)
         {
             RenderItem item;
             var m = ls.Marker;
-            float maxSize = isLegend ? 7f : float.MaxValue;
-            var size = m.Size > maxSize ? maxSize : m.Size;
+            var size = (float)GetMarkerSize(sc, m, isLegend);
             item = new RectRenderItem(sc.Bounds)
             {
                 Left = x - (size / 2),
