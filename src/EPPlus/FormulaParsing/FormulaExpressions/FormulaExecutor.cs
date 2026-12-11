@@ -556,7 +556,14 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                         array.Add(bool.Parse(t.Value));
                         break;
                     case TokenType.Integer:
-                        array.Add(int.Parse(t.Value));
+                        if (int.TryParse(t.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int intValue))
+                        {
+                            array.Add(intValue);
+                        }
+                        else
+                        {
+                            array.Add(double.Parse(t.Value, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture));
+                        }
                         break;
                     case TokenType.Decimal:
                         array.Add(double.Parse(t.Value, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture));
