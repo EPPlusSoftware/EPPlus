@@ -14,6 +14,7 @@
   05/06/2026         EPPlus Software AB           Built-in fallback chains for common Office fonts
   05/06/2026         EPPlus Software AB           Extracted IFontScanner and IFontFileReader for testability
   10/08/2026         EPPlus Software AB           Font logging
+  12/10/2026         EPPlus Software AB           Resolve localized family names (CJK Excel font names)
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Logging;
 using EPPlus.Fonts.OpenType.Scanner;
@@ -80,7 +81,10 @@ namespace EPPlus.Fonts.OpenType.FontResolver
 
             // FindBestMatch may return a non-matching face when no real match exists.
             // Verify the returned face actually belongs to the requested family.
-            if (!string.Equals(face.FamilyName, fontName, StringComparison.OrdinalIgnoreCase))
+            // A face found by one of its localized family names (e.g. "游ゴシック" for Yu Gothic)
+            // belongs to the requested family too.
+            if (!string.Equals(face.FamilyName, fontName, StringComparison.OrdinalIgnoreCase)
+                && face.MatchedLocalizedFamilyName == null)
                 return FontAvailability.NotFound;
 
             return face.IsExactMatch
@@ -95,7 +99,7 @@ namespace EPPlus.Fonts.OpenType.FontResolver
             // 1.  special case for Archivo Narrow which is distributed as last-resort-font with EPPlus
             if (string.Equals("archivo narrow", fontName, StringComparison.OrdinalIgnoreCase))
             {
-                LogResolved(logger, fontName, subFamily, "it is the embedded last-resort font");
+                LogResolved(logger, fontName, subFamily, fontName, "it is the embedded last-resort font");
                 return EmbeddedFonts.LoadArchivoNarrow(subFamily).RawData;
             }
 
@@ -105,7 +109,15 @@ namespace EPPlus.Fonts.OpenType.FontResolver
 
             if (face != null && face.IsExactMatch)
             {
-                LogResolved(logger, fontName, subFamily, "exact match");
+                if (face.MatchedLocalizedFamilyName != null)
+                {
+                    LogResolved(logger, fontName, subFamily, face.FamilyName, string.Format(
+                        "matched localized family name '{0}' of '{1}'", face.MatchedLocalizedFamilyName, face.FamilyName));
+                }
+                else
+                {
+                    LogResolved(logger, fontName, subFamily, fontName, "exact match");
+                }
                 return _fileReader.ReadFontBytes(face);
             }
 
@@ -176,7 +188,7 @@ namespace EPPlus.Fonts.OpenType.FontResolver
         // Logging
         // -----------------------------------------------------------------------------------------
 
-        private static void LogResolved(IFontLogger logger, string fontName, FontSubFamily subFamily, string reason)
+        private static void LogResolved(IFontLogger logger, string fontName, FontSubFamily subFamily, string resolvedName, string reason)
         {
             if (!FontLog.IsEnabled(logger, FontLogSeverity.Debug))
                 return;
@@ -187,7 +199,7 @@ namespace EPPlus.Fonts.OpenType.FontResolver
                 FontLogEventType.FontResolved,
                 string.Format("Requested font '{0}' {1} was resolved: {2}.", fontName, subFamily, reason),
                 fontName,
-                fontName);
+                resolvedName);
         }
 
         private static void LogFallback(

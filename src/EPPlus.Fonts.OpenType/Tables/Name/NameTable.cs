@@ -503,6 +503,57 @@ namespace EPPlus.Fonts.OpenType.Tables.Name
             return FontSubFamily.Regular;
         }
 
+        /// <summary>
+        /// Returns the family names this font carries besides <paramref name="familyName"/>, for
+        /// instance the Japanese "游ゴシック" of Yu Gothic. CJK versions of Excel write these
+        /// localized names into workbooks, so the scanner indexes them to let such names resolve.
+        ///
+        /// Only the legacy family name (nameID 1) is read, the same naming system as
+        /// <see cref="GetFamilyName"/>; the typographic family (nameID 16) is used only when the
+        /// font has no nameID 1 at all. Reading nameID 16 alongside nameID 1 would give
+        /// Yu Gothic Light the name "游ゴシック" too, and a request for 游ゴシック could then pick
+        /// the Light face. Only Unicode and Windows platform records are read, since their strings
+        /// are always UTF-16 and decode reliably.
+        /// </summary>
+        /// <param name="familyName">The family name already chosen for the font; it is left out of the result.</param>
+        /// <returns>The distinct other family names, or null when there are none.</returns>
+        internal string[] GetLocalizedFamilyNames(string familyName)
+        {
+            if (NameRecords == null)
+                return null;
+
+            var type = HasRecord(NameRecordTypes.FontFamilyName)
+                ? NameRecordTypes.FontFamilyName
+                : NameRecordTypes.TypographicFamilyName;
+
+            List<string> names = null;
+            foreach (var record in NameRecords)
+            {
+                if (record == null || record.RecordType != type || string.IsNullOrEmpty(record.Name))
+                    continue;
+
+                if (record.platformId != 0 && record.platformId != 3)
+                    continue;
+
+                if (string.Equals(record.Name, familyName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (names == null)
+                    names = new List<string>();
+                else if (names.Exists(n => string.Equals(n, record.Name, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+
+                names.Add(record.Name);
+            }
+
+            return names != null ? names.ToArray() : null;
+        }
+
+        private bool HasRecord(NameRecordTypes type)
+        {
+            return GetFirstNonEmpty(type) != null;
+        }
+
         private string GetFirstNonEmpty(NameRecordTypes type)
         {
             foreach (var r in NameRecords)
