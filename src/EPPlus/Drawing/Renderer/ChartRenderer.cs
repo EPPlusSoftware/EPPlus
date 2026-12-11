@@ -752,7 +752,7 @@ namespace EPPlusImageRenderer
             var margin = 14D;
             if (Legend != null && Chart.Legend.Position == eLegendPosition.Top)
             {
-                return Legend.Rectangle.Bottom + margin;
+                return Legend.LayoutRectangle.Bottom + margin;
             }
             else if (Title != null)
             {

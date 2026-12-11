@@ -220,6 +220,17 @@ namespace EPPlusImageRenderer.Svg
         /// <param name="chart">The chart</param>
         /// <param name="index">The zero based series index</param>
         /// <param name="count">The number of series</param>
+        /// <summary>
+        /// The number of series in all chart types of the chart. The series index (c:idx) counts the series of all chart types,
+        /// so a secondary chart type must be colored with the total count, not the count of its own chart type.
+        /// </summary>
+        internal static int GetLegacySeriesCount(ExcelChart chart)
+        {
+            var count = 0;
+            foreach (var ct in chart.PlotArea.ChartTypes) count += ct.Series.Count;
+            return Math.Max(count, chart.Series.Count);
+        }
+
         internal static Color? GetLegacySeriesColor(ExcelTheme theme, ExcelChart chart, int index, int count)
         {
             if (chart.StyleManager?.ColorsManager != null)
@@ -517,6 +528,18 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+        /// <summary>
+        /// If the first line style of the theme has color transforms, as in the Office 2007 - 2010 theme (shade and satMod).
+        /// The Office 2013 and later themes have none.
+        /// </summary>
+        private static bool HasThemedLineTransforms(ExcelTheme theme)
+        {
+            var styles = theme?.FormatScheme?.BorderStyle;
+            if (styles == null || styles.Count == 0) return false;
+            var line = styles[0];
+            return line.HasFill && line.Fill.SolidFill?.Color?.Transforms != null && line.Fill.SolidFill.Color.Transforms.Count > 0;
+        }
+
         internal static Color? GetDefaultBorderColorForElement(ExcelTheme theme, ChartElement element, int ChartStyleId)
         {
             //Built-in chart styles after 2010 have essentially moved from 1->48 to 101->148
@@ -532,6 +555,13 @@ namespace EPPlusImageRenderer.Svg
                 //(black with the default theme). The chart area border keeps the 75% tint (#898989), see GetThemedLine.
                 if (IsLegacyLightStyle(ChartStyleId))
                 {
+                    //The Office 2007 - 2010 theme has a shade on the first line style. With that theme Excel draws axis lines, tick marks and
+                    //major gridlines in the same gray as the chart area border (#868686), not in text 1. Not verified for the dark styles 41-48.
+                    if (GetLegacyStyleId(ChartStyleId) < 41 && HasThemedLineTransforms(theme))
+                    {
+                        GetThemedLine(theme, ChartElement.ChartArea, ChartStyleId, false, out Color? chartAreaLineColor);
+                        if (chartAreaLineColor.HasValue) return chartAreaLineColor;
+                    }
                     return GetSchemeColorTint(theme, eSchemeColor.Text1);
                 }
                 else

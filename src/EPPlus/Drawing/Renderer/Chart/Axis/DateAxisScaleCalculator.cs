@@ -667,8 +667,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                     axis_min = min;
                     axis_max = max;
                 }
-                //Get interval for maximum width with vertical text.
-                while (CanGrowInterval(interval, widthOrHeight) && FitAsVerticalDiagonalText(axis_min, axis_max, interval, unit, textHeight, textHeight * 0.3, widthOrHeight) == false)
+                //Labels on a vertical axis need the same space as on a vertical value axis: the line height, but at least MinVerticalLabelSpacing points.
+                //Calibrated against Excel: 8 labels with 10pt text fit in a plot area 119.6pt high (15pt per label).
+                var labelSpacing = Math.Max(ValueAxisScaleCalculator.MinVerticalLabelSpacing, textHeight);
+                while (CanGrowInterval(interval, widthOrHeight) && FitAsVerticalDiagonalText(axis_min, axis_max, interval, unit, labelSpacing, 0, widthOrHeight) == false)
                 {
                     AddIntervall(ref interval, ref unit);
                     double days;

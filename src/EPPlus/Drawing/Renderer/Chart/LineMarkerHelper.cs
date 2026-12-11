@@ -28,7 +28,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
                 else if (ls.Fill.IsEmpty)
                 {
-                    style.SetDrawingPropertiesFillBasic(sc.Theme, ls.Fill, sc.Chart.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartDrawingObject.GetLegacySeriesColor(sc.Theme, sc.Chart, ls.Index, sc.Chart.Series.Count) ?? ChartTypeDrawer.GetVaryColor(sc.Theme, null, ls.Index, ls.NumberOfItems, sc.Chart.Series.Count == 1));
+                    style.SetDrawingPropertiesFillBasic(sc.Theme, ls.Fill, sc.Chart.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartDrawingObject.GetLegacySeriesColor(sc.Theme, sc.Chart, ls.Index, ChartDrawingObject.GetLegacySeriesCount(sc.Chart)) ?? ChartTypeDrawer.GetVaryColor(sc.Theme, null, ls.Index, ls.NumberOfItems, sc.Chart.Series.Count == 1));
                 }
                 else
                 {
@@ -38,7 +38,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 if (marker.Border.IsEmpty && IsLegacyAutoMarker(sc, marker))
                 {
                     //Legacy chart styles outline the marker with 1pt in the series color.
-                    var legacyColor = ChartDrawingObject.GetLegacySeriesColor(sc.Theme, sc.Chart, ls.Index, sc.Chart.Series.Count);
+                    var legacyColor = ChartDrawingObject.GetLegacySeriesColor(sc.Theme, sc.Chart, ls.Index, ChartDrawingObject.GetLegacySeriesCount(sc.Chart));
                     if (legacyColor.HasValue)
                     {
                         style.SetDrawingPropertiesBorder(sc.Theme, marker.Border, null, true, () => legacyColor, 1d);

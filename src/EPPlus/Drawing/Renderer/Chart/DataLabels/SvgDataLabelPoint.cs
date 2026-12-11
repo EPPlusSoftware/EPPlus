@@ -1023,7 +1023,19 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     if(_txtBox.TextBody.Paragraphs.Count > 0 && _txtBox.TextBody.Paragraphs[0].Runs.Count > 0)
                     {
-                        iconGrp.Top = _txtBox.TextBody.Paragraphs[0].Runs[0].Height - 2;
+                        //Center the key on the first line, as Excel does: the top margin of the text box plus half a line, minus half the key.
+                        //The paragraph line spacing is 0 when the label has no a:lnSpc, so use the height of the laid out lines.
+                        var paragraph = _txtBox.TextBody.Paragraphs[0];
+                        var lineCount = paragraph.Lines?.Count ?? 0;
+                        var lineHeight = lineCount > 0 && paragraph.Height > 0 ? paragraph.Height / lineCount : paragraph.ParagraphLineSpacing;
+                        if (lineHeight > 0)
+                        {
+                            iconGrp.Top = _txtBox.TopMargin + lineHeight / 2 - _seriesIcon.Height / 2;
+                        }
+                        else
+                        {
+                            iconGrp.Top = _txtBox.TextBody.Paragraphs[0].Runs[0].Height - 2;
+                        }
                     }
                     else
                     {
