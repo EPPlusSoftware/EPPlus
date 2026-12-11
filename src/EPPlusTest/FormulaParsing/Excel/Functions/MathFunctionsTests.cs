@@ -130,6 +130,29 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void CombinAndPermutShouldHandleLargeAndZeroValues()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "COMBIN(1000,999)";
+                sheet.Cells["A2"].Formula = "COMBIN(5,0)";
+                sheet.Cells["A3"].Formula = "COMBIN(5,2)";
+                sheet.Cells["A4"].Formula = "PERMUT(200,2)";
+                sheet.Cells["A5"].Formula = "PERMUT(5,0)";
+                sheet.Cells["A6"].Formula = "COMBIN(2,3)";
+                sheet.Calculate();
+                Assert.AreEqual(1000d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(10d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(39800d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A6"].Value);
+            }
+        }
+
+        [TestMethod]
         public void CombinaShouldReturnCorrectResult_6_2()
         {
             var func = new Combina();
@@ -544,6 +567,19 @@ namespace EPPlusTest.Excel.Functions
                 ws.Cells[5,1].Formula="Subtotal(109,A1:A4)";
                 ws.Calculate();
                 Assert.AreEqual(10d, ws.GetValue(5,1));
+            }
+        }
+
+        [TestMethod]
+        public void SumShouldHandleIntegerLargerThanInt32InArrayConstant()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "SUM({10000000001,1})";
+                sheet.Calculate();
+                Assert.AreEqual(10000000002d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
             }
         }
 

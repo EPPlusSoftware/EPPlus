@@ -31,7 +31,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Numeric
         {
             var num = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            return CreateResult((int)System.Math.Floor(num), DataType.Integer);
+            var result = System.Math.Floor(num);
+            //Keep returning an integer when possible. Values outside the Int32 range are returned as a double to avoid an overflow.
+            if (result >= int.MinValue && result <= int.MaxValue)
+            {
+                return CreateResult((int)result, DataType.Integer);
+            }
+            return CreateResult(result, DataType.Decimal);
         }
     }
 }

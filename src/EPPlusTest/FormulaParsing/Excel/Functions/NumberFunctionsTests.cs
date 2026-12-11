@@ -31,6 +31,7 @@ using System.Text;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OfficeOpenXml;
 using OfficeOpenXml.FormulaParsing;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Numeric;
 using EPPlusTest.FormulaParsing.TestHelpers;
@@ -79,6 +80,25 @@ namespace EPPlusTest.Excel.Functions
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(-3, result.Result);
             SwitchBackToCurrentCulture();
+        }
+
+        [TestMethod]
+        public void IntShouldHandleValuesOutsideInt32()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "INT(3000000000.5)";
+                sheet.Cells["A2"].Formula = "INT(-3000000000.5)";
+                sheet.Cells["A3"].Formula = "INT(1E+15)";
+                sheet.Cells["A4"].Formula = "INT(2.5)";
+                sheet.Calculate();
+                Assert.AreEqual(3000000000d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(-3000000001d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(1E+15, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(2, sheet.Cells["A4"].Value);
+            }
         }
     }
 }

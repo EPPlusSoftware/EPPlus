@@ -40,8 +40,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             number = Math.Floor(number);
             var numberChosen = ArgToDecimal(arguments, 1, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            if (number <= 0d || numberChosen <= 0 || number < numberChosen) return CompileResult.GetErrorResult(eErrorType.Num);
-            var result = MathHelper.Factorial(number, number - numberChosen) / MathHelper.Factorial(numberChosen);
+            numberChosen = Math.Floor(numberChosen);
+            if (number < 0d || numberChosen < 0d || number < numberChosen) return CompileResult.GetErrorResult(eErrorType.Num);
+            var result = MathHelper.Combinations(number, numberChosen);
             return CreateResult(result, DataType.Decimal);
         }
     }
