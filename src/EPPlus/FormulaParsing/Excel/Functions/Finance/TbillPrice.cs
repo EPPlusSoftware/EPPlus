@@ -39,7 +39,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
 
             if (settlementDate >= maturityDate) return CompileResult.GetErrorResult(eErrorType.Num);
-            if (maturityDate.Subtract(settlementDate).TotalDays > 365) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (maturityDate > settlementDate.AddYears(1)) return CompileResult.GetErrorResult(eErrorType.Num);
             if (discount <= 0d) return CompileResult.GetErrorResult(eErrorType.Num); 
             var finDays = FinancialDaysFactory.Create(DayCountBasis.Actual_360);
             var nDaysInPeriod = finDays.GetDaysBetweenDates(settlementDate, maturityDate);
