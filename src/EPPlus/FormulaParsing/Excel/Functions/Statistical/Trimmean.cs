@@ -49,7 +49,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
             values.Sort();
 
-            int excludeCount = (int)Math.Round(values.Count * percentage);
+            // Excel excludes the number of points given by the percentage, rounded down to the nearest multiple of 2, split equally between the top and the bottom.
+            int excludeCount = (int)Math.Floor(values.Count * percentage / 2);
 
             List<double> trimmedValues = values.Skip(excludeCount).Take(values.Count - 2 * excludeCount).ToList();
 

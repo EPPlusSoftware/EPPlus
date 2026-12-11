@@ -22,7 +22,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     {
         protected double CumulativeDistribution(double x, double mean, double stdDev)
         {
-            return 0.5 * (1 + ErfHelper.Erf((x - mean) / System.Math.Sqrt(2 * System.Math.Pow(stdDev, 2))));
+            //Use the complementary error function to avoid cancellation in the left tail.
+            return 0.5 * ErfHelper.Erfc(-(x - mean) / System.Math.Sqrt(2 * System.Math.Pow(stdDev, 2)));
         }
 
         protected double ProbabilityDensity(double x, double mean, double stdDev)

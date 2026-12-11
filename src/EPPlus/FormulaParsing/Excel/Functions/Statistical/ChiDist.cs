@@ -35,7 +35,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             {
                 return CreateResult(eErrorType.Num);
             }
-            var result = 1d - ChiSquareHelper.CumulativeDistribution(n, degreesOfFreedom);
+            var result = ChiSquareHelper.RightTailedDistribution(n, degreesOfFreedom);
             return CreateResult(result, DataType.Decimal);
         }
     }
