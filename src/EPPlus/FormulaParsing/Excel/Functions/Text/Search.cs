@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 
@@ -47,13 +48,57 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
-            var result = searchIn.IndexOf(search, startIndex, System.StringComparison.OrdinalIgnoreCase);
+            if (startIndex < 0 || startIndex > searchIn.Length)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
+            int result;
+            if (search != null && (search.IndexOf('*') >= 0 || search.IndexOf('?') >= 0 || search.IndexOf('~') >= 0))
+            {
+                var match = WildcardToRegex(search).Match(searchIn, startIndex);
+                result = match.Success ? match.Index : -1;
+            }
+            else
+            {
+                result = searchIn.IndexOf(search ?? string.Empty, startIndex, System.StringComparison.OrdinalIgnoreCase);
+            }
             if (result == -1)
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
             // Adding 1 because Excel uses 1-based index
             return CreateResult(result + 1, DataType.Integer);
+        }
+
+        /// <summary>
+        /// Converts an Excel wildcard pattern to a regular expression. ? matches any character, * matches any
+        /// sequence of characters and ~ escapes the next ?, * or ~.
+        /// </summary>
+        internal static Regex WildcardToRegex(string pattern)
+        {
+            var sb = new StringBuilder();
+            for (var i = 0; i < pattern.Length; i++)
+            {
+                var c = pattern[i];
+                if (c == '~' && i < pattern.Length - 1 && (pattern[i + 1] == '*' || pattern[i + 1] == '?' || pattern[i + 1] == '~'))
+                {
+                    sb.Append(Regex.Escape(pattern[i + 1].ToString()));
+                    i++;
+                }
+                else if (c == '?')
+                {
+                    sb.Append('.');
+                }
+                else if (c == '*')
+                {
+                    sb.Append(".*?");
+                }
+                else
+                {
+                    sb.Append(Regex.Escape(c.ToString()));
+                }
+            }
+            return new Regex(sb.ToString(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
         }
     }
 }

@@ -76,6 +76,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             {
                 return CreateResult(isPercentage ? result/100d : result, DataType.Decimal);
             }
+            //Numbers with a currency symbol, for example "$1,000".
+            if (!string.IsNullOrEmpty(_cultureInfo.NumberFormat.CurrencySymbol) && val.Contains(_cultureInfo.NumberFormat.CurrencySymbol)
+                && double.TryParse(val, NumberStyles.Currency, _cultureInfo, out result))
+            {
+                return CreateResult(isPercentage ? result/100d : result, DataType.Decimal);
+            }
+            //A string with only digits and number separators, that is not a valid number, is not a date unless it contains the date separator, for example "1.2.3" in en-US.
+            var dateSeparator = _cultureInfo.DateTimeFormat.DateSeparator;
+            if (Regex.IsMatch(val, $"^[\\d\\s{Regex.Escape(_decimalSeparator)}{Regex.Escape(_groupSeparator)}]+$") && (string.IsNullOrEmpty(dateSeparator) || !val.Contains(dateSeparator)))
+            {
+                return CreateResult(ExcelErrorValue.Create(eErrorType.Value), DataType.ExcelError);
+            }
             var timeSeparator = Regex.Escape(_timeSeparator);
             if (Regex.IsMatch(val, @"^[\d]{1,2}" + timeSeparator + @"[\d]{2}(" + timeSeparator + @"[\d]{2})?$", RegexOptions.Compiled))
             {

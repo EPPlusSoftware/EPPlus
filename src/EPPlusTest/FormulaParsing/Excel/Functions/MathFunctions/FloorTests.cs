@@ -1,5 +1,6 @@
 ﻿using EPPlusTest.FormulaParsing.TestHelpers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OfficeOpenXml;
 using OfficeOpenXml.FormulaParsing;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.ExcelUtilities;
@@ -132,6 +133,23 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
             var args = FunctionsHelper.CreateArgs(-22.35d, -10);
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(expectedValue, result.Result);
+        }
+
+        [TestMethod]
+        public void FloorShouldHandleFloatingPointMultiples()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "FLOOR(4.3,0.1)";
+                sheet.Cells["A2"].Formula = "FLOOR(1.5,0.1)";
+                sheet.Cells["A3"].Formula = "FLOOR(1.59,0.1)";
+                sheet.Calculate();
+                Assert.AreEqual(4.3, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+                Assert.AreEqual(1.5, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-12);
+                Assert.AreEqual(1.5, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-12);
+            }
         }
     }
 }

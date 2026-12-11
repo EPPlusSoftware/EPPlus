@@ -65,17 +65,29 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             //better, but this is a rather nice looking and easy implementation.
             //When the cdf gets close enough to the probability, we know that we have found the area that correlates to given probability.
 
-            var epsilon = 0.000000000001;
-            var lBound = -500d;
-            var uBound = 500d;
+            var lBound = -1d;
+            var uBound = 1d;
 
-            while (uBound - lBound > epsilon)
+            //Widen the interval until it contains the probability. Very small or large probabilities give large values of t.
+            while (lBound > -1E300 && CumulativeDistributionFunction(lBound, degreesOfFreedom) > probability)
+            {
+                lBound *= 2;
+            }
+            while (uBound < 1E300 && CumulativeDistributionFunction(uBound, degreesOfFreedom) < probability)
+            {
+                uBound *= 2;
+            }
+
+            //Bisect until the interval can not be narrowed further, using a relative tolerance.
+            for (var i = 0; i < 2000; i++)
             {
                 var intersect = (lBound + uBound) / 2d;
+                if (intersect <= lBound || intersect >= uBound || uBound - lBound <= 1E-15 * Math.Max(1d, Math.Abs(intersect)))
+                {
+                    return intersect;
+                }
                 var cdf = CumulativeDistributionFunction(intersect, degreesOfFreedom);
-
-                var diff = Math.Abs(cdf - probability);
-                if (Math.Abs(cdf - probability) < epsilon)
+                if (cdf == probability)
                 {
                     return intersect;
                 }
@@ -87,7 +99,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 {
                     uBound = intersect;
                 }
-
             }
 
             return (lBound + uBound) / 2;

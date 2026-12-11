@@ -25,9 +25,10 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         [TestMethod]
-        public void CeilingShouldRoundUpAccordingToParamsSignificanceLowerThan0()
+        public void CeilingShouldReturnTheNumberWhenItIsAMultipleOfSignificanceLowerThan1()
         {
-            var expectedValue = 22.36d;
+            // 22.35 is a multiple of 0.01, Excel returns 22.35 (issue #2643).
+            var expectedValue = 22.35d;
             var func = new Ceiling();
             var args = FunctionsHelper.CreateArgs(22.35d, 0.01);
             var result = func.Execute(args, _parsingContext);
@@ -168,6 +169,23 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
             args = FunctionsHelper.CreateArgs(-15.25, 10);
             result = func.Execute(args, _parsingContext).Result;
             Assert.AreEqual(-10d, result);
+        }
+
+        [TestMethod]
+        public void CeilingShouldHandleFloatingPointMultiples()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "CEILING(1.5,0.1)";
+                sheet.Cells["A2"].Formula = "CEILING(4.3,0.1)";
+                sheet.Cells["A3"].Formula = "CEILING(1.51,0.1)";
+                sheet.Calculate();
+                Assert.AreEqual(1.5, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+                Assert.AreEqual(4.3, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-12);
+                Assert.AreEqual(1.6, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-12);
+            }
         }
     }
 }

@@ -75,7 +75,17 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime.Workdays
             nWorkDays *= direction;
             var workdaysCounted = 0;
             var tmpDate = startDate;
-            
+
+            // If the start date is not a workday, start from the closest workday in the opposite direction.
+            // That workday is not counted, so the result is the same, but the whole weeks below are then counted from a workday.
+            if (nWorkDays > 0)
+            {
+                for (var i = 0; i < 7 && _holidayWeekdays.IsHolidayWeekday(tmpDate); i++)
+                {
+                    tmpDate = tmpDate.AddDays(-direction);
+                }
+            }
+
             // calculate whole weeks
             var nWholeWeeks = nWorkDays / _holidayWeekdays.NumberOfWorkdaysPerWeek;
             tmpDate = tmpDate.AddDays(nWholeWeeks * 7 * direction);

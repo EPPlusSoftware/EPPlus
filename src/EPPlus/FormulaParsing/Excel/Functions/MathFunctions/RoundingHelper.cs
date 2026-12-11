@@ -35,7 +35,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             var n = isNegativeNumber ? -number : number;
             var m = isNegativeMultiple ? -multiple : multiple;
 
-            if (number % multiple == 0d)
+            //Excel calculates with 15 significant digits, so a quotient like 1.5/0.1 = 15.000000000000002 means that the number is a multiple.
+            var quotient = RoundToSignificantFig(number / multiple, 15);
+            if (number % multiple == 0d || quotient == System.Math.Round(quotient))
                 return number;
 
             else if (multiple > -1 && multiple < 1)

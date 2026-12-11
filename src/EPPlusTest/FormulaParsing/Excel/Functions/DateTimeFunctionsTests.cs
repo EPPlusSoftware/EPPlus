@@ -625,6 +625,25 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void WorkdayShouldHandleStartDateOnAWeekend()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "WORKDAY(DATE(2024,3,9),5)";
+                sheet.Cells["A2"].Formula = "WORKDAY(DATE(2024,3,8),5)";
+                sheet.Cells["A3"].Formula = "WORKDAY(DATE(2006,12,31),-5)";
+                sheet.Cells["A4"].Formula = "WORKDAY.INTL(DATE(2024,3,9),5)";
+                sheet.Calculate();
+                Assert.AreEqual(45366d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(45366d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(39076d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(45366d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+            }
+        }
+
+        [TestMethod]
         public void WorkdayShouldReturnCorrectResultIfNoHolidayIsSupplied()
         {
             var inputDate = new DateTime(2014, 1, 1).ToOADate();

@@ -355,6 +355,87 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         }
 
         [TestMethod]
+        public void IrrShouldConvergeForLongCashFlows()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = -1000d;
+                sheet.Cells["B2"].Value = 30d;
+                sheet.Cells["B3"].Value = 30d;
+                sheet.Cells["B4"].Value = 30d;
+                sheet.Cells["B5"].Value = 30d;
+                sheet.Cells["B6"].Value = 30d;
+                sheet.Cells["B7"].Value = 30d;
+                sheet.Cells["B8"].Value = 30d;
+                sheet.Cells["B9"].Value = 30d;
+                sheet.Cells["B10"].Value = 30d;
+                sheet.Cells["B11"].Value = 30d;
+                sheet.Cells["B12"].Value = 30d;
+                sheet.Cells["B13"].Value = 30d;
+                sheet.Cells["B14"].Value = 30d;
+                sheet.Cells["B15"].Value = 30d;
+                sheet.Cells["B16"].Value = 30d;
+                sheet.Cells["B17"].Value = 30d;
+                sheet.Cells["B18"].Value = 30d;
+                sheet.Cells["B19"].Value = 30d;
+                sheet.Cells["B20"].Value = 30d;
+                sheet.Cells["B21"].Value = 30d;
+                sheet.Cells["B22"].Value = 30d;
+                sheet.Cells["B23"].Value = 30d;
+                sheet.Cells["B24"].Value = 30d;
+                sheet.Cells["B25"].Value = 30d;
+                sheet.Cells["B26"].Value = 30d;
+                sheet.Cells["B27"].Value = 30d;
+                sheet.Cells["B28"].Value = 30d;
+                sheet.Cells["B29"].Value = 30d;
+                sheet.Cells["B30"].Value = 30d;
+                sheet.Cells["B31"].Value = 30d;
+                sheet.Cells["B32"].Value = 30d;
+                sheet.Cells["B33"].Value = 30d;
+                sheet.Cells["B34"].Value = 30d;
+                sheet.Cells["B35"].Value = 30d;
+                sheet.Cells["B36"].Value = 30d;
+                sheet.Cells["B37"].Value = 30d;
+                sheet.Cells["B38"].Value = 30d;
+                sheet.Cells["B39"].Value = 30d;
+                sheet.Cells["B40"].Value = 30d;
+                sheet.Cells["B41"].Value = 30d;
+                sheet.Cells["B42"].Value = 30d;
+                sheet.Cells["B43"].Value = 30d;
+                sheet.Cells["B44"].Value = 30d;
+                sheet.Cells["B45"].Value = 30d;
+                sheet.Cells["B46"].Value = 30d;
+                sheet.Cells["B47"].Value = 30d;
+                sheet.Cells["B48"].Value = 30d;
+                sheet.Cells["B49"].Value = 30d;
+                sheet.Cells["B50"].Value = 30d;
+                sheet.Cells["B51"].Value = 30d;
+                sheet.Cells["A1"].Formula = "IRR(B1:B51)";
+                sheet.Calculate();
+                Assert.AreEqual(0.017232181975748412, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-9);
+            }
+        }
+
+        [TestMethod]
+        public void DurationShouldHandleActualActualBasis()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "DURATION(DATE(2018,7,1),DATE(2048,1,1),0.08,0.09,2,1)";
+                sheet.Cells["A2"].Formula = "MDURATION(DATE(2008,1,1),DATE(2016,1,1),0.08,0.09,2,1)";
+                sheet.Cells["A3"].Formula = "DURATION(DATE(2018,7,1),DATE(2048,1,1),0.08,0.09,2,0)";
+                sheet.Calculate();
+                Assert.AreEqual(10.919145281591932, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-6);
+                Assert.AreEqual(5.735669813918838, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-6);
+                Assert.AreEqual(10.919145281591932, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-6);
+            }
+        }
+
+        [TestMethod]
         public void Syd_Tests()
         {
             _worksheet.Cells["A1"].Formula = "SYD( 10000, 1000, 5, 1 )";
