@@ -27,6 +27,7 @@ namespace EPPlus.Export.Pdf.Settings
         internal string Title { get; set; }
         internal string LicenseType { get; set; }
         internal string LicenseHolder { get; set; }
+        internal string Language { get; set; }
 
         /// <summary>
         /// The time of this export, taken once when the settings are created. Used for the

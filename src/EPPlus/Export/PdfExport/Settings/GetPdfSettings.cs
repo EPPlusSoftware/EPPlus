@@ -80,6 +80,7 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
             s.Title = e.Title;
             s.CompressionLevel = (EPPlus.Export.Pdf.Settings.PdfCompressionLevel)e.CompressionLevel;
             s.ArchiveFormat = (EPPlus.Export.Pdf.Settings.PdfArchiveFormat)e.ArchiveFormat;
+            s.Language = e.Language;
             if (e.ArchiveFormat != OfficeOpenXml.Export.PdfExport.PdfArchiveFormat.None)
             {
                 // Archival PDF (PDF/A) requires every font to be embedded and forbids the hidden
