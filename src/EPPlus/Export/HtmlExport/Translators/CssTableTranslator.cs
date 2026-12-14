@@ -34,7 +34,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
             {
                 if (_ns != null)
                 {
-                    AddDeclaration($"font-family", _ns.Style.Font.Name);
+                    AddDeclaration($"font-family", HtmlExportEncoder.CssFontFamily(_ns.Style.Font.Name));
                     AddDeclaration($"font-size", $"{_ns.Style.Font.Size.ToString("g", CultureInfo.InvariantCulture)}pt");
                     //AddDeclaration($"height","100%");
                 }
