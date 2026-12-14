@@ -141,8 +141,9 @@ namespace OfficeOpenXml.Drawing
                     {
                         container.RelPic = LinkedImageRel;
                         Image = new ExcelImage(this);
-                        FileInfo ImageFile = new FileInfo(LinkedImageRel.TargetUri.LocalPath);
-                        LoadImageLinked(ImageFile);
+                        //The target of a linked image comes from the loaded package and is not trusted.
+                        //Never read it from the file system or the network when a package is loaded (GHSA-x78q-5xm8-77c9).
+                        //The link relationship is kept as is and is written back when the package is saved.
                     }
                 }
             }
