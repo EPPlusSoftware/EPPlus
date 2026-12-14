@@ -119,7 +119,14 @@ namespace OfficeOpenXml.Drawing.Style.Coloring
                 }
                 else if (DataType == eColorTransformDataType.FixedAngle90)
                 {
-                    SetXmlNodeAngle("@val", value, Type.ToString(), -90, 90);
+                    if (Type == eColorTransformType.Hue)
+                    {
+                        SetXmlNodeAngle("@val", value, Type.ToString(), 0, 360);
+                    }
+                    else
+                    {
+                        SetXmlNodeAngle("@val", value, Type.ToString(), -90, 90);
+                    }
                 }
             }
         }

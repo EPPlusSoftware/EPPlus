@@ -6,6 +6,7 @@ using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer.Utils;
 using OfficeOpenXml.Interfaces.Drawing.Text;
+using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Interfaces.RichText;
 using System.Drawing;
 using System.Text.RegularExpressions;
@@ -175,6 +176,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
             //Copy, as callers pass shared instances (e.g. the paragraph default font) and the
             //run adjusts its own size for sub- and superscript.
             _measurementFont = new FontFormatBase(font.Family, font.SubFamily, font.Size);
+            _isBold = font.SubFamily.HasFlag(FontSubFamily.Bold) || font.SubFamily.HasFlag(FontSubFamily.BoldItalic);
+            _isItalic = font.SubFamily.HasFlag(FontSubFamily.Italic) || font.SubFamily.HasFlag(FontSubFamily.BoldItalic);
         }
 
         /// <summary>

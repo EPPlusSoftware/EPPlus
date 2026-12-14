@@ -2,12 +2,14 @@
 using EPPlusImageRenderer.Svg;
 using OfficeOpenXml;
 using OfficeOpenXml.DataValidation;
+using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Utils.DateUtils;
+using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
@@ -23,6 +25,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
         {
             var plotAreaWidth = options.ChartSize.Width;
             var uniqueValues = GetUniqueValues(values, options.IsMulti);
+
+            double widestEntry = fontSize;
+
             List<object> displayValues;
             if (options.IsMulti)
             {
@@ -32,119 +37,107 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             {
                 displayValues = uniqueValues.Select(x => (object)x.ToString()).ToList();
             }
+            //Measure the labels as they are shown; displayValues is still what is returned.
+            var labelTexts = options.IsMulti ? displayValues : uniqueValues.Select(x => (object)GetLabelText(x, options)).ToList();
+            if (options.IsMulti == false)
+            {
+                foreach (var value in labelTexts)
+                {
+                    var entryWidth = shaper.ExtractCharWidths((string)value, fontSize, new ShapingOptions()).Sum();
+                    if (entryWidth > widestEntry)
+                    {
+                        widestEntry = entryWidth;
+                    }
+                }
+            }
+
             var uniqueItems = displayValues.Count;
 
             var textHeight = GetTextHeight(shaper, displayValues[0].ToString(), fontSize);
 
             //Get interval for maximum width with vertical text.
-            var interval = GetMinUnitVerticalText(displayValues.Count, textHeight, plotAreaWidth);
+            var interval = options.LockedInterval.HasValue
+                ? Math.Max(1, (int)options.LockedInterval.Value)
+                : GetMinUnitVerticalText(displayValues.Count, textHeight, plotAreaWidth);
+
+            //Plain text needs its em height along the axis; a filled label box shows its full line box (see Excel: vertical at the default size).
+            var labelHasFill = options.Axis.Fill != null && options.Axis.Fill.Style != eFillStyle.NoFill;
+            var rotatedTextHeight = labelHasFill ? textHeight : fontSize;
 
             //Get max text width when using diagonal text
-            if (options.Axis.TextBody.RotationAdjustedForTextVertical != 0 )
+            if (options.Axis.TextBody.RotationAdjustedForTextVertical != 0)
             {
-                var orientationCustom = eTextOrientation.Custom;
-
-                if (options.Axis.TextBody.RotationAdjustedForTextVertical == 90)
-                {
-                    orientationCustom = eTextOrientation.Vertical;
-                }
-                //else if (options.Axis.TextBody.RotationAdjustedForTextVertical == 45 || (options.Axis.TextBody.RotationAdjustedForTextVertical == -45))
-                //{
-                //    orientationCustom = eTextOrientation.Diagonal;
-                //}
-
-
-                //var rot = options.Axis.TextBody.Rotation.Value;
-                //var width = fontSize * Math.Sqrt(1D/(rot % 90) / 90);
-                //var margin = fontSize * 0.5;
-                //if (FitAsVerticalDiagonalText(displayValues.Count, interval, width, margin, plotAreaWidth)) //Check diagonal
-                //{
-                var width = fontSize * Math.Sqrt(2);
+                //An explicit rotation is always kept. If the labels don't fit, skip labels instead of changing the angle.
+                //±90 stays Custom so the real angle is used: +90 reads top-to-bottom, -90 bottom-to-top.
+                var rot = options.Axis.TextBody.RotationAdjustedForTextVertical;
+                var footprint = GetRotatedFootprint(rot, widestEntry, rotatedTextHeight);
                 var margin = fontSize * 0.2;
-                if (FitAsVerticalDiagonalText(displayValues.Count, interval, width, margin, plotAreaWidth)) //Check diagonal
+                if (options.LockedInterval.HasValue == false)
                 {
-                    return new AxisScale()
+                    interval = 1;
+                    while (CanGrowInterval(interval, plotAreaWidth) &&
+                           FitAsVerticalDiagonalText(displayValues.Count, interval, footprint, margin, plotAreaWidth) == false)
                     {
-                        MajorInterval = interval,
-                        MinorInterval = 1,
-                        Min = 1,
-                        Max = displayValues.Count,
-                        TextOrientation = orientationCustom,
-                        DisplayValues = displayValues
-                    };
+                        interval++;
+                    }
                 }
-                else if(FitAsVerticalDiagonalText(displayValues.Count, interval, width, margin, options.ChartSize.Height))
+                return new AxisScale()
                 {
-                    return new AxisScale()
-                    {
-                        MajorInterval = interval,
-                        MinorInterval = 1,
-                        Min = 1,
-                        Max = displayValues.Count,
-                        TextOrientation = orientationCustom,
-                        DisplayValues = displayValues
-                    };
-                }
-                //}
+                    MajorInterval = interval,
+                    MinorInterval = 1,
+                    Min = 1,
+                    Max = displayValues.Count,
+                    TextOrientation = eTextOrientation.Custom,
+                    DisplayValues = displayValues
+                };
             }
             else
             {
-                var width = fontSize * Math.Sqrt(2);
+                //Space along the axis for a label at 45°.
+                var diagonalFootprint = rotatedTextHeight * Math.Sqrt(2);
                 var margin = fontSize * 0.2;
-                if (options.IsMulti || FitAsVerticalDiagonalText(displayValues.Count, interval, width, margin, plotAreaWidth)) //Check diagonal
-                {
-                    if (FitAsHorizontalText(displayValues, interval, shaper, fontSize, plotAreaWidth, options.IsMulti)) //Check horizontal
-                    {
-                        return new AxisScale()
-                        {
-                            MajorInterval = interval,
-                            MinorInterval = 1,
-                            Min = 1,
-                            Max = displayValues.Count,
-                            TextOrientation = eTextOrientation.Horizontal,
-                            DisplayValues = displayValues
-                        };
-                    }
-                    else
-                    {
-                        return new AxisScale()
-                        {
-                            MajorInterval = interval,
-                            MinorInterval = 1,
-                            Min = 1,
-                            Max = displayValues.Count,
-                            TextOrientation = eTextOrientation.Diagonal,
-                            DisplayValues = displayValues
-                        };
-                    }
-                }
-            }
 
-            if (interval != 1)
-            {
-                var removeCount = interval - 1;
-                var c = (int)Math.Truncate(values.Count / (double)interval);
-                for (int i = 0; i <= c; i++)
+                eTextOrientation orientation;
+                if (FitAsHorizontalText(labelTexts, interval, shaper, fontSize, plotAreaWidth, options.IsMulti))
                 {
-                    for (int j = 0; j < removeCount; j++)
-                    {
-                        if (i + 1 < displayValues.Count)
-                        {
-                            displayValues.RemoveAt(i + 1);
-                        }
-                    }
+                    orientation = eTextOrientation.Horizontal;
                 }
-            }
+                else if (options.IsMulti == false && FitAsWrappedHorizontalText(labelTexts, interval, shaper, fontSize, plotAreaWidth))
+                {
+                    orientation = eTextOrientation.Horizontal;   //The renderer wraps it within the slot.
+                }
+                else if (options.IsMulti || FitAsVerticalDiagonalText(displayValues.Count, interval, diagonalFootprint, margin, plotAreaWidth))
+                {
+                    orientation = eTextOrientation.Diagonal;
+                }
+                else
+                {
+                    orientation = eTextOrientation.Vertical;
+                }
 
-            return new AxisScale()
-            {
-                MajorInterval = interval,
-                MinorInterval = 1,
-                Min = 1,
-                Max = uniqueItems,
-                TextOrientation = eTextOrientation.Vertical,
-                DisplayValues = displayValues
-            };
+                return new AxisScale()
+                {
+                    MajorInterval = interval,
+                    MinorInterval = 1,
+                    Min = 1,
+                    Max = uniqueItems,
+                    TextOrientation = orientation,
+                    DisplayValues = displayValues
+                };
+            }
+        }
+        /// <summary>
+        /// Space along the axis that one rotated label needs. Short labels need their rotated bounding-box width;
+        /// long labels overlap their neighbours' boxes, so only the line height measured along the axis matters.
+        /// </summary>
+        private static double GetRotatedFootprint(double rotation, double textWidth, double textHeight)
+        {
+            var rad = rotation * Math.PI / 180D;
+            var sin = Math.Abs(Math.Sin(rad));
+            var cos = Math.Abs(Math.Cos(rad));
+            var bboxWidth = textWidth * cos + textHeight * sin;
+            if (sin < 1e-6) return bboxWidth;
+            return Math.Min(textHeight / sin, bboxWidth);
         }
         internal static AxisScale CalculateVerticalAxisByHeight(ref List<object> values, ITextShaper shaper, float fontSize, AxisOptions options)
         {
@@ -162,25 +155,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
 
             var uniqeItems = displayValues.Count;
             var textHeight = GetTextHeight(shaper, displayValues[0].ToString(), fontSize);
-            int interval = 1;
-            while (FitAsVerticalDiagonalText(displayValues.Count, interval, textHeight, 1.2D, plotAreaHeight) == false) //Check horizontal
+            //Same rule as rotated labels on a horizontal axis: plain text needs its em height per shown label,
+            //a filled label box its full line height. Excel keeps every label as long as the slots are at least that high.
+            var labelHasFill = options.Axis.Fill != null && options.Axis.Fill.Style != eFillStyle.NoFill;
+            var labelHeight = labelHasFill ? textHeight : fontSize;
+
+            //tickLblSkip (LockedInterval) wins; otherwise grow until the labels fit.
+            int interval = options.LockedInterval.HasValue ? Math.Max(1, (int)options.LockedInterval.Value) : 1;
+            while (options.LockedInterval.HasValue == false && CanGrowInterval(interval, plotAreaHeight) &&
+                   FitAsVerticalDiagonalText(displayValues.Count, interval, labelHeight, 0D, plotAreaHeight) == false)
             {
                 interval++;
-            }
-            if (interval != 1)
-            {
-                var removeCount = interval - 1;
-                var c = (int)Math.Truncate(displayValues.Count / (double)interval);
-                for (int i = 0; i <= c; i++)
-                {
-                    for (int j = 0; j < removeCount; j++)
-                    {
-                        if (i + 1 < displayValues.Count)
-                        {
-                            displayValues.RemoveAt(i + 1);
-                        }
-                    }
-                }
             }
 
             return new AxisScale()
@@ -198,42 +183,65 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
         private static bool FitAsHorizontalText(List<object> displayValues, int interval, ITextShaper shaper, float fontSize, double plotAreaWidth, bool isMultLevel)
         {
             var margin = fontSize * 0.1;
-            double maxWidth;
-            var pos = interval;
-            if (isMultLevel)
+            //Each shown label owns 'interval' category slots.
+            var slotWidth = plotAreaWidth * interval / displayValues.Count;
+
+            for (int i = 0; i < displayValues.Count; i += interval)
             {
-                var arr = (object[])displayValues[0];
-                var lastIx = arr.Length - 1;
-                maxWidth = GetTextWidth(shaper, arr[lastIx].ToString(), fontSize) + margin;
-                while (pos < displayValues.Count && (maxWidth * displayValues.Count / interval) < plotAreaWidth)
+                string text;
+                if (isMultLevel)
                 {
-                    arr = (object[])displayValues[pos];
-                    var width = GetTextWidth(shaper, arr[lastIx].ToString(), fontSize) + margin;
-                    if (width > maxWidth)
-                    {
-                        maxWidth = width;
-                        if ((maxWidth * displayValues.Count / interval) > plotAreaWidth) return false;
-                    }
-                    pos += interval;
+                    var arr = (object[])displayValues[i];
+                    text = arr[arr.Length - 1]?.ToString();
                 }
-            }
-            else
-            {
-                maxWidth = GetTextWidth(shaper, displayValues[0].ToString(), fontSize) + margin;
-                while (pos < displayValues.Count && (maxWidth * displayValues.Count / interval) < plotAreaWidth)
+                else
                 {
-                    var width = GetTextWidth(shaper, displayValues[pos].ToString(), fontSize) + margin;
-                    if (width > maxWidth)
-                    {
-                        maxWidth = width;
-                        if ((maxWidth * displayValues.Count / interval) > plotAreaWidth) return false;
-                    }
-                    pos += interval;
+                    text = displayValues[i]?.ToString();
+                }
+
+                if (GetTextWidth(shaper, text, fontSize) + margin > slotWidth)
+                {
+                    return false;
                 }
             }
             return true;
         }
+        /// <summary>
+        /// The label text as shown: numeric categories (e.g. counted 1..n) are formatted with the axis number format.
+        /// </summary>
+        private static string GetLabelText(object v, AxisOptions options)
+        {
+            if (v == null) return "";
+            if (v is string s) return s;
+            var nf = options.Axis.FormatTranslator;
+            return nf == null ? v.ToString() : ValueToTextHandler.FormatValue(v, false, nf, null, out _);
+        }
 
+        /// <summary>
+        /// Excel wraps horizontal text-category labels after a space or hyphen, as many lines as needed,
+        /// as long as every word fits the slot. Only when a word doesn't fit are the labels rotated.
+        /// </summary>
+        private static bool FitAsWrappedHorizontalText(List<object> labels, int interval, ITextShaper shaper, float fontSize, double plotAreaWidth)
+        {
+            var slotWidth = plotAreaWidth * interval / labels.Count - fontSize * 0.1;
+            for (int i = 0; i < labels.Count; i += interval)
+            {
+                if (WordsFitWidth(labels[i]?.ToString() ?? "", shaper, fontSize, slotWidth) == false) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// True if every word, split after spaces and hyphens with the break character kept on the word, fits within maxWidth.
+        /// </summary>
+        private static bool WordsFitWidth(string text, ITextShaper shaper, float fontSize, double maxWidth)
+        {
+            foreach (var part in System.Text.RegularExpressions.Regex.Split(text, @"(?<=[ \-])"))
+            {
+                if (part.Length > 0 && GetTextWidth(shaper, part.TrimEnd(), fontSize) > maxWidth) return false;
+            }
+            return true;
+        }
         private static bool FitAsVerticalDiagonalText(int itemCount, int interval, double textWidth, double margin, double plotAreaWidthHeight)
         {
             var items = Math.Truncate(itemCount * 1D / interval);
@@ -245,7 +253,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             var interval = 1;
             var margin = 0D;
             var items = Math.Truncate((double)itemCount / interval);
-            while (items * textHeight + (items - 1) * margin  >= plotAreaWidth)
+            while (CanGrowInterval(interval, plotAreaWidth) && items * textHeight + (items - 1) * margin  >= plotAreaWidth)
             {
                 interval++;
                 items = Math.Truncate((double)itemCount / interval);
@@ -324,5 +332,15 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
                 return 0D;
             return shaper.GetLineHeightInPoints(fontSize);
         }
+        private const int MaxIntervalSearch = 1000;
+
+        /// <summary>
+        /// Stops the interval search when the plot area has no room
+        /// </summary>
+        private static bool CanGrowInterval(int interval, double plotAreaSize)
+        {
+            return plotAreaSize > 0 && interval < MaxIntervalSearch;
+        }
+
     }
 }

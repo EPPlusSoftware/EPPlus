@@ -30,7 +30,14 @@ namespace OfficeOpenXml.Drawing.Style.Fill
         {
             _schemaNodeOrder = XmlHelper.CopyToSchemaNodeOrder(schemaNodeOrder, new string[] { "fgClr", "bgClr" });
             GetXml();
+            //A pattFill read from the package keeps its xml untouched on save unless PatternType is changed.
+            //The colors are written directly to the xml by their color managers.
+            if (topNode != null && (topNode.HasChildNodes || (topNode.Attributes != null && topNode.Attributes.Count > 0)))
+            {
+                _loadedPattern = PatternType;
+            }
         }
+        eFillPatternStyle? _loadedPattern = null;
         /// <summary>
         /// The fillstyle, always PatternFill
         /// </summary>
@@ -92,7 +99,7 @@ namespace OfficeOpenXml.Drawing.Style.Fill
         {
             get
             {
-                return "a:patternFill";
+                return "a:pattFill";
             }
         }
 
@@ -121,6 +128,9 @@ namespace OfficeOpenXml.Drawing.Style.Fill
 
         internal override void UpdateXml()
         {
+            //Nothing changed since the fill was read, so leave the xml as it is.
+            if (_loadedPattern.HasValue && _xml != null && _loadedPattern.Value == PatternType) return;
+
             if (_xml == null) CreateXmlHelper();
             SetXml(_nsm, _xml.TopNode);
         }

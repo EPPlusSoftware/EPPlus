@@ -129,6 +129,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
         {
             if (_shouldShrink == true)
             {
+                //_shrinkFactor = 1;
                 _shrinkFactor = 0.8632625d;
             }
 
@@ -145,6 +146,27 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
 
         bool _shouldShrink = false;
 
+        /// <summary>
+        /// If a data label shows anything. A dLbls element with all show-flags off draws nothing, so Excel does not shrink the pie for it.
+        /// Labels set on individual data points are also checked.
+        /// </summary>
+        private static bool ShowsLabelContent(ExcelChartDataLabel dataLabel)
+        {
+            if (dataLabel == null) return false;
+            if (dataLabel.ShowValue || dataLabel.ShowCategory || dataLabel.ShowSeriesName || dataLabel.ShowPercent || dataLabel.ShowLegendKey || dataLabel.ShowBubbleSize)
+            {
+                return true;
+            }
+            if (dataLabel is ExcelChartSerieDataLabel serieDataLabel)
+            {
+                foreach (var item in serieDataLabel.DataLabels)
+                {
+                    if (ShowsLabelContent(item)) return true;
+                }
+            }
+            return false;
+        }
+
         List<ExcelChartDataLabel> _serieLabels;
 
         void LoadSeriesValues(ExcelPieChart chartType)
@@ -156,8 +178,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                 if(_serCounter == 0)
                 {
 
-                    valValues = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY);
-                    catValues = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX);
+                    valValues = LoadSeriesValues(serie.Series, serie.NumberLiteralsY, serie.StringLiteralsY, false);
+                    catValues = LoadSeriesValues(serie.XSeries, serie.NumberLiteralsX, serie.StringLiteralsX, false);
 
                     //Pie explosion
                     _pieExplosionPercent = serie.Explosion == int.MinValue ? 0 : serie.Explosion;
@@ -170,7 +192,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                         {
                             //_serieLabels.Add(serie.DataLabel);
                             datalabel = new ChartSerieDataLabelRenderer(ChartRenderer, serie.DataLabel, ChartRenderer.Bounds, serie, catValues, valValues, _serCounter);
-                            if ((serie.DataLabel.Position == eLabelPosition.BestFit || serie.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false)
+                            if ((serie.DataLabel.Position == eLabelPosition.BestFit || serie.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false && ShowsLabelContent(serie.DataLabel))
                             {
                                 _shouldShrink = true;
                             }
@@ -179,7 +201,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                         {
                             //_serieLabels.Add(chartType.DataLabel);
                             datalabel = new ChartSerieDataLabelRenderer(ChartRenderer, chartType.DataLabel, ChartRenderer.Bounds, serie, catValues, valValues, _serCounter);
-                            if ((chartType.DataLabel.Position == eLabelPosition.BestFit || chartType.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false)
+                            if ((chartType.DataLabel.Position == eLabelPosition.BestFit || chartType.DataLabel.Position == eLabelPosition.OutEnd) && _shouldShrink == false && ShowsLabelContent(chartType.DataLabel))
                             {
                                 _shouldShrink = true;
                             }
@@ -226,7 +248,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                 ChartRenderer.Plotarea.Rectangle, ChartRenderer.Bounds,
                 _sliceScaleFactor, explosion, _pieExplosionPercent, position);
 
-            Slices[position].ImportStlyeInfo(serie, chartType, position);
+            Slices[position].ImportStyleInfo(serie, chartType, position);
             Slices[position].AppendGroupItem(_groupItem);
         }
 
@@ -235,6 +257,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
         internal override int DrawSeries(int startSerie)
         {
             _groupItem = new GroupRenderItem(ChartRenderer.Plotarea.Group);
+            //Exploded slices are limited to the chart area, not the plot area, as in Excel. A pie has no axes or gridlines, so the plot area is not clipped.
+            ChartRenderer.Plotarea.Group.ClipToBounds = false;
 
             Rectangle.Name = "ChartDrawer";
             _groupItem.Name = "OuterGroupChartDrawer";
@@ -318,13 +342,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                             var startPt = new Transform();
                             startPt.Parent = innerGroup.Parent;
 
-                            //This technically places the debug points in wrong position when shrinking but the result looks more similar to excel
-                            innerGroup.Position = innerGroup.Position - ((ctrToMid * -1) * (_shrinkFactor - 1)*_sliceScaleFactor);
+                            //innerGroup.Position = innerGroup.Position - ((ctrToMid * -1));
+                            ////This technically places the debug points in wrong position when shrinking but the result looks more similar to excel
+                            //innerGroup.Position = innerGroup.Position - ((ctrToMid * -1) * (_shrinkFactor - 1)*_sliceScaleFactor);
 
                             startPt.Position = innerGroup.Position + (ctrToMid * -1);
 
-
-                            var bounds = Slices[j].GetBounds();
+                            var bounds = Slices[j].GetSlice();
 
                             serieDataLabels[i].SetDimensions(j, startPt, innerGroup, bounds);
                         }

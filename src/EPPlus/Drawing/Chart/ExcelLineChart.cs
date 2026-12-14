@@ -114,6 +114,7 @@ namespace OfficeOpenXml.Drawing.Chart
                 if (value == null)
                 {
                     _chartXmlHelper.DeleteNode(_gapWidthPath, true);
+                    return;
                 }
                 if (value < 0 || value > 500)
                 {
@@ -123,6 +124,7 @@ namespace OfficeOpenXml.Drawing.Chart
             }
         }
         ExcelChartStyleItem _upBar = null;
+        internal bool HasUpDownBars => ExistsNode(ChartNode, "c:upDownBars");
         const string _upBarPath = "c:upDownBars/c:upBars";
         /// <summary>
         /// Format the up bars on the chart
@@ -188,7 +190,7 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 _downBar = new ExcelChartStyleItem(NameSpaceManager, ChartNode, this, _downBarPath, RemoveDownBar);
                 var chart = _topChart ?? this;
-                chart.ApplyStyleOnPart(_upBar, chart.StyleManager?.Style?.DownBar);
+                chart.ApplyStyleOnPart(_downBar, chart.StyleManager?.Style?.DownBar);
             }
         }
         /// <summary>
@@ -200,7 +202,7 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 _dropLines = new ExcelChartStyleItem(NameSpaceManager, ChartNode, this, _dropLinesPath, RemoveDropLines);
                 var chart = _topChart ?? this;
-                chart.ApplyStyleOnPart(_upBar, chart.StyleManager?.Style?.DropLine);
+                chart.ApplyStyleOnPart(_dropLines, chart.StyleManager?.Style?.DropLine);
             }
             return _dropLines;
         }
@@ -213,7 +215,7 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 _hiLowLines = new ExcelChartStyleItem(NameSpaceManager, ChartNode, this, _hiLowLinesPath, RemoveHiLowLines);
                 var chart = _topChart ?? this;
-                chart.ApplyStyleOnPart(_upBar, chart.StyleManager?.Style?.HighLowLine);
+                chart.ApplyStyleOnPart(_hiLowLines, chart.StyleManager?.Style?.HighLowLine);
             }
             return HighLowLine;
         }
@@ -283,7 +285,7 @@ namespace OfficeOpenXml.Drawing.Chart
         internal override void InitSeries(ExcelChart chart, XmlNamespaceManager ns, XmlNode node, bool isPivot, List<ExcelChartSerie> list = null)
         {
             base.InitSeries(chart, ns, node, isPivot, list);
-            AddSchemaNodeOrder(SchemaNodeOrder, new string[] { "gapWidth", "upbars", "downbars" });
+            AddSchemaNodeOrder(SchemaNodeOrder, new string[] { "gapWidth", "upBars", "downBars" });
             Series.Init(chart, ns, node, isPivot, base.Series._list);
 
             //Up bars

@@ -44,6 +44,23 @@ namespace EPPlus.Fonts.OpenType.Tests.FontResolver
             return this;
         }
 
+        /// <summary>
+        /// Registers a face that the scanner finds by one of its localized family names, as the
+        /// real scanner does for e.g. "游ゴシック" → Yu Gothic. Returns this for fluent chaining.
+        /// </summary>
+        public FakeFontScanner RegisterLocalized(string localizedName, string familyName, FontSubFamily subFamily, string filePath)
+        {
+            _registry[MakeKey(localizedName, subFamily)] = new FontFaceInfo
+            {
+                FilePath = filePath,
+                FamilyName = familyName,
+                Subfamily = subFamily,
+                IsExactMatch = true,
+                MatchedLocalizedFamilyName = localizedName,
+            };
+            return this;
+        }
+
         public FontFaceInfo? FindBestMatch(
             IEnumerable<string> additionalDirectories,
             string familyName,

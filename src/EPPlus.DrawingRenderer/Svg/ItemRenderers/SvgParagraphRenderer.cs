@@ -13,6 +13,7 @@
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
+using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Fonts.OpenType.Utils;
 using EPPlusImageRenderer.RenderItems;
 using System.Globalization;
@@ -115,7 +116,8 @@ namespace EPPlus.DrawingRenderer.Svg
             RenderBase(item);
 
             // The default font in the style attribute, as on the runs: an inline style wins over css of a host page.
-            sb.Append($"style=\"font-family:{FontPlan.GetFontFamilyAttributeValue(item.DefaultParagraphFont)};font-size:{fontSize}px;\" >");
+            sb.Append($"style=\"font-family:{FontPlan.GetFontFamilyAttributeValue(item.DefaultParagraphFont)};font-size:{fontSize}px;\"" +
+                $"{GetFontStyleAttributes(item.ParagraphRichText)}>");
 
             if (item.Runs != null && item.Runs.Count > 0)
             {
@@ -129,63 +131,68 @@ namespace EPPlus.DrawingRenderer.Svg
             sb.AppendLine("</g>");
         }
 
-        //string GetFontStyleAttributes()
-        //{
-        //    string fontStyleAttributes = " ";
+        string GetFontStyleAttributes(RichTextFormatBase? rtFormat)
+        {
+            if(rtFormat == null)
+            {
+                return string.Empty;
+            }
 
-        //    if (_isItalic)
-        //    {
-        //        fontStyleAttributes += "font-style=\"italic\" ";
-        //    }
-        //    if (_isBold)
-        //    {
-        //        fontStyleAttributes += "font-weight=\"bold\" ";
-        //    }
-        //    if (_underLineType != eUnderLineType.None | _strikeType != eStrikeType.No)
-        //    {
+            string fontStyleAttributes = " ";
 
-        //        fontStyleAttributes += "text-decoration=\" ";
-        //        if (_underLineType != eUnderLineType.None)
-        //        {
-        //            switch (_underLineType)
-        //            {
-        //                case eUnderLineType.Single:
-        //                    fontStyleAttributes += "underline";
-        //                    break;
-        //                //These are all css only apparently
-        //                //case eUnderLineType.Double:
-        //                //    fontStyleAttributes += "double";
-        //                //    break;
-        //                //case eUnderLineType.Dotted:
-        //                //    fontStyleAttributes += "dotted";
-        //                //    break;
-        //                //case eUnderLineType.Dash:
-        //                //    fontStyleAttributes += "dashed";
-        //                //    break;
-        //                //case eUnderLineType.Wavy:
-        //                //    fontStyleAttributes += "wavy";
-        //                //    break;
-        //                default:
-        //                    fontStyleAttributes += "underline";
-        //                    break;
-        //                    //throw new NotImplementedException("Not implemented yet");
-        //            }
-        //        }
+            if (rtFormat.Italic)
+            {
+                fontStyleAttributes += "font-style=\"italic\" ";
+            }
+            if (rtFormat.Bold)
+            {
+                fontStyleAttributes += "font-weight=\"bold\" ";
+            }
+            //if (_underLineType != eUnderLineType.None | _strikeType != eStrikeType.No)
+            //{
 
-        //        if (_strikeType == eStrikeType.Single)
-        //        {
-        //            //Has to check if Both underline and strike
-        //            if (_underLineType != eUnderLineType.None)
-        //            {
-        //                fontStyleAttributes += ",";
-        //            }
-        //            fontStyleAttributes += "line-through";
-        //        }
+            //    fontStyleAttributes += "text-decoration=\" ";
+            //    if (_underLineType != eUnderLineType.None)
+            //    {
+            //        switch (_underLineType)
+            //        {
+            //            case eUnderLineType.Single:
+            //                fontStyleAttributes += "underline";
+            //                break;
+            //            //These are all css only apparently
+            //            //case eUnderLineType.Double:
+            //            //    fontStyleAttributes += "double";
+            //            //    break;
+            //            //case eUnderLineType.Dotted:
+            //            //    fontStyleAttributes += "dotted";
+            //            //    break;
+            //            //case eUnderLineType.Dash:
+            //            //    fontStyleAttributes += "dashed";
+            //            //    break;
+            //            //case eUnderLineType.Wavy:
+            //            //    fontStyleAttributes += "wavy";
+            //            //    break;
+            //            default:
+            //                fontStyleAttributes += "underline";
+            //                break;
+            //                //throw new NotImplementedException("Not implemented yet");
+            //        }
+            //    }
 
-        //        fontStyleAttributes += "\" ";
-        //    }
+            //    if (_strikeType == eStrikeType.Single)
+            //    {
+            //        //Has to check if Both underline and strike
+            //        if (_underLineType != eUnderLineType.None)
+            //        {
+            //            fontStyleAttributes += ",";
+            //        }
+            //        fontStyleAttributes += "line-through";
+            //    }
 
-        //    return fontStyleAttributes;
-        //}
+            //    fontStyleAttributes += "\" ";
+            //}
+
+            return fontStyleAttributes;
+        }
     }
 }

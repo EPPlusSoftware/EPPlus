@@ -28,7 +28,7 @@ namespace OfficeOpenXml.Utils.EnumUtils
         internal static string ToEnumString(this Enum enumValue)
         {
             var s = enumValue.ToString();
-            return s.Substring(0, 1).ToLower() + s.Substring(1);
+            return s.Substring(0, 1).ToLowerInvariant() + s.Substring(1);
         }
         /// <summary>
         /// Returns the enum value with first char lower case.
@@ -44,7 +44,7 @@ namespace OfficeOpenXml.Utils.EnumUtils
                 return null;
             }
             var s = enumValue.ToString();
-            return s.Substring(0, 1).ToLower() + s.Substring(1);
+            return s.Substring(0, 1).ToLowerInvariant() + s.Substring(1);
         }
         /// <summary>
         /// Returns the enum value with first char lower case.
@@ -64,7 +64,7 @@ namespace OfficeOpenXml.Utils.EnumUtils
                 return v;
             }
             var s = enumValue.ToString();
-            return s.Substring(0, 1).ToLower() + s.Substring(1);
+            return s.Substring(0, 1).ToLowerInvariant() + s.Substring(1);
         }
 
         internal static T? ToEnum<T>(this string s) where T : struct

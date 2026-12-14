@@ -49,6 +49,24 @@ namespace OfficeOpenXml.Drawing.Theme
             _pck = package;
             if (!NameSpaceManager.HasNamespace("a")) NameSpaceManager.AddNamespace("a", ExcelPackage.schemaDrawings);
         }
+        /// <summary>
+        /// Creates a theme from an xml document that is not saved to the package, for example a theme merged with a chart's theme override.
+        /// </summary>
+        internal ExcelThemeBase(ExcelPackage package, XmlNamespaceManager nsm, XmlDocument themeXml, Uri themeUri, ZipPackagePart part, string path)
+            : base(nsm, null)
+        {
+            ThemeUri = themeUri;
+            Part = part;
+            ThemeXml = themeXml;
+            TopNode = ThemeXml.DocumentElement;
+
+            _colorSchemePath = string.Format(_colorSchemePath, path);
+            _fontSchemePath = string.Format(_fontSchemePath, path);
+            _fmtSchemePath = string.Format(_fmtSchemePath, path);
+            _objectDefaultsPath = string.Format(_objectDefaultsPath, "");
+            _pck = package;
+            if (!NameSpaceManager.HasNamespace("a")) NameSpaceManager.AddNamespace("a", ExcelPackage.schemaDrawings);
+        }
         internal Uri ThemeUri { get; set; }
         internal ZipPackagePart Part { get; set; }
         /// <summary>

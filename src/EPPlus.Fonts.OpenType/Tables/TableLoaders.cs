@@ -10,7 +10,9 @@
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
   01/14/2026         EPPlus Software AB           Cache loader instances for thread safety
+  12/09/2026         EPPlus Software AB           CFF table loader
  *************************************************************************************************/
+using EPPlus.Fonts.OpenType.Tables.Cff;
 using EPPlus.Fonts.OpenType.Tables.Cmap;
 using EPPlus.Fonts.OpenType.Tables.Glyph;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
@@ -183,6 +185,19 @@ namespace EPPlus.Fonts.OpenType.Tables
                     cache.KernLoader = new KernTableLoader(settings);
                 }
                 return cache.KernLoader;
+            }
+        }
+
+        public static CffTableLoader GetCffTableLoader(TableLoaderSettings settings)
+        {
+            var cache = settings._loaderCacheRef;
+            lock (cache.SyncLock)
+            {
+                if (cache.CffLoader == null)
+                {
+                    cache.CffLoader = new CffTableLoader(settings);
+                }
+                return cache.CffLoader;
             }
         }
 

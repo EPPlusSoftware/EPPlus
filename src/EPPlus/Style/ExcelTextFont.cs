@@ -797,20 +797,21 @@ namespace OfficeOpenXml.Style
         }
 
         internal MeasurementFont GetMeasureFont(MeasurementFont defaultFont)
-        {                        
-            if(IsEmpty && defaultFont!=null)
+        {
+            if (IsEmpty && defaultFont != null)
             {
-                if(string.IsNullOrEmpty(defaultFont.FontFamily))
+                var mf = new MeasurementFont { FontFamily = defaultFont.FontFamily, Size = defaultFont.Size, Style = defaultFont.Style };
+                if (string.IsNullOrEmpty(mf.FontFamily))
                 {
                     var theme = _pictureRelationDocument.Package.Workbook.ThemeManager.GetOrCreateTheme();
-                    defaultFont.FontFamily = theme.GetFontByCode("+mn-lt");
+                    mf.FontFamily = theme.GetFontByCode("+mn-lt");
                 }
-                return defaultFont;
+                return mf;
             }
 
-            var fontSize = Size; 
+            var fontSize = Size;
 
-            if(defaultFont != null && fontSize <= 0 || float.IsNaN(fontSize))
+            if (defaultFont != null && (fontSize <= 0 || float.IsNaN(fontSize)))
             {
                 fontSize = defaultFont.Size;
             }

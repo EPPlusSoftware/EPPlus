@@ -67,6 +67,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             }
             else
             {
+                var measureFont = p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont);
                 DefaultParagraphFont = new FontFormatBase(p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont));
             }
 
@@ -99,6 +100,8 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
 
         private void ImportLinesAndTextRuns(ExcelDrawingParagraph p, string textIfEmpty)
         {
+            ParagraphRichText = new RichTextFormatBase(textIfEmpty, DefaultParagraphFont.Family, p.DefaultRunProperties.Size, p.DefaultRunProperties.Bold, p.DefaultRunProperties.Italic);
+
             if (p.TextRuns.Count == 0 && string.IsNullOrEmpty(textIfEmpty) == false)
             {
                 ImportLinesAndTextRunsDefault(textIfEmpty, p.DefaultRunProperties);
@@ -146,8 +149,10 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         void GenerateRichText(ExcelDrawingTextRunCollection runs)
         {
             var lstOfRichText = runs.ExportToImageRendererFormat(((DrawingTextBody)ParentTextBody)._defaultFont);
+
             foreach (var rt in lstOfRichText)
             {
+
                 //Added directly, not via AddRichTextBase, as ImportStyles relies on a 1:1 index
                 //between the paragraph's text runs and the fragments, including empty runs.
                 ApplyFontTarget(rt);
@@ -157,6 +162,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
 
         private void ImportStyleInfo(DrawingTextBody textBody, ExcelDrawingParagraph p)
         {
+
             ExcelChartStyleColorManager colorManager = null;
 
             if (textBody._drawing != null)

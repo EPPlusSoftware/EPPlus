@@ -58,6 +58,21 @@ namespace EPPlus.Fonts.OpenType.Scanner
                     bestMatch = face;
                 }
             }
+            // English names first. Only when no face's family name matches the request do the
+            // localized family names get a turn, so a localized name can never take a request
+            // away from a font that matches it by its own family name.
+            string matchedLocalizedName = null;
+            if (bestScore < FamilyMatchScore)
+            {
+                FontFaceInfo localizedMatch = FindBestLocalizedMatch(candidates, familyName, desiredStyle,
+                    out int localizedScore, out matchedLocalizedName);
+                if (localizedMatch != null)
+                {
+                    bestMatch = localizedMatch;
+                    bestScore = localizedScore;
+                }
+            }
+
             if (bestMatch == null)
                 return null;
 
@@ -69,8 +84,69 @@ namespace EPPlus.Fonts.OpenType.Scanner
             // Family-normalized (9_000) + exact style (2_000) = 11_000 is the lowest exact score.
             // A face matching only the family but approximating the style (the +500/+1000 branches)
             // must not count as exact, or the resolver returns e.g. a Regular face for a Bold request.
-            result.IsExactMatch = bestScore >= 11_000;
+            result.IsExactMatch = bestScore >= FamilyMatchScore + ExactStyleScore;
+            result.MatchedLocalizedFamilyName = matchedLocalizedName;
             return result;
+        }
+
+        /// <summary>
+        /// The lowest family score that means the family name matches the request: an exact match
+        /// after normalization. Lower scores are substring matches.
+        /// </summary>
+        private const int FamilyMatchScore = 9_000;
+
+        /// <summary>The style score for a face whose subfamily is exactly the requested one.</summary>
+        private const int ExactStyleScore = 2_000;
+
+        /// <summary>
+        /// Finds the face with a localized family name (such as "游ゴシック" for Yu Gothic) equal
+        /// to the request, after the same normalization as English names. Substring matching is
+        /// deliberately not done here: it would let a short localized name match unrelated fonts.
+        /// Returns null when no localized name matches.
+        /// </summary>
+        private static FontFaceInfo FindBestLocalizedMatch(
+            List<FontFaceInfo> candidates,
+            string familyName,
+            FontSubFamily desiredStyle,
+            out int bestScore,
+            out string matchedName)
+        {
+            string requestedNormalized = NormalizeFontName(familyName);
+            FontFaceInfo bestMatch = null;
+            bestScore = -1;
+            matchedName = null;
+
+            foreach (var face in candidates)
+            {
+                if (face.LocalizedFamilyNames == null)
+                    continue;
+
+                string name = null;
+                foreach (var localizedName in face.LocalizedFamilyNames)
+                {
+                    if (NormalizeFontName(localizedName) == requestedNormalized)
+                    {
+                        name = localizedName;
+                        break;
+                    }
+                }
+                if (name == null)
+                    continue;
+
+                int styleScore = CalculateStyleScore(face, desiredStyle);
+                if (styleScore < 0)
+                    continue;
+
+                int score = FamilyMatchScore + styleScore;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestMatch = face;
+                    matchedName = name;
+                }
+            }
+
+            return bestMatch;
         }
 
         private static int CalculateMatchScore(FontFaceInfo face, string requestedFamily, FontSubFamily requestedStyle)
@@ -97,6 +173,20 @@ namespace EPPlus.Fonts.OpenType.Scanner
                      requestedNormalized.IndexOf(faceFamilyNormalized, StringComparison.Ordinal) >= 0)
                 score += 1_000;
 
+            int styleScore = CalculateStyleScore(face, requestedStyle);
+            if (styleScore < 0)
+                return -1;
+
+            return score + styleScore;
+        }
+
+        /// <summary>
+        /// Scores how well the face's subfamily matches the requested style:
+        /// <see cref="ExactStyleScore"/> for an exact match, less for an approximation, and -1 when
+        /// the face must not be used at all.
+        /// </summary>
+        private static int CalculateStyleScore(FontFaceInfo face, FontSubFamily requestedStyle)
+        {
             bool styleMatches = face.Subfamily == requestedStyle;
 
             // A variable font is only trustworthy for its default instance. If the requested style is
@@ -106,15 +196,13 @@ namespace EPPlus.Fonts.OpenType.Scanner
             if (face.IsVariable && !styleMatches)
                 return -1;
 
-            // Style matching
             if (styleMatches)
-                score += 2_000;
-            else if (requestedStyle == FontSubFamily.Regular || face.Subfamily == FontSubFamily.Regular)
-                score += 500;
-            else if ((requestedStyle & face.Subfamily) != 0)
-                score += 1_000;
-
-            return score;
+                return ExactStyleScore;
+            if (requestedStyle == FontSubFamily.Regular || face.Subfamily == FontSubFamily.Regular)
+                return 500;
+            if ((requestedStyle & face.Subfamily) != 0)
+                return 1_000;
+            return 0;
         }
 
         /// <summary>

@@ -156,6 +156,7 @@ namespace EPPlus.Fonts.OpenType.Scanner
                     info.SubfamilyName = nameTable.GetSubfamilyName() ?? "Regular";
                     info.Subfamily = nameTable.GetSubfamilyEnum();
                     info.FullFontName = nameTable.GetFullFontName() ?? "Unknown Family Regular";
+                    info.LocalizedFamilyNames = nameTable.GetLocalizedFamilyNames(info.FamilyName);
                 }
                 else
                 {

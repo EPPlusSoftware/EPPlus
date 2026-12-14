@@ -79,13 +79,18 @@ namespace OfficeOpenXml.Style
                 {
                     _initXml.Invoke();
                 }
+                if (_subPath == null)
+                {
+                    //No spcPts/spcPct node yet. Use the element that matches the current (default) type.
+                    _subPath = LineSpacingType == eDrawingTextLineSpacing.Exactly ? "/a:spcPts" : "/a:spcPct";
+                }
                 SetXmlNodeInt($"{_path}{_subPath}/@val", GetXmlValue(value));               
             }
         }
 
         private int GetXmlValue(double value)
         {
-            if(_lineSpacingType==eDrawingTextLineSpacing.Exactly)
+            if(LineSpacingType==eDrawingTextLineSpacing.Exactly)
             {
                 return (int)(value * 100);
             }
@@ -111,7 +116,7 @@ namespace OfficeOpenXml.Style
             {
                 if (value == LineSpacingType) return;
 
-                switch (_lineSpacingType)
+                switch (value)
                 {
                     case eDrawingTextLineSpacing.Exactly:
                         SetExactly(13.2);
@@ -138,9 +143,9 @@ namespace OfficeOpenXml.Style
         /// <param name="inPoints"></param>
         public void SetExactly(double inPoints)
         {
-            if(LineSpacingType != eDrawingTextLineSpacing.Exactly)
+            if(_subPath != "/a:spcPts")
             {
-                DeleteNode($"{_path}{_subPath}");
+                if (_subPath != null) DeleteNode($"{_path}{_subPath}");
                 _subPath = "/a:spcPts";
             }
             _lineSpacingType = eDrawingTextLineSpacing.Exactly;
@@ -152,9 +157,9 @@ namespace OfficeOpenXml.Style
         /// <param name="percent"></param>
         public void SetMultiple(double percent)
         {
-            if (_lineSpacingType == eDrawingTextLineSpacing.Exactly)
+            if (_subPath != "/a:spcPct")
             {
-                DeleteNode($"{_path}{_subPath}");
+                if (_subPath != null) DeleteNode($"{_path}{_subPath}");
                 _subPath = "/a:spcPct";
             }
             _lineSpacingType = eDrawingTextLineSpacing.Multiple;

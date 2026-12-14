@@ -106,9 +106,10 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
             FindNodePositionAndClearIt(sw, xml, "colBreaks", ref startOfNode, ref endOfNode);
             UpdateColBreaks(sw, prefix);
 
-            ExtLstHelper extLst = new ExtLstHelper(xml, _ws);
-
             FindNodePositionAndClearIt(sw, xml, "extLst", ref startOfNode, ref endOfNode);
+
+            //Use the extLst located above, so the worksheet's own extLst is read and not an extLst further down in the tree (for example in a sheetView).
+            ExtLstHelper extLst = new ExtLstHelper(xml, startOfNode, endOfNode);
 
             //Careful. Ensure that we only do appropriate extLst things when there are objects to operate on.
             //Creating an empty DataValidations Node in ExtLst for example generates a corrupt excelfile that passes validation tool checks.
@@ -132,6 +133,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
         {
             start = end;
             GetBlock.Pos(xml, nodeName, ref start, ref end);
+            ThrowIfNodeIsMissing(nodeName, start);
 
             sw.Write(xml.Substring(0, start));
         }
@@ -141,8 +143,17 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
         {
             int oldEnd = end;
             GetBlock.Pos(xml, nodeName, ref start, ref end);
+            ThrowIfNodeIsMissing(nodeName, start);
 
             sw.Write(xml.Substring(oldEnd, start - oldEnd));
+        }
+
+        private void ThrowIfNodeIsMissing(string nodeName, int start)
+        {
+            if (start < 0)
+            {
+                throw new InvalidOperationException($"The {nodeName} placeholder element is missing in the xml of worksheet {_ws.Name}.");
+            }
         }
 
         /// <summary>
@@ -945,7 +956,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                 if (hl != null && !string.IsNullOrEmpty(hl.ReferenceAddress) && uri.OriginalString.StartsWith("xl://internal"))
                 {
                     var address = _ws.Cells[cse.Row, cse.Column, cse.Row + hl.RowSpan, cse.Column + hl.ColSpan].Address;
-                    var location = ExcelCellBase.GetFullAddress(SecurityElement.Escape(_ws.Name), SecurityElement.Escape(hl.ReferenceAddress));
+                    var location = SecurityElement.Escape(ExcelCellBase.GetFullAddress(_ws.Name, hl.ReferenceAddress));
                     var display = string.IsNullOrEmpty(hl.Display) ? "" : " display=\"" + SecurityElement.Escape(hl.Display) + "\"";
                     var tooltip = string.IsNullOrEmpty(hl.ToolTip) ? "" : " tooltip=\"" + SecurityElement.Escape(hl.ToolTip) + "\"";
                     sw.Write($"<{prefix}hyperlink ref=\"{address}\" location=\"{location}\"{display}{tooltip}/>");
@@ -1178,7 +1189,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                 var dataBar = (ExcelConditionalFormattingDataBar)format;
                 uid = dataBar.Uid.ToString();
 
-                cache.Append($"<{prefix}cfRule type=\"{format.Type.ToString().UnCapitalizeFirstLetter()}\" id=\"{{{uid}}}\">");
+                cache.Append($"<{prefix}cfRule type=\"{format.Type.ToEnumString()}\" id=\"{{{uid}}}\">");
 
                 cache.Append($"<{prefix}dataBar minLength=\"{dataBar.LowValue.minLength}\" ");
                 cache.Append($"maxLength=\"{dataBar.HighValue.maxLength}\"");
@@ -1229,7 +1240,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                     {
                         cache.Append($"<xm:f>{ConvertUtil.ExcelEscapeAndEncodeString(dataBar.LowValue.Formula)}</xm:f>");
                     }
-                    else if (dataBar.LowValue.Value != double.NaN)
+                    else if (!double.IsNaN(dataBar.LowValue.Value))
                     {
                         cache.Append($"<xm:f>{dataBar.LowValue.Value.ToString(CultureInfo.InvariantCulture)}</xm:f>");
                     }
@@ -1240,7 +1251,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                     cache.Append("/>");
                 }
 
-                cache.Append($"<{prefix}cfvo type=\"{dataBar.HighValue.Type.ToString().UnCapitalizeFirstLetter()}\"");
+                cache.Append($"<{prefix}cfvo type=\"{dataBar.HighValue.Type.ToEnumString()}\"");
 
                 if (dataBar.HighValue.HasValueOrFormula)
                 {
@@ -1390,7 +1401,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                     {
                         cache.Append($"<xm:f>{icon.Formula.EncodeXMLAttribute()}</xm:f>");
                     }
-                    else if (icon.Value != double.NaN)
+                    else if (!double.IsNaN(icon.Value))
                     {
                         cache.Append($"<xm:f>{icon.Value.ToString(CultureInfo.InvariantCulture)}</xm:f>");
                     }
@@ -1460,7 +1471,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                                 }
                                 else
                                 {
-                                    cache.Append($"<xm:f>{values[j].Value}</xm:f>");
+                                    cache.Append($"<xm:f>{values[j].Value.ToString(CultureInfo.InvariantCulture)}</xm:f>");
                                 }
                                 cache.Append($"</{prefix}cfvo>");
                                 break;
@@ -1647,13 +1658,13 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
         {
             StringBuilder cache = new StringBuilder();
 
-            cache.Append($"<{prefix}cfvo type=\"{icon.Type.ToString().UnCapitalizeFirstLetter()}\" ");
+            cache.Append($"<{prefix}cfvo type=\"{icon.Type.ToEnumString()}\" ");
 
             if (icon.Formula != null)
             {
                 cache.Append($"val=\"{icon.Formula.EncodeXMLAttribute()}\" ");
             }
-            else if (icon.Value != double.NaN)
+            else if (!double.IsNaN(icon.Value))
             {
                 cache.Append($"val=\"{icon.Value.ToString(CultureInfo.InvariantCulture)}\" ");
             }
@@ -1724,7 +1735,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
 
                     if (!double.IsNaN(cSValue.Value))
                     {
-                        cache.Append($"val=\"{cSValue.Value}\"");
+                        cache.Append($"val=\"{cSValue.Value.ToString(CultureInfo.InvariantCulture)}\"");
                     }
                     else if (!string.IsNullOrEmpty(cSValue.Formula))
                     {
@@ -1749,7 +1760,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
 
                     if (cSValue.ColorSettings.Index != null)
                     {
-                        cache.Append($" indexed=\"{cSValue.ColorSettings.Index}\"");
+                        cache.Append($" indexed=\"{cSValue.ColorSettings.Index.Value.ToString(CultureInfo.InvariantCulture)}\"");
                     }
 
                     if (cSValue.ColorSettings.Color != null && cSValue.ColorSettings.Color != Color.Empty)
@@ -2119,7 +2130,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
 
                             if (format.Style.Fill.Gradient.GradientType != null)
                             {
-                                cache.Append($" type=\"{format.Style.Fill.Gradient.GradientType.ToString().ToLower()}\"");
+                                cache.Append($" type=\"{format.Style.Fill.Gradient.GradientType.ToEnumString()}\"");
                             }
 
                             if (format.Style.Fill.Gradient.Degree != null)
@@ -2172,7 +2183,7 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
 
                     if (format.Style.Border.Left.HasValue)
                     {
-                        cache.Append($"<{mainPrefix}left style=\"{format.Style.Border.Left.Style.ToString().ToLower()}\">");
+                        cache.Append($"<{mainPrefix}left style=\"{format.Style.Border.Left.Style.ToEnumString()}\">");
                         cache.Append(WriteColorOption($"{mainPrefix}color", format.Style.Border.Left.Color));
                         cache.Append($"</{mainPrefix}left>");
                     }

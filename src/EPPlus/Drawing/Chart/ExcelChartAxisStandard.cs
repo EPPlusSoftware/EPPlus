@@ -79,14 +79,8 @@ namespace OfficeOpenXml.Drawing.Chart
                 var v = GetXmlNodeString(_majorTickMark);
                 if (string.IsNullOrEmpty(v))
                 {
-                    //return eAxisTickMark.Cross;
-                    //On Epplus generated charts e.g. the test "HtmlExportWithColumnGradient"
-                    //Excel displays cross even without v or MajorTickmarkParent
-                    if (ExistsNode(_majorTickMarkParent))
-                    {
-                        return eAxisTickMark.Cross;
-                    }
-                    return eAxisTickMark.Out;
+                    //Excel shows cross both when c:majorTickMark is missing and when it has no val attribute.
+                    return eAxisTickMark.Cross;
                 }
                 else
                 {
@@ -117,11 +111,8 @@ namespace OfficeOpenXml.Drawing.Chart
                 var v = GetXmlNodeString(_minorTickMark);
                 if (string.IsNullOrEmpty(v))
                 {
-                    if (ExistsNode(_minorTickMarkParent))
-                    {
-                        return eAxisTickMark.Cross;
-                    }
-                    return eAxisTickMark.None;
+                    //Excel shows cross both when c:minorTickMark is missing and when it has no val attribute.
+                    return eAxisTickMark.Cross;
                 }
                 else
                 {
@@ -148,22 +139,72 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
+                eAxisPosition pos;
                 switch (GetXmlNodeString(AXIS_POSITION_PATH))
                 {
                     case "b":
-                        return eAxisPosition.Bottom;
+                        pos = eAxisPosition.Bottom;
+                        break;
                     case "r":
-                        return eAxisPosition.Right;
+                        pos = eAxisPosition.Right;
+                        break;
                     case "t":
-                        return eAxisPosition.Top;
+                        pos = eAxisPosition.Top;
+                        break;
                     default:
-                        return eAxisPosition.Left;
+                        pos = eAxisPosition.Left;
+                        break;
                 }
+                return GetPositionFromChartType(pos);
             }
             internal set
             {
                 SetXmlNodeString(AXIS_POSITION_PATH, value.ToString().ToLower(CultureInfo.InvariantCulture).Substring(0, 1));
             }
+        }
+        /// <summary>
+        /// Excel places the category and value axes from the chart type and ignores an axPos that points the wrong way.
+        /// For example a bar chart (barDir=bar) with the category axis at the bottom is still drawn with the categories to the left.
+        /// The position is turned a quarter (bottom - left, top - right) when it does not match the chart type.
+        /// </summary>
+        private eAxisPosition GetPositionFromChartType(eAxisPosition pos)
+        {
+            var axisType = TopNode.LocalName;
+            if (axisType != "catAx" && axisType != "dateAx" && axisType != "valAx") return pos;
+            var categoriesVertical = IsCategoryAxisVerticalForChartType();
+            if (categoriesVertical.HasValue == false) return pos;
+
+            var shouldBeVertical = (axisType != "valAx") == categoriesVertical.Value;
+            var isVertical = pos == eAxisPosition.Left || pos == eAxisPosition.Right;
+            if (shouldBeVertical == isVertical) return pos;
+            switch (pos)
+            {
+                case eAxisPosition.Bottom:
+                    return eAxisPosition.Left;
+                case eAxisPosition.Left:
+                    return eAxisPosition.Bottom;
+                case eAxisPosition.Top:
+                    return eAxisPosition.Right;
+                default:
+                    return eAxisPosition.Top;
+            }
+        }
+        /// <summary>
+        /// True if the chart type that uses this axis has vertical categories (a bar chart with direction Bar), false for column, line, area and stock charts.
+        /// Null if not known, for example for scatter and bubble charts where both axes are value axes.
+        /// </summary>
+        private bool? IsCategoryAxisVerticalForChartType()
+        {
+            var plotArea = _chart?.PlotArea;
+            if (plotArea == null) return null;
+            foreach (var ct in plotArea.ChartTypes)
+            {
+                if (ct.XAxis != this && ct.YAxis != this) continue;
+                if (ct is ExcelBarChart bc) return bc.Direction == eDirection.Bar;
+                if (ct.IsTypeLine() || ct.IsTypeArea() || ct.IsTypeStock()) return false;
+                return null;
+            }
+            return null;
         }
         /// <summary>
         /// Returns the actual position of the axis, taking into account the position and crosses (min or max). This affects how the tickmarks are drawn (inside/outside).
@@ -1067,8 +1108,13 @@ namespace OfficeOpenXml.Drawing.Chart
                     var fv = dl.FirstOrDefault(x => x != null && !(x is object[] a && a[3] == null));
                     isDate = (fv is DateTime) || (fv is object[] a && a[3] is DateTime);
                 }
+                
+                if (isDate)
+                {
+                    dl.RemoveAll(IsBlankCategory);   //Date axes place points by value; a blank slot has no date.
+                }
 
-                if (isNumeric)
+                if (isNumeric && (AxisType == eAxisType.Val || isDate))
                 {
                     if (dl[0] is object[])
                     {
@@ -1094,12 +1140,26 @@ namespace OfficeOpenXml.Drawing.Chart
             List<object> pl = new List<object>();
             int ix = 0;
             isMultiLevel = false;
+            //Excel takes the categories from the first series on the axis. The category ranges of the other series are ignored,
+            //but a series with more values than there are categories adds blank category slots.
+            ExcelChartSerie categorySerie = null;
+            List<object> categoryList = null;
+            string categoryHeaderText = null;
             foreach (var ct in _chart.PlotArea.ChartTypes)
             {
                 var showHidden = ct.ShowHiddenData;
                 foreach (var serie in ct.Series)
                 {
                     var l = new List<object>();
+                    if (AxisType == eAxisType.Cat && categorySerie != null)
+                    {
+                        if (ct.XAxis.Id == Id || ct.YAxis.Id == Id)
+                        {
+                            AddBlankCategorySlots(categoryList, categorySerie, categoryHeaderText, isMultiLevel, categoryList.Count, serie.ValueCount);
+                        }
+                        ix++;
+                        continue;
+                    }
                     if (AxisType == eAxisType.Cat)
                     {
                         if (string.IsNullOrEmpty(serie.XSeries) && (serie.NumberLiteralsX == null || serie.NumberLiteralsX.Length == 0) && (serie.StringLiteralsX == null || serie.StringLiteralsX?.Length == 0))
@@ -1111,7 +1171,12 @@ namespace OfficeOpenXml.Drawing.Chart
                         {
                             if (ct.XAxis.Id == Id || ct.YAxis.Id == Id)
                             {
-                                serie.AddFromSerie(l, true, true, new string[] { serie.HeaderAddress?.Address, serie.GetHeaderText(ix) }, showHidden, out isMultiLevel);
+                                var headerText = serie.GetHeaderText(ix);
+                                serie.AddFromSerie(l, true, true, new string[] { serie.HeaderAddress?.Address, headerText }, showHidden, out isMultiLevel);
+                                AddBlankCategories(l, serie, headerText, isMultiLevel);
+                                categorySerie = serie;
+                                categoryList = l;
+                                categoryHeaderText = headerText;
                             }
                             else
                             {
@@ -1151,7 +1216,49 @@ namespace OfficeOpenXml.Drawing.Chart
                 CalculateStacked(values, true, _chart.IsTypeLine());
             }
         }
+        internal const string BlankCategoryKey = "#BlankCategory";
+        private static bool IsBlankCategory(object v)
+                => v is object[] a && a[1] is string key && key.Contains(BlankCategoryKey);
+        private static void AddBlankCategories(List<object> l, ExcelChartSerie serie, string headerText, bool isMultiLevel)
+        {
+            var categoryCount = serie.SeriesCount(true);
+            var slotCount = serie.SeriesCount(false);   //max(category count, value count)
+            AddBlankCategorySlots(l, serie, headerText, isMultiLevel, categoryCount, slotCount);
+        }
+        /// <summary>
+        /// Adds blank category slots from index <paramref name="fromIndex"/> up to <paramref name="toIndex"/> (exclusive), keyed on the category serie.
+        /// </summary>
+        private static void AddBlankCategorySlots(List<object> l, ExcelChartSerie serie, string headerText, bool isMultiLevel, int fromIndex, int toIndex)
+        {
+            if (toIndex <= fromIndex) return;
 
+            var isArrayEntry = l.Count == 0 || l[0] is object[];
+            var levels = isMultiLevel && l.Count > 0 ? ((object[])l[0]).Length : 0;
+            for (int i = fromIndex; i < toIndex; i++)
+            {
+                //GetUniqueValues keys on text + address, so each blank needs its own key, or they collapse into one slot.
+                //The key is positional, so series that share the same ranges still share the blank slots.
+                var key = serie.XSeries + BlankCategoryKey + i;
+                if (isMultiLevel)
+                {
+                    if (levels == 0) return;
+                    var arr = new object[levels];
+                    for (int lvl = 0; lvl < levels; lvl++)
+                    {
+                        arr[lvl] = new object[] { "", key, headerText, null };
+                    }
+                    l.Add(arr);
+                }
+                else if (isArrayEntry)
+                {
+                    l.Add(new object[] { "", key, headerText, null });
+                }
+                else
+                {
+                    l.Add("");   //Literal categories are not deduplicated.
+                }
+            }
+        }
         internal static void CalculateStacked(List<List<object>> values, bool isPercent, bool isLine)
         {
             for (int i = 0; i < values[0].Count; i++)

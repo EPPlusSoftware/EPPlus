@@ -120,7 +120,7 @@ namespace OfficeOpenXml.Utils.CompundDocument
             catch
             {
                 return false;
-            }            
+            }
         }
         public static bool IsCompoundDocument(MemoryStream ms)
         {

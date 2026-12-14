@@ -1513,16 +1513,20 @@ namespace OfficeOpenXml
             }
         }
 
-        internal XmlNode GetOrCreateExtLstSubNode(string uriGuid, string prefix, string extLstPrefix = "d", string[] uriOrder = null)
+        internal XmlNode GetOrCreateExtLstSubNode(string uriGuid, string prefix, string extLstPrefix = "d", string[] uriOrder = null, string topPath="")
         {
-            foreach (XmlElement node in GetNodes($"{extLstPrefix}:extLst/{extLstPrefix}:ext"))
+            if(string.IsNullOrEmpty(topPath)==false && topPath.EndsWith("/")==false)
+            {
+                topPath += "/";
+            }
+            foreach (XmlElement node in GetNodes($"{topPath}{extLstPrefix}:extLst/{extLstPrefix}:ext"))
             {
                 if (node.Attributes["uri"].Value.Equals(uriGuid, StringComparison.OrdinalIgnoreCase))
                 {
                     return node;
                 }
             }
-            var extLst = (XmlElement)CreateNode("d:extLst");
+            var extLst = (XmlElement)CreateNode($"{topPath}/{extLstPrefix}:extLst");
             XmlElement prependChild = null;
             if (uriOrder != null)
             {

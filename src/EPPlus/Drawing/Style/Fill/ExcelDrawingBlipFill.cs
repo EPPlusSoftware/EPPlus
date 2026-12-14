@@ -33,6 +33,38 @@ namespace OfficeOpenXml.Drawing.Style.Fill
             _pictureRelationDocument = pictureRelationDocument;
             Image = new ExcelImage(this);
             GetXml();
+            //A blipFill read from the package keeps its xml untouched on save unless a property is changed.
+            //The image itself is written directly to the xml when it is set.
+            if (topNode != null && (topNode.HasChildNodes || (topNode.Attributes != null && topNode.Attributes.Count > 0)))
+            {
+                _loadedState = GetState();
+            }
+        }
+
+        string _loadedState = null;
+        private string GetState()
+        {
+            var ci = CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(Stretch);
+            AppendRect(sb, "|so:", StretchOffset, ci);
+            AppendRect(sb, "|sr:", SourceRectangle, ci);
+            if (Tile != null)
+            {
+                sb.Append("|tile:").Append(Tile.Alignment).Append(',').Append(Tile.FlipMode).Append(',')
+                  .Append(Tile.HorizontalRatio.ToString("R", ci)).Append(',').Append(Tile.VerticalRatio.ToString("R", ci)).Append(',')
+                  .Append(Tile.HorizontalOffset.ToString("R", ci)).Append(',').Append(Tile.VerticalOffset.ToString("R", ci));
+            }
+            return sb.ToString();
+        }
+        private static void AppendRect(System.Text.StringBuilder sb, string prefix, ExcelDrawingRectangle r, IFormatProvider ci)
+        {
+            if (r == null) return;
+            sb.Append(prefix)
+              .Append(r.TopOffset.ToString("R", ci)).Append(',')
+              .Append(r.BottomOffset.ToString("R", ci)).Append(',')
+              .Append(r.LeftOffset.ToString("R", ci)).Append(',')
+              .Append(r.RightOffset.ToString("R", ci));
         }
         /// <summary>
         /// The image used in the fill operation.
@@ -146,6 +178,9 @@ namespace OfficeOpenXml.Drawing.Style.Fill
 
         internal override void UpdateXml()
         {
+            //Nothing changed since the fill was read, so leave the xml as it is.
+            if (_loadedState != null && _xml != null && _loadedState == GetState()) return;
+
             SetXml(_xml.NameSpaceManager, _xml.TopNode);
         }
 

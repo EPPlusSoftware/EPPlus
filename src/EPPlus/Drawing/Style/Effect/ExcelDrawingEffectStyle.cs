@@ -177,6 +177,16 @@ namespace OfficeOpenXml.Drawing.Style.Effect
                 }
             }
         }        
+        /// <summary>
+        /// If the effect list element exists. An empty effect list means no effects, overriding any default effects.
+        /// </summary>
+        internal bool HasEffectList
+        {
+            get
+            {
+                return string.IsNullOrEmpty(_path) == false && ExistsNode(_path);
+            }
+        }
         internal XmlElement EffectElement
         {
             get

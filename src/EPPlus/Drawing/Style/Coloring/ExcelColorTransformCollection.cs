@@ -521,11 +521,7 @@ namespace OfficeOpenXml.Drawing.Style.Coloring
                         currVar.AddTint(100 - tintPercentage);
                     }
                 }
-                else
-                {
-                    //Add nothing leaving it unchanged
-                    currVar.AddLuminance(0);
-                }
+
                 legacyVariations.Add(currVar);
             }
             return legacyVariations;

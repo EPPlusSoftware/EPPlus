@@ -90,9 +90,11 @@ namespace OfficeOpenXml.Drawing
                         _patternFill.BackgroundColor.SetSchemeColor(eSchemeColor.Background1);
                     }
                     _patternFill.ForegroundColor.SetSchemeColor(eSchemeColor.Text1);
+                    RegisterBeforeSave();
                     break;
                 case "blipFill":
                     _blipFill = new ExcelDrawingBlipFill(_pictureRelationDocument, NameSpaceManager, _fillTypeNode, "", SchemaNodeOrder, _initXml);
+                    RegisterBeforeSave();
                     break;
                 default:
                     base.SetFillProperty();
@@ -102,13 +104,15 @@ namespace OfficeOpenXml.Drawing
 
         internal override void BeforeSave()
         {
+            if (IsFillNodeInDocument == false) return;
+            //Use the fields. The property getters register the callback, which must not happen while saving.
             if (_patternFill != null)
             {
-                PatternFill.UpdateXml();
+                _patternFill.UpdateXml();
             }
             else if (_blipFill != null)
             {
-                BlipFill.UpdateXml();
+                _blipFill.UpdateXml();
             }
             else
             {
@@ -125,6 +129,8 @@ namespace OfficeOpenXml.Drawing
         {
             get
             {
+                //The caller can change the pattern, so make sure it is written on save.
+                if (_patternFill != null) RegisterBeforeSave();
                 return _patternFill;
             }
         }
@@ -137,6 +143,8 @@ namespace OfficeOpenXml.Drawing
         {
             get
             {
+                //The caller can change the blip fill, so make sure it is written on save.
+                if (_blipFill != null) RegisterBeforeSave();
                 return _blipFill;
             }
         }

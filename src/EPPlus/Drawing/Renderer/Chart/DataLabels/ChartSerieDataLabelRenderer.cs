@@ -1,6 +1,8 @@
 ﻿using EPPlus.DrawingRenderer.RenderItems;
+using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Graphics;
 using EPPlus.Graphics.Geometry;
+using EPPlus.Graphics.TransformPrimitives;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
 using EPPlusImageRenderer.Svg;
@@ -85,7 +87,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 for (int i = 0; i < serie.NumberOfItems; i++)
                 {
                     var yVal = yValues == null ? null : yValues[i];
-                    var xVal = xValues == null ? null : xValues[i];
+                    var xVal = xValues == null ? (i+1).ToString() : xValues[i];
                     if (dlblSerie == null)
                     {
                         AddDatalabel(serie, dlbl, xVal, yValues[i], maxBounds);
@@ -191,6 +193,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             }
         }
 
+        /// <summary>
+        /// Excel only shows the percentage in data labels of pie and doughnut charts. Other chart types ignore c:showPercent.
+        /// </summary>
+        internal static bool ShowsPercent(ExcelChart chartType)
+        {
+            return chartType != null && chartType.IsTypePieDoughnut();
+        }
+
         private void AddDatalabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, BoundingBox maxBounds)
         {
             //We don't add it if it's specified to be deleted
@@ -220,7 +230,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             throw new InvalidOperationException("Index larger than collection");
         }
 
-        internal void SetDimensions(int index, Transform basePoint, Transform endPoint, BoundingBox maxBoundsPieSlice = null)
+        internal void SetDimensions(int index, Transform basePoint, Transform endPoint, PieSliceTransform maxBoundsPieSlice = null)
         {
             if (dataLabels.Count > index)
             {
@@ -274,37 +284,42 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                 if(currentLabel.labelPosition == eLabelPosition.BestFit)
                 {
-                    //var limitBot = currentLabel.limitBottom;
-                    //var limitTop = currentLabel.limitTop;
-                    ////Adjust txtbox to not go outside inner maxBounds
-                    //if (currentLabel.GlobalTextBounds.Bottom > limitBot)
-                    //{
-                    //    var overlap = limitBot - currentLabel.GlobalTextBounds.Bottom;
-                    //    currentLabel.DataLabelPointContainer.Top -= overlap + currentLabel.BottomMargin;
-                    //}
-
-                    //for (int j = 0; j < i; j++)
-                    //{
-                    //    var bbCurrent = currentLabel.GlobalTextBounds;
-                    //    var bbCompare = dataLabels[j].GlobalTextBounds;
-
-                    //    if (Transform.Intersects(bbCurrent, bbCompare))
-                    //    {
-                    //        var adjustVector = Transform.GetIntersectAdjustVector(bbCurrent, bbCompare);
-
-                    //        if((adjustVector.X == 0 && adjustVector.Y == 0) == false)
-                    //        {
-                    //            currentLabel.DataLabelPointContainer.Left += adjustVector.X;
-                    //            currentLabel.DataLabelPointContainer.Top += adjustVector.Y;
-                    //        }
-                    //    }
-                    //}
+                    if(CollisionPass(currentLabel, i))
+                    {
+                        //If there was a collision attempt to solve at least one more time
+                        CollisionPass(currentLabel, i);
+                    }
                 }
             }
 
             renderItems.Add(DatalabelsGroup);
         }
 
+
+        internal bool CollisionPass(SvgDataLabelPoint currentLabel, int i)
+        {
+            bool adjustedCollision = false;
+
+            for (int j = 0; j < i; j++)
+            {
+                var bbCurrent = currentLabel.GlobalTextBounds;
+                var bbCompare = dataLabels[j].GlobalTextBounds;
+
+                if (Transform.Intersects(bbCurrent, bbCompare))
+                {
+                    var adjustVector = Transform.GetIntersectAdjustVector(bbCurrent, bbCompare);
+
+                    if ((adjustVector.X == 0 && adjustVector.Y == 0) == false)
+                    {
+                        currentLabel.DataLabelPointContainer.Left += adjustVector.X;
+                        currentLabel.DataLabelPointContainer.Top += adjustVector.Y;
+                        adjustedCollision = true;
+                    }
+                }
+            }
+
+            return adjustedCollision;
+        }
         internal override Color? GetDefaultFillColor()
         {
             return DefaultFillColor;

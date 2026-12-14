@@ -3,24 +3,21 @@ using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.DrawingRenderer.RenderItems.SvgItem;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
+using EPPlus.Fonts.OpenType.TextShaping;
 using EPPlus.Graphics;
-using EPPlusImageRenderer;
-using EPPlusImageRenderer.RenderItems;
-using EPPlusImageRenderer.Svg;
-using OfficeOpenXml.Drawing;
+using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Style.Font;
 using OfficeOpenXml.Drawing.Theme;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
 using OfficeOpenXml.Interfaces.Drawing.Text;
+using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Style;
+using OfficeOpenXml.Style.XmlAccess;
+using OfficeOpenXml.Utils.String;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Drawing;
 using System.Globalization;
 using System.Linq;
-using System.Text;
-
+using static System.Net.Mime.MediaTypeNames;
 namespace OfficeOpenXml.Drawing.Renderer.TextBox
 {
     public class DrawingTextBody : RenderTextBody
@@ -35,7 +32,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             MaxWidth = parent.Width;
             MaxHeight = parent.Height;
         }
-        public DrawingTextBody(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, MeasurementFont defaultFont, double left, double top, double maxWidth, double maxHeight, bool clampedToParent = false, bool autoSize=false) : base(renderContext, parent, autoSize)
+        public DrawingTextBody(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, MeasurementFont defaultFont, double left, double top, double maxWidth, double maxHeight, bool clampedToParent = false, bool autoSize = false) : base(renderContext, parent, autoSize)
         {
             Init(drawing, defaultFont);
             Left = left;
@@ -49,13 +46,17 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         private void Init(ExcelDrawing drawing, MeasurementFont defaultFont)
         {
             _drawing = drawing;
-            Theme = drawing._drawings.Worksheet.Workbook.ThemeManager.GetOrCreateTheme();
-            _defaultFont = defaultFont;
-            if (defaultFont == null || string.IsNullOrEmpty(_defaultFont.FontFamily))
+            Theme = drawing is ExcelChart chart ? chart.GetRenderTheme() : drawing._drawings.Worksheet.Workbook.ThemeManager.GetOrCreateTheme();
+            //Work on a copy. Callers pass shared instances (e.g. the static DefaultFonts), which must not be changed.
+            _defaultFont = defaultFont == null
+                ? new MeasurementFont()
+                : new MeasurementFont { FontFamily = defaultFont.FontFamily, Size = defaultFont.Size, Style = defaultFont.Style };
+            if (string.IsNullOrEmpty(_defaultFont.FontFamily))
             {
                 _defaultFont.FontFamily = Theme.FontScheme.MinorFont.FirstOrDefault(x => x is ExcelDrawingFontSpecial fs && fs.Type == eFontType.Latin)?.Typeface ?? "Aptos Narrow";
-                _defaultFont.FontFamily = RenderContext.GetFamilyForTarget(_defaultFont.FontFamily);
             }
+            //Always substitute, also when the caller supplied the family.
+            _defaultFont.FontFamily = RenderContext.GetFamilyForTarget(_defaultFont.FontFamily);
         }
 
         public void ImportParagraph(ExcelDrawingParagraph item, double startingY, string text = null, bool applyDefaultMargins = false)
@@ -71,7 +72,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
                 if (Paragraphs.Count == 0)
                 {
                     Height = paragraph.Height;
-                    if(Height == 0)
+                    if (Height == 0)
                     {
                         Height = 3d;
                     }
@@ -89,7 +90,17 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             Paragraphs.Add(paragraph);
             RecalculateParagraphs();
         }
-
+        public void AddParagraph(string text, ExcelDrawingParagraph paragraph)
+        {
+            if (paragraph == null)
+            {
+                AddParagraph(text);
+            }
+            else
+            {
+                ImportParagraph(paragraph, 0, text);
+            }
+        }
         //Horizontal alignment should technically be set directly in paragraph
         //But as the text is not measured until a paragraph has been imported an autosized textbody
         //does not know its maximum size until all its paragraphs has been imported
@@ -148,8 +159,6 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             double currentHeight = 0;
             double largestWidth = double.MinValue;
 
-            //var defaultAlignment = TranslateHorizontalPosition(horizontalDefault);
-
             body.GetInsetsInPoints(out double left, out double top, out double right, out double bottom);
 
             if (AutoSize == false)
@@ -170,7 +179,6 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
 
                 ImportParagraph(paragraph, currentHeight);
                 var addedPara = Paragraphs.Last();
-                //addedPara.HorizontalAlignment = defaultAlignment;
 
                 currentHeight = addedPara.Bottom;
                 largestWidth = Math.Max(largestWidth, addedPara.Width);
@@ -197,31 +205,6 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             //Style.FillColor = FontColorString;
         }
 
-        //internal override void AppendRenderItems(List<RenderItem> renderItems)
-        //{
-        //    SvgGroupItem groupItem;
-        //    if (Parent.Rotation == 0) //If the parent is rotated, we should not apply rotation again. This is usually when the parent is a textbox.
-        //    {
-        //        groupItem = new SvgGroupItem(DrawingRenderer, Bounds, Rotation);
-        //    }
-        //    else
-        //    {
-        //        groupItem = new SvgGroupItem(DrawingRenderer, Bounds);
-        //    }
-
-        //    if (FontColorString != null)
-        //    {
-        //        groupItem.GroupTransform += $" fill=\"{FontColorString}\"";
-        //    }
-
-        //    renderItems.Add(groupItem);
-        //    foreach (SvgParagraphItem item in Paragraphs)
-        //    {
-        //        renderItems.Add(item);
-        //    }
-        //    renderItems.Add(new SvgEndGroupItem(DrawingRenderer, Bounds));
-        //}
-
         internal DrawingParagraphRenderItem CreateParagraph(DrawingTextBody textBody, BoundingBox parent)
         {
             return new DrawingParagraphRenderItem(RenderContext, textBody, parent);
@@ -245,9 +228,67 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
 
         protected override ParagraphRenderItem CreateParagraph(BoundingBox parent, IRichTextFormatSimple richText)
         {
-            var paragraph = new SvgParagraphRenderItem(RenderContext, this, parent, "");
-            paragraph.AddRichText(richText);
+            var paragraph = new SvgParagraphRenderItem(RenderContext, this, parent, richText);
+            //paragraph.AddRichText(richText);
             return paragraph;
+        }
+        double _numberValue = double.NaN;
+        ExcelFormatTranslator _nf = null;
+        /// <summary>
+        /// Adds a numeric value that will be formatted according to the number format of the cell and rounded to fit the max width.
+        /// A textbox containing a value can be a single paragraph-textrun only. 
+        /// </summary>
+        /// <param name="value"></param>
+        /// <param name="nf"></param>
+        /// <param name="maxWidth"></param>
+        /// <param name="style"></param>
+        /// <returns></returns>
+        internal ParagraphRenderItem AddParagraph(double value, ExcelFormatTranslator nf, double maxWidth,
+                                                  ExcelDrawingParagraph style = null)
+        {
+            _numberValue = value;
+            _nf = nf;
+            var mf = style != null && style.DefaultRunProperties.Size >= 0
+                   ? style.DefaultRunProperties.GetMeasureFont(_defaultFont) : _defaultFont;
+            var font = new FontFormatBase(mf);
+            font.Family = RenderContext.GetFamilyForTarget(font.Family);
+            var shaper = (ITextShaper)RenderContext.FontEngine.GetShaperForFont(font);
+
+            string chosen = null;
+            foreach (var s in NumberFitFormatter.GetCandidates(value, nf))
+            {
+                chosen = s;
+                if (shaper.MeasureTextInPoints(s, font.Size) <= maxWidth) break;
+            }
+            if (style == null) AddParagraph(chosen); else ImportParagraph(style, 0, chosen);
+            return Paragraphs[Paragraphs.Count - 1];
+        }
+        /// <summary>
+        /// This method is used to set the maximum width of the text body and recalculate the paragraphs accordingly.
+        /// Can be used to round values, if the text body contains numbers that will be rounded to fit within the new maximum width.
+        /// Number are added using the <see cref="AddParagraph(double, ExcelFormatTranslator, double, ExcelDrawingParagraph)"/> method.
+        /// </summary>
+        /// <param name="newMaxWidth"></param>
+        internal void ChangeMaxWidth(double newMaxWidth)
+        {
+            if (_nf != null)
+            {
+                var font = Paragraphs[0].DefaultParagraphFont;
+                var shaper = (ITextShaper)RenderContext.FontEngine.GetShaperForFont(font);
+
+                string chosen = null;
+                foreach (var s in NumberFitFormatter.GetCandidates(_numberValue, _nf))
+                {
+                    chosen = s;
+                    if (shaper.MeasureTextInPoints(s, font.Size) <= newMaxWidth) break;
+                }
+                Paragraphs[0].SetNewText(chosen);
+            }
+            else
+            {
+                MaxWidth = newMaxWidth;
+                RecalculateParagraphs();
+            }
         }
     }
 }

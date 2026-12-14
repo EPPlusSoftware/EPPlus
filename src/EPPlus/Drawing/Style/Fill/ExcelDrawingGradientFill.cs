@@ -28,6 +28,36 @@ namespace OfficeOpenXml.Drawing.Style.Fill
         {
             _schemaNodeOrder = schemaNodeOrder;
             GetXml();
+            //A gradFill read from the package keeps its xml untouched on save unless a property is changed.
+            //A new (empty) gradFill node is always written.
+            if (topNode != null && (topNode.HasChildNodes || (topNode.Attributes != null && topNode.Attributes.Count > 0)))
+            {
+                _loadedState = GetState();
+            }
+        }
+
+        string _loadedState = null;
+        private string GetState()
+        {
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(RotateWithShape).Append('|').Append(TileFlip).Append('|').Append(ShadePath);
+            if (LinearSettings != null)
+            {
+                sb.Append("|lin:").Append(LinearSettings.Angle.ToString("R", ci)).Append(',').Append(LinearSettings.Scaled);
+            }
+            AppendRect(sb, "|fp:", FocusPoint, ci);
+            AppendRect(sb, "|tr:", TileRectangle, ci);
+            return sb.ToString();
+        }
+        private static void AppendRect(System.Text.StringBuilder sb, string prefix, ExcelDrawingRectangle r, IFormatProvider ci)
+        {
+            if (r == null) return;
+            sb.Append(prefix)
+              .Append(r.TopOffset.ToString("R", ci)).Append(',')
+              .Append(r.BottomOffset.ToString("R", ci)).Append(',')
+              .Append(r.LeftOffset.ToString("R", ci)).Append(',')
+              .Append(r.RightOffset.ToString("R", ci));
         }
 
         /// <summary>
@@ -92,26 +122,38 @@ namespace OfficeOpenXml.Drawing.Style.Fill
                 _xml.SetXmlNodeString("@flip", TileFlip.ToString().ToLower());
             }
 
-            if (ShadePath==eShadePath.Linear && LinearSettings.Angle!=0 && LinearSettings.Scaled==false)
+            //CT_GradientFillProperties: gsLst, then lin or path (a choice), then tileRect.
+            _xml.SchemaNodeOrder = new string[] { "gsLst", "lin", "path", "tileRect" };
+            if (ShadePath == eShadePath.Linear)
             {
-                _xml.SetXmlNodeAngle("a:lin/@ang", LinearSettings.Angle);
-                _xml.SetXmlNodeBool("a:lin/@scaled", LinearSettings.Scaled);
+                _xml.DeleteNode("a:path");
+                //Keep a:lin when it exists, so a change to angle 0 or to scaled is written. Otherwise only write non-default values.
+                if (LinearSettings != null && (LinearSettings.Angle != 0 || LinearSettings.Scaled || _xml.ExistsNode("a:lin")))
+                {
+                    _xml.SetXmlNodeAngle("a:lin/@ang", LinearSettings.Angle);
+                    _xml.SetXmlNodeBool("a:lin/@scaled", LinearSettings.Scaled);
+                }
             }
-            else if(ShadePath != eShadePath.Linear)
+            else
             {
+                _xml.DeleteNode("a:lin");
                 _xml.SetXmlNodeString("a:path/@path", GetPathString(ShadePath));
                 _xml.SetXmlNodePercentage("a:path/a:fillToRect/@b", FocusPoint.BottomOffset, true, int.MaxValue/10000);
                 _xml.SetXmlNodePercentage("a:path/a:fillToRect/@t", FocusPoint.TopOffset, true, int.MaxValue / 10000);
                 _xml.SetXmlNodePercentage("a:path/a:fillToRect/@l", FocusPoint.LeftOffset, true, int.MaxValue / 10000);
                 _xml.SetXmlNodePercentage("a:path/a:fillToRect/@r", FocusPoint.RightOffset, true, int.MaxValue / 10000);
+            }
 
-                if (TileRectangle != null)
-                {
-                    _xml.SetXmlNodePercentage("a:path/a:tileRect/@b", TileRectangle.BottomOffset, true, int.MaxValue / 10000);
-                    _xml.SetXmlNodePercentage("a:path/a:tileRect/@t", TileRectangle.TopOffset, true, int.MaxValue / 10000);
-                    _xml.SetXmlNodePercentage("a:path/a:tileRect/@l", TileRectangle.LeftOffset, true, int.MaxValue / 10000);
-                    _xml.SetXmlNodePercentage("a:path/a:tileRect/@r", TileRectangle.RightOffset, true, int.MaxValue / 10000);
-                }
+            //tileRect is a child of gradFill, not of path, and applies to both linear and path gradients.
+            //An all-zero rectangle is the default, so it is only written when it exists or has been given a value.
+            _xml.DeleteNode("a:path/a:tileRect");   //Remove the misplaced node written by earlier versions.
+            if (TileRectangle != null &&
+                (_xml.ExistsNode("a:tileRect") || TileRectangle.TopOffset != 0 || TileRectangle.BottomOffset != 0 || TileRectangle.LeftOffset != 0 || TileRectangle.RightOffset != 0))
+            {
+                _xml.SetXmlNodePercentage("a:tileRect/@b", TileRectangle.BottomOffset, true, int.MaxValue / 10000);
+                _xml.SetXmlNodePercentage("a:tileRect/@t", TileRectangle.TopOffset, true, int.MaxValue / 10000);
+                _xml.SetXmlNodePercentage("a:tileRect/@l", TileRectangle.LeftOffset, true, int.MaxValue / 10000);
+                _xml.SetXmlNodePercentage("a:tileRect/@r", TileRectangle.RightOffset, true, int.MaxValue / 10000);
             }
         }
 
@@ -180,8 +222,9 @@ namespace OfficeOpenXml.Drawing.Style.Fill
             else
             {
                 FocusPoint = new ExcelDrawingRectangle(_xml, "a:path/a:fillToRect/", 0);
-                TileRectangle = new ExcelDrawingRectangle(_xml, "a:tileRect/", 0);
             }
+            //tileRect is a child of gradFill for both linear and path gradients.
+            TileRectangle = new ExcelDrawingRectangle(_xml, "a:tileRect/", 0);
         }
         eShadePath _shadePath = eShadePath.Linear;
         /// <summary>
@@ -238,6 +281,9 @@ namespace OfficeOpenXml.Drawing.Style.Fill
         }
         internal override void UpdateXml()
         {
+            //Nothing changed since the fill was read, so leave the xml as it is.
+            if (_loadedState != null && _xml != null && _loadedState == GetState()) return;
+
             if (_xml == null) CreateXmlHelper();
             SetXml(_nsm, _xml.TopNode);
         }

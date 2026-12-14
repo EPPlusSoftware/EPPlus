@@ -11,6 +11,7 @@
   05/20/2026         EPPlus Software AB           Initial implementation
   05/20/2026         EPPlus Software AB           Auto-sort ranges so source can stay grouped by script
   05/25/2026         EPPlus Software AB           Added CJK Symbols/Punctuation and Halfwidth/Fullwidth Forms
+  12/09/2026         EPPlus Software AB           Classified arrows, technical/misc symbols and regional indicators
  *************************************************************************************************/
 using OfficeOpenXml.Interfaces.Fonts;
 using System;
@@ -127,11 +128,18 @@ namespace EPPlus.Fonts.OpenType
             new Range(0x2A00, 0x2AFF, UnicodeScript.Math),         // Supplemental Mathematical Operators
             new Range(0x1D400, 0x1D7FF, UnicodeScript.Math),       // Mathematical Alphanumeric Symbols
 
-            // Symbol (box drawing, geometric shapes, dingbats, misc symbols)
+            // Symbol (arrows, technical symbols, box drawing, geometric shapes, dingbats, misc symbols)
+            new Range(0x2190, 0x21FF, UnicodeScript.Symbol),       // Arrows
+            new Range(0x2300, 0x23FF, UnicodeScript.Symbol),       // Miscellaneous Technical
+            new Range(0x2460, 0x24FF, UnicodeScript.Symbol),       // Enclosed Alphanumerics
             new Range(0x2500, 0x257F, UnicodeScript.Symbol),       // Box Drawing
             new Range(0x2580, 0x259F, UnicodeScript.Symbol),       // Block Elements
             new Range(0x25A0, 0x25FF, UnicodeScript.Symbol),       // Geometric Shapes
+            new Range(0x2600, 0x26FF, UnicodeScript.Symbol),       // Miscellaneous Symbols
             new Range(0x2700, 0x27BF, UnicodeScript.Symbol),       // Dingbats
+            new Range(0x27F0, 0x27FF, UnicodeScript.Symbol),       // Supplemental Arrows-A
+            new Range(0x2900, 0x297F, UnicodeScript.Symbol),       // Supplemental Arrows-B
+            new Range(0x2B00, 0x2BFF, UnicodeScript.Symbol),       // Miscellaneous Symbols and Arrows
 
             // CJK Han (Unified Ideographs)
             //
@@ -172,6 +180,7 @@ namespace EPPlus.Fonts.OpenType
             new Range(0xD7B0, 0xD7FF, UnicodeScript.Hangul),       // Hangul Jamo Extended-B
 
             // Emoji
+            new Range(0x1F1E6, 0x1F1FF, UnicodeScript.Emoji),      // Regional Indicator Symbols (flags)
             new Range(0x1F300, 0x1F5FF, UnicodeScript.Emoji),      // Miscellaneous Symbols and Pictographs
             new Range(0x1F600, 0x1F64F, UnicodeScript.Emoji),      // Emoticons
             new Range(0x1F680, 0x1F6FF, UnicodeScript.Emoji),      // Transport and Map Symbols

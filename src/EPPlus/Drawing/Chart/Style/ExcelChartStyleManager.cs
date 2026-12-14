@@ -1153,7 +1153,38 @@ namespace OfficeOpenXml.Drawing.Chart.Style
                     ColorsXml = new XmlDocument();
                     LoadXmlSafe(ColorsXml, ColorsPart.GetStream());
                 }
+                else if (rel.RelationshipType == ExcelPackage.schemaThemeOverrideRelationships)
+                {
+                    var uri = UriHelper.ResolvePartUri(rel.SourceUri, rel.TargetUri);
+                    if (p.ZipPackage.PartExists(uri))
+                    {
+                        ThemeOverride = new ExcelThemeOverride(chart, rel);
+                        ThemeOverrideUri = ThemeOverride.ThemeUri;
+                        ThemeOverridePart = ThemeOverride.Part;
+                        ThemeOverrideXml = ThemeOverride.ThemeXml;
+                    }
+                }
             }
+        }
+
+        ExcelTheme _renderTheme;
+        ExcelTheme _renderThemeBase;
+        ExcelThemeOverride _renderThemeOverride;
+        /// <summary>
+        /// The theme to use when rendering the chart: the workbook theme, with the schemes in the chart's theme override applied if it has one.
+        /// </summary>
+        internal ExcelTheme GetRenderTheme()
+        {
+            var theme = _chart.WorkSheet.Workbook.ThemeManager.GetOrCreateTheme();
+            if (ThemeOverride == null) return theme;
+
+            if (_renderTheme == null || _renderThemeBase != theme || _renderThemeOverride != ThemeOverride)
+            {
+                _renderTheme = new ExcelTheme(_chart.WorkSheet.Workbook, theme, ThemeOverride);
+                _renderThemeBase = theme;
+                _renderThemeOverride = ThemeOverride;
+            }
+            return _renderTheme;
         }
         private ExcelThemeBase GetTheme()
         {

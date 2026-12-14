@@ -12,9 +12,11 @@
  *************************************************************************************************/
 using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
+using EPPlus.DrawingRenderer.RenderItems.Textbox;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
 using EPPlus.Export.ImageRenderer.RenderItems.SvgItem;
 using EPPlus.Export.Pdf.Helpers;
+using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer.RenderItems;
@@ -43,6 +45,10 @@ namespace EPPlusImageRenderer.Svg
         ExcelChartTitleStandard _title;
         string _titleText;
         ChartRenderer _svgChart;
+        /// <summary>
+        /// If the title belongs to a vertical axis. Excel rotates these titles -90 degrees when the text body has no rotation.
+        /// </summary>
+        bool _isVerticalAxisTitle;
         internal bool Overlay { get { return _title.Overlay; } }
 
         /// <summary>
@@ -56,6 +62,7 @@ namespace EPPlusImageRenderer.Svg
         internal ChartTitleRenderer(ChartRenderer sc, ExcelChartTitleStandard t, string defaultText, ChartAxisRenderer axis=null, bool isDisplayUnitTitle=false) : base(sc)
         {
             _svgChart = sc;
+            _isVerticalAxisTitle = axis != null && axis.Axis.IsVertical;
 
             //These are hard coded margins for the title box.
             LeftMargin = RightMargin = 3; //4px
@@ -214,9 +221,30 @@ namespace EPPlusImageRenderer.Svg
         {
             TextBox = new DrawingTextBox(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
             TextBox.TextBody.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+
+            TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing()
+            {
+                Bold = defaultFont.Style.HasFlag(MeasurementFontStyles.Bold),
+                Italic = defaultFont.Style.HasFlag(MeasurementFontStyles.Italic),
+                UnderlineType = defaultFont.Style.HasFlag(MeasurementFontStyles.Underline) == true ? eDrawingUnderLineType.Dash : eDrawingUnderLineType.None,
+                StrikeType = defaultFont.Style.HasFlag(MeasurementFontStyles.Strikeout) == true ? eDrawingStrikeType.Single : eDrawingStrikeType.No,
+                Size = defaultFont.Size,
+                //The text body's default font is resolved and substituted for the render target.
+                Family = TextBox.GetTextBody()._defaultFont.FontFamily,
+            };
+
             if (_title.TextBody.Rotation.HasValue && _title.TextBody.Rotation != 0)
             {
                 TextBox.Rotation = _title.TextBody.Rotation.Value;
+            }
+            else if(_title.Rotation != 0)
+            {
+                TextBox.Rotation = _title.Rotation;
+            }
+            else if (_isVerticalAxisTitle && _title.TextBody.HasNoRotationOrVerticalText)
+            {
+                //Excel's default for a vertical axis title without a rot attribute is text rotated a quarter counterclockwise (rot="-5400000").
+                TextBox.Rotation = -90;
             }
             if (_title.TextBody.Paragraphs.Count > 0)
             {
@@ -227,7 +255,22 @@ namespace EPPlusImageRenderer.Svg
                 var p = _title.DefaultTextBody.Paragraphs.FirstOrDefault();                
                 if(p==null)
                 {
-                    TextBox.AddText(_titleText);
+                    //Default font size for an item within a drawing is 10pt if unspecified
+                    var rtItem = new RichTextFormatSimple(_titleText, "Aptos Narrow", 10f);
+                    rtItem.Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold;
+                    rtItem.Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size;
+                    rtItem.FontColor = Color.Black;
+                    TextBox.TextBody.AddParagraph(rtItem);
+                    TextBox.TextBody.Paragraphs[0].HorizontalAlignment = TextAlignment.Center;
+                   //if(TextBox.TextBody.GroupDefaultFont == null)
+                   //{
+                   //    TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing();
+                   //    TextBox.TextBody.GroupDefaultFont.Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold;
+                   //    TextBox.TextBody.GroupDefaultFont.Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size;
+                   //}
+                   //TextBox.AddText(_titleText);
+                   //TextBox.TextBody.Paragraphs.Last().DefaultParagraphFont = new RichTextFormatDrawing() { Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold, Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size};
+                   TextBox.TextBody.RecalculateParagraphs();
                 }
                 else
                 {

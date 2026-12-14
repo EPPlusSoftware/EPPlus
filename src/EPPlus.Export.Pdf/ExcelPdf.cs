@@ -642,8 +642,8 @@ namespace EPPlus.Export.Pdf
             var sw = System.Diagnostics.Stopwatch.StartNew();
 
             BuildDocument(documentSettings, dictionaries, layout, out catalog, out info);
-            
-            
+
+
             System.Diagnostics.Debug.WriteLine($"BuildDocument: {sw.ElapsedMilliseconds} ms");
             sw.Restart();
 

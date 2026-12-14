@@ -150,6 +150,15 @@ namespace EPPlus.DrawingRenderer.Svg
                 defFontAttributes = $" font-family=\"{FontPlan.GetFontFamilyAttributeValue(font)}\" " +
                 $"font-size=\"{font.Size.ToString(CultureInfo.InvariantCulture)}px\" ";
 
+                if (font.Italic)
+                {
+                    defFontAttributes += " font-style=\"italic\" ";
+                }
+                if (font.Bold)
+                {
+                    defFontAttributes +=" font-weight=\"bold\" ";
+                }
+
             }
             return defFontAttributes;
         }

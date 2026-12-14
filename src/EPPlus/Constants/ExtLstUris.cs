@@ -71,7 +71,8 @@ namespace OfficeOpenXml.Constants
         //Chart
         internal const string DisplayNaAsBlankUri = "{56B9EC1D-385E-4148-901F-78D8002777C0}";
 
-        internal const string InvertIfNegagiveFill = "{6F2FDCE9-48DA-4B69-8628-5D25D57E5C99}"; 
+        internal const string InvertIfNegativeFill = "{6F2FDCE9-48DA-4B69-8628-5D25D57E5C99}";
+        //internal const string InvertIfNegagiveFillColor = "{02D57815-91ED-43cb-92C2-25804820EDAC}";
     }
 }
 

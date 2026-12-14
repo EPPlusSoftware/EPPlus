@@ -179,10 +179,22 @@ namespace EPPlus.DrawingRenderer.RenderItems
         /// If the group should clip the content to the group bounding box
         /// </summary>
         public bool ClipToBounds { get; set; } = false;
+        /// <summary>
+        /// Extends the clipping rectangle by this many points on each side, so strokes centred on the edge (gridlines) are not cut in half.
+        /// </summary>
+        public double ClipMargin { get; set; } = 0;
+        /// <summary>
+        /// A rectangle to clip to, if it is not the first child of the group.
+        /// </summary>
+        public RectRenderItem ClipRectangle { get; set; } = null;
         public RectRenderItem ClippingRecangle
         {
             get
             {
+                if (ClipRectangle != null)
+                {
+                    return ClipRectangle;
+                }
                 if (ChildObjects.Count >0 && ChildObjects[0] is RectRenderItem rect)
                 {
                     return rect;
@@ -405,6 +417,10 @@ namespace EPPlus.DrawingRenderer.RenderItems
         public double? GlowOpacity { get; set; }
         public string GlowColor { get; set; }
         public RenderShadowEffect OuterShadowEffect { get; set; }
+        /// <summary>
+        /// A bevel on the top face of the shape. Currently only rendered for rectangles.
+        /// </summary>
+        public RenderBevelEffect TopBevel { get; set; }
         internal void GetOuterShadowColor(out string shadowColor, out double opacity)
         {
             if (OuterShadowEffect == null)
@@ -430,9 +446,8 @@ namespace EPPlus.DrawingRenderer.RenderItems
 
         internal string GetFilterKey()
         {
-            return $"{GlowColor} {GlowRadius} {OuterShadowEffect?.GetKey()}";
+            return $"{GlowColor} {GlowRadius} {GlowOpacity} {OuterShadowEffect?.GetKey()} {TopBevel?.GetKey()}";
         }
-
         internal RenderItemStyle Clone()
         {
             var item = new RenderItemStyle();
@@ -446,6 +461,11 @@ namespace EPPlus.DrawingRenderer.RenderItems
             item.LineJoin = LineJoin;
             item.LineCap = LineCap;
             item.FillColorSource = FillColorSource;
+            item.GlowColor = GlowColor;
+            item.GlowRadius = GlowRadius;
+            item.GlowOpacity = GlowOpacity;
+            item.OuterShadowEffect = OuterShadowEffect;   //Never changed after it is created, so it can be shared.
+            item.TopBevel = TopBevel?.Clone();
             return item;
         }
     }

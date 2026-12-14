@@ -10,12 +10,14 @@
  *************************************************************************************************
   10/07/2025         EPPlus Software AB           EPPlus.Fonts.OpenType 1.0
   12/04/2026         EPPlus Software AB           English name lookup in one pass without allocating
+  12/09/2026         EPPlus Software AB           CffTable, HasCffOutlines, Serialize with a table filter
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.FontValidation;
 using EPPlus.Fonts.OpenType.Integration;
 using EPPlus.Fonts.OpenType.Scanner;
 using EPPlus.Fonts.OpenType.Subsetting;
 using EPPlus.Fonts.OpenType.Tables;
+using EPPlus.Fonts.OpenType.Tables.Cff;
 using EPPlus.Fonts.OpenType.Tables.Cmap;
 using EPPlus.Fonts.OpenType.Tables.Glyph;
 using EPPlus.Fonts.OpenType.Tables.Gpos;
@@ -133,6 +135,9 @@ namespace EPPlus.Fonts.OpenType
             _vmtxTableLoader = TableRecords.ContainsKey(TableNames.Vmtx)
                ? TableLoaders.GetVmtxTableLoader(_tblSettings)
                : null;
+            _cffTableLoader = TableRecords.ContainsKey(TableNames.Cff)
+               ? TableLoaders.GetCffTableLoader(_tblSettings)
+               : null;
         }
 
         /// <summary>
@@ -177,6 +182,7 @@ namespace EPPlus.Fonts.OpenType
         CmapTableLoader _cmapTableLoader;
         HmtxTableLoader _hmtxTableLoader;
         VmtxTableLoader _vmtxTableLoader;
+        CffTableLoader _cffTableLoader;
         MaxpTableLoader _maxpTableLoader;
         PostTableLoader _postTableLoader;
         LocaTableLoader _locaTableLoader;
@@ -491,6 +497,26 @@ namespace EPPlus.Fonts.OpenType
                 {
                     return null;
                 }
+            }
+        }
+
+        /// <summary>
+        /// The 'CFF ' table of a font with CFF outlines, or null. Only the font's structure and
+        /// charset are read, not its outlines, see <see cref="CffTable"/>.
+        /// </summary>
+        public CffTable CffTable
+        {
+            get
+            {
+                if (_cffTableLoader != null)
+                {
+                    return _cffTableLoader.Load();
+                }
+                else if (_localTableCache.Contains(TableNames.Cff))
+                {
+                    return _localTableCache.Get(TableNames.Cff) as CffTable;
+                }
+                return null;
             }
         }
 
@@ -861,10 +887,35 @@ namespace EPPlus.Fonts.OpenType
             }
         }
 
+        /// <summary>
+        /// Serializes the font to sfnt bytes. A font with CFF or CFF2 outlines is written with
+        /// sfnt version 'OTTO', any other font with sfnt version 0x00010000 (TrueType).
+        /// </summary>
         public byte[] Serialize()
         {
             var serializer = new OpenTypeFontSerializer(this);
             return serializer.Serialize();
         }
+
+        /// <summary>
+        /// Serializes the font with only the given tables, for example to leave out the layout
+        /// tables when the font is embedded in a document that is already shaped. Tags the font
+        /// does not have are ignored.
+        /// </summary>
+        /// <param name="tableTags">The tags of the tables to write, e.g. "cmap" or "CFF ".</param>
+        public byte[] Serialize(IEnumerable<string> tableTags)
+        {
+            if (tableTags == null)
+                throw new ArgumentNullException(nameof(tableTags));
+
+            var serializer = new OpenTypeFontSerializer(this, new HashSet<string>(tableTags, StringComparer.Ordinal));
+            return serializer.Serialize();
+        }
+
+        /// <summary>
+        /// True if the glyph outlines are stored in a 'CFF ' table (an OpenType font with
+        /// PostScript outlines, sfnt version 'OTTO'), not in a glyf table.
+        /// </summary>
+        public bool HasCffOutlines => _tableRecords.ContainsKey(TableNames.Cff);
     }
 }

@@ -12,6 +12,7 @@
   05/06/2026         EPPlus Software AB           Property-based transactional configuration
   05/20/2026         EPPlus Software AB           Added per-script glyph fallback configuration
   10/08/2026         EPPlus Software AB           Added Logger for font and glyph selection diagnostics
+  12/09/2026         EPPlus Software AB           Documented Symbol lookup order
  *************************************************************************************************/
 using System;
 using System.Collections.Generic;
@@ -66,7 +67,10 @@ namespace OfficeOpenXml.Interfaces.Fonts
         /// with the default. Pass an empty array to disable fallback for the script entirely.
         ///
         /// Note: Emoji and Math glyphs are always served by EPPlus's bundled Noto Emoji and
-        /// Noto Math fonts respectively, regardless of this configuration.
+        /// Noto Math fonts respectively, regardless of this configuration. Symbol glyphs are looked
+        /// up in those bundled fonts first, and the configured Symbol chain is used for the rest.
+        /// Box drawing and block elements are the exception: they ask the Symbol chain first,
+        /// since the bundled fonts have only a few of them and a frame should not mix fonts.
         /// </summary>
         /// <param name="script">The Unicode script to configure.</param>
         /// <param name="fallbackFontNames">Ordered list of font names to try.</param>
