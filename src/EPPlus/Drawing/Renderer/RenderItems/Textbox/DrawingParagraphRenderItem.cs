@@ -106,7 +106,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         {
             ParagraphRichText = new RichTextFormatBase(textIfEmpty, DefaultParagraphFont.Family, p.DefaultRunProperties.Size, p.DefaultRunProperties.Bold, p.DefaultRunProperties.Italic);
 
-            if (p.TextRuns.Count == 0 && string.IsNullOrEmpty(textIfEmpty) == false)
+            if (HasNoText(p.TextRuns) && string.IsNullOrEmpty(textIfEmpty) == false)
             {
                 ImportLinesAndTextRunsDefault(textIfEmpty, p.DefaultRunProperties);
             }
@@ -121,6 +121,18 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             }
         }
 
+
+        /// <summary>
+        /// A paragraph without runs, or with only empty runs (e.g. &lt;a:r&gt;&lt;a:t/&gt;&lt;/a:r&gt; in a legend's txPr), has no text of its own.
+        /// </summary>
+        private static bool HasNoText(ExcelDrawingTextRunCollection runs)
+        {
+            foreach (var r in runs)
+            {
+                if (string.IsNullOrEmpty(r.Text) == false) return false;
+            }
+            return true;
+        }
 
         internal void ImportLinesAndTextRunsDefault(string textIfEmpty, ExcelTextFont font = null)
         {

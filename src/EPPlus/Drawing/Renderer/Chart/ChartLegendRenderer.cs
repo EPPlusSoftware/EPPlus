@@ -183,12 +183,74 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+        /// <summary>
+        /// The space between the columns of a top or bottom legend that wraps to several rows. Calibrated against Excel.
+        /// </summary>
+        const double HorizontalGridColumnSpacing = 1.75;
+        /// <summary>
+        /// The space between the rows of a top or bottom legend that wraps to several rows, added to the line height.
+        /// Calibrated against Excel: about 5.8pt for both 9pt, 10pt and 14pt legend text.
+        /// </summary>
+        const double HorizontalGridRowSpacing = 5.8;
+        /// <summary>
+        /// When the entries of a top or bottom legend do not fit in one row, Excel places them in a grid:
+        /// all columns are as wide as the widest entry, and the entries are spread evenly over the rows
+        /// (8 entries that need 2 rows get 4 columns). The legend is resized to the grid and centered.
+        /// </summary>
+        private void LayoutHorizontalLegendGrid(double entryHeight)
+        {
+            var entries = SeriesIcon.Where(x => x != null && (x.SeriesIcon != null || x.Textbox != null)).ToList();
+            if (entries.Count == 0) return;
+
+            var widest = 0D;
+            var firstTop = double.MaxValue;
+            foreach (var e in entries)
+            {
+                e.GetEntryBounds(out double left, out double top, out double right, out _);
+                widest = Math.Max(widest, right - left);
+                firstTop = Math.Min(firstTop, top);
+            }
+            if (widest <= 0) return;
+
+            var available = MaxWidth - LeftMargin - RightMargin;
+            var maxCols = (int)Math.Floor((available + HorizontalGridColumnSpacing) / (widest + HorizontalGridColumnSpacing));
+            maxCols = Math.Max(1, Math.Min(maxCols, entries.Count));
+            var rows = (int)Math.Ceiling(entries.Count / (double)maxCols);
+            var cols = (int)Math.Ceiling(entries.Count / (double)rows);
+            var rowStep = entryHeight + HorizontalGridRowSpacing;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                e.GetEntryBounds(out double left, out double top, out _, out _);
+                var col = i % cols;
+                var row = i / cols;
+                e.OffsetX = LeftMargin + col * (widest + HorizontalGridColumnSpacing) - left;
+                e.OffsetY = firstTop + row * rowStep - top;
+            }
+
+            Rectangle.Width = LeftMargin + cols * widest + (cols - 1) * HorizontalGridColumnSpacing + RightMargin;
+            Rectangle.Left = (ChartRenderer.ChartArea.Rectangle.Width - Rectangle.Width) / 2;
+            Rectangle.Height = TopMargin + entryHeight + (rows - 1) * rowStep + BottomMargin;
+            if (Position == eLegendPosition.Bottom)
+            {
+                Rectangle.Top = ChartRenderer.ChartArea.Rectangle.Height - Rectangle.Height - BottomMargin - TopMargin;
+            }
+        }
+
         private void FitHorizontalLegend(double entryHeight)
         {
             if ((Position != eLegendPosition.Top && Position != eLegendPosition.Bottom) ||
                 SeriesIcon.Count == 0 ||
                 Chart.PlotArea.ChartTypes.Any(x => x.IsTypePieDoughnut()))
             {
+                return;
+            }
+
+            var textRows = SeriesIcon.Where(x => x.Textbox != null).Select(x => Math.Round(x.Textbox.Top, 2)).Distinct().Count();
+            if (textRows > 1)
+            {
+                LayoutHorizontalLegendGrid(entryHeight);
                 return;
             }
 
@@ -744,7 +806,7 @@ namespace EPPlusImageRenderer.Svg
             var tbLeft = si.X1 + LineLength + MarginIconText;
             var tbTop = si.Y2 - entryHeight * 0.5;    //TODO:Should probably be font ascent 
             double tbWidth;
-            tbWidth = Rectangle.Width - tbLeft;
+            tbWidth = LegendIconRenderer.GetTextBoxWidth(this, tbLeft);
 
             var tbHeight = entryHeight;
             sls.Textbox = new DrawingTextBody(RenderContext, Chart, Rectangle, DefaultFonts2007Style.DataLabels, tbLeft, tbTop, tbWidth, tbHeight, false, true);

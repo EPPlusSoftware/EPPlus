@@ -206,6 +206,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         internal double limitBottom { get; private set; }
 
         double localRotation = 0;
+        //Size of the label as placed: the bounding box of the rotated text box.
+        double _labelWidth;
+        double _labelHeight;
 
         string _dlblSeparator;
 
@@ -215,7 +218,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         {
             string finalString = "";
 
-            _dlblSeparator = string.IsNullOrEmpty(dataLabel.Separator) ? ", " : dataLabel.Separator;
+            _dlblSeparator = string.IsNullOrEmpty(dataLabel.Separator) ? GetDefaultSeparator(serie) : dataLabel.Separator;
 
             if (dataLabel.HasNoText)
             {
@@ -331,7 +334,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             if(dataLabel.TextBody.Rotation != null)
             {
-                localRotation = dataLabel.TextBody.Rotation.Value;
+                localRotation = NormalizeRotation(dataLabel.TextBody.Rotation.Value);
             }
 
             txtBox.TextBody.RecalculateParagraphs();
@@ -348,13 +351,21 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             //txtBox.Left += txtBox.LeftMargin;
             //txtBox.Top += txtBox.TopMargin;
 
-            //Center the textbox at the origin point
-            _contentGroup.Left -= txtBox.Rectangle.Width / 2;
-            _contentGroup.Top -= txtBox.Rectangle.Height / 2;
+            //Center the label at the origin point. A rotated label is placed by the bounding box of the rotated
+            //text box, as Excel does, and the text box rotates around its centre (see PrepareForRenderAndAddToParent).
+            var boxWidth = txtBox.Rectangle.Width;
+            var boxHeight = txtBox.Rectangle.Height;
+            GetRotatedSize(boxWidth, boxHeight, localRotation, out _labelWidth, out _labelHeight);
+            _contentGroup.Left -= _labelWidth / 2;
+            _contentGroup.Top -= _labelHeight / 2;
 
             //Set initial width and height to content
-            _contentGroup.Width = txtBox.Rectangle.Width;
-            _contentGroup.Height = txtBox.Rectangle.Height;
+            _contentGroup.Width = _labelWidth;
+            _contentGroup.Height = _labelHeight;
+
+            //Centre the unrotated text box in the rotated bounding box.
+            txtBox.Left += (_labelWidth - boxWidth) / 2;
+            txtBox.Top += (_labelHeight - boxHeight) / 2;
 
             _txtBox = txtBox;
             _txtBox.Rectangle.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dataLabel.Fill, null, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
@@ -439,6 +450,43 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             return smallestIndex;
         }
 
+        /// <summary>
+        /// The separator used between the parts of a label when the data label has none.
+        /// Excel puts each part on a line of its own in pie and doughnut charts, and separates them with a comma otherwise.
+        /// </summary>
+        private static string GetDefaultSeparator(ExcelChartStandardSerie serie)
+        {
+            var chart = serie?._chart;
+            return chart != null && chart.IsTypePieDoughnut() ? "\n" : ", ";
+        }
+        /// <summary>
+        /// Brings a rotation in degrees into the range -180 to 180. rot="-60000000" (-1000°) is rotated
+        /// as 80°, the same as Excel draws it for data labels.
+        /// </summary>
+        private static double NormalizeRotation(double rotation)
+        {
+            var r = rotation % 360D;
+            if (r > 180D) r -= 360D;
+            else if (r <= -180D) r += 360D;
+            return r;
+        }
+        /// <summary>
+        /// The size of the bounding box of a rectangle rotated around its centre.
+        /// </summary>
+        private static void GetRotatedSize(double width, double height, double rotation, out double rotatedWidth, out double rotatedHeight)
+        {
+            if (rotation == 0)
+            {
+                rotatedWidth = width;
+                rotatedHeight = height;
+                return;
+            }
+            var rad = rotation * Math.PI / 180D;
+            var sin = Math.Abs(Math.Sin(rad));
+            var cos = Math.Abs(Math.Cos(rad));
+            rotatedWidth = width * cos + height * sin;
+            rotatedHeight = width * sin + height * cos;
+        }
         private void SetPositionBasic(BoundingBox point, eLabelPosition basicPosition)
         {
             switch (basicPosition)
@@ -448,17 +496,17 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 //    Bounds.Top = dataLabelCenter.Y;
                 //    break;
                 case eLabelPosition.Left:
-                    _contentGroup.Left -= (_txtBox.Width/2) + (point.Width / 2d) - LeftMargin;
+                    _contentGroup.Left -= (_labelWidth / 2d) + (point.Width / 2d) - LeftMargin;
                     break;
                 case eLabelPosition.Right:
                 case eLabelPosition.BestFit:
-                    _contentGroup.Left += (_txtBox.Width / 2d) + point.Width + LeftMargin;
+                    _contentGroup.Left += (_labelWidth / 2d) + point.Width + LeftMargin;
                     break;
                 case eLabelPosition.Top:
-                    _contentGroup.Top -= (point.Height + _txtBox.Height) / 2d;
+                    _contentGroup.Top -= (point.Height + _labelHeight) / 2d;
                     break;
                 case eLabelPosition.Bottom:
-                    _contentGroup.Top += (point.Height + _txtBox.Height) / 2d;
+                    _contentGroup.Top += (point.Height + _labelHeight) / 2d;
                     break;
                 default:
                     throw new InvalidOperationException($"The datalabel position entered in SetPositionBasic: '{basicPosition}' is not a basic position");
@@ -736,6 +784,26 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     //bool CanFitWidth = _txtBox.Width < Math.Abs(endToBaseVector.X);
                     //bool CanFitHeight = _txtBox.Height < Math.Abs(endToBaseVector.Y);
 
+                    if (localRotation != 0)
+                    {
+                        //A rotated label is fitted by the bounding box of its rotated text and placed by its centre,
+                        //as the text box rotates around its centre. It is not wrapped to fit, since wrapping changes
+                        //the width across the slice, not the rotated extent.
+                        GetRotatedSize(_txtBox.TextBody.Width, _txtBox.TextBody.Height, localRotation, out var rotatedBodyWidth, out var rotatedBodyHeight);
+                        var rotatedRes = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, rotatedBodyWidth, rotatedBodyHeight, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
+                        if (rotatedRes.Fits)
+                        {
+                            _contentGroup.Left = -_contentGroup.Parent.Position.X + rotatedRes.CenterX - _labelWidth / 2;
+                            _contentGroup.Top = -_contentGroup.Parent.Position.Y + rotatedRes.CenterY - _labelHeight / 2;
+                        }
+                        else
+                        {
+                            //Set outside end
+                            SetInOut(endToBaseVector, endPoint.LocalPosition, true);
+                        }
+                        break;
+                    }
+
                     double txtBodyWidth = _txtBox.TextBody.Width;
 
                     var res = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, txtBodyWidth, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
@@ -1003,6 +1071,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             //_txtBox.AppendRenderItems(_contentGroup.ChildObjects);
             if(localRotation != 0)
             {
+                //Rotate around the centre, so the text stays centred in the bounding box it was placed by.
+                _txtBox.CenterRotationPoint();
                 _txtBox.Rotation = localRotation;
             }
             //_txtBox._contentGroup.Parent = group;

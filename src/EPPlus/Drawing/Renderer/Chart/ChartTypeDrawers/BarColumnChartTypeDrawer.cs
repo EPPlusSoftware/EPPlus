@@ -96,6 +96,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         //var parentHolder = dataPoints[j].Parent;
 
                         var globalDPBounds = dataPoints[j].GetGlobalBoundingbox();
+                        //chartBaseY is in the plot area's coordinates, as are the local bounds of the bar.
+                        //Compare it with those, and place the base and end points from the global bounds only,
+                        //so both points are in the same coordinates.
+                        var localDPBounds = dataPoints[j];
 
                         //Initialize transforms
                         Transform basePoint = new Transform();
@@ -107,7 +111,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         {
                             var middleRight = globalDPBounds.Left + (globalDPBounds.Width / 2);
 
-                            if (chartBaseY <= globalDPBounds.Top)
+                            if (localDPBounds.Top + (localDPBounds.Height / 2) > chartBaseY)
                             {
                                 //We are a negative column 
                                 // ----- Base-Axis
@@ -130,13 +134,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         else
                         {
                             var middleHeight = globalDPBounds.Top + (globalDPBounds.Height / 2);
-                            basePoint.Position = new Vector2(chartBaseY, middleHeight);
-                            if (chartBaseY > globalDPBounds.Left)
+                            //The base is the edge of the bar nearest the axis base. For stacked bars that is where the
+                            //segment starts, not the axis itself, so labels centre on their own segment.
+                            if (localDPBounds.Left + (localDPBounds.Width / 2) < chartBaseY)
                             {
-                                endPoint.Position = new Vector2(chartBaseY - globalDPBounds.Width, middleHeight);
+                                //Negative bar, extending left from the base
+                                basePoint.Position = new Vector2(globalDPBounds.Left + globalDPBounds.Width, middleHeight);
+                                endPoint.Position = new Vector2(globalDPBounds.Left, middleHeight);
                             }
                             else
                             {
+                                basePoint.Position = new Vector2(globalDPBounds.Left, middleHeight);
                                 endPoint.Position = new Vector2(globalDPBounds.Left + globalDPBounds.Width, middleHeight);
                             }
 
