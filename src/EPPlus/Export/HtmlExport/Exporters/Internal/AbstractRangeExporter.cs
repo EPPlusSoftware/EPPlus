@@ -87,7 +87,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             }
             else
             {
-                return ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture);
+                return HtmlExportEncoder.HtmlEncode(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture));
             }
         }
 
