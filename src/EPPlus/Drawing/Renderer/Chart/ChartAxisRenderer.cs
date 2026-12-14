@@ -2003,34 +2003,39 @@ namespace EPPlusImageRenderer.Svg
             double d = min;
             maxPos += units * 1e-12; //To avoid rounding errors when comparing d to maxPos, we add a small epsilon value to the comparison.
             bool skipTickmark = double.IsNaN(parentUnit) || parentUnit==units;
-            while (d <= maxPos)
+            //A date axis has one slot per base unit (day, month or year). The tick marks are on the slot borders, so a month is placed by its slot, not by its number of days.
+            var isSlotAxis = IsDateSlotAxis;
+            var baseUnit = isSlotAxis ? GetBaseUnit() : eTimeUnit.Days;
+            var lastSlot = isSlotAxis ? ToDateSlot(Max, baseUnit) + 1 : 0D;
+            while (isSlotAxis ? ToDateSlot(d, baseUnit) <= lastSlot : d <= maxPos)
             {
                 var addPosition = (d - min);
+                var fraction = isSlotAxis ? GetDateSlotPosition(d, 1D, true) : addPosition / diff;
                 if (skipTickmark==false || addPosition % parentUnit != 0)
                 {
                     double x1, y1, x2, y2;
                     switch (Axis.ActualAxisPosition)
                     {
                         case eAxisPosition.Left:
-                            y1 = (float)(Rectangle.Height - (addPosition / diff * Rectangle.Height));
+                            y1 = (float)(Rectangle.Height - (fraction * Rectangle.Height));
                             y2 = y1;
                             x1 = (float)-tickMarkWidthOutside;
                             x2 = (float)+tickMarkWidthInside;
                             break;
                         case eAxisPosition.Right:
-                            y1 = (float)(Rectangle.Height - (addPosition / diff * Rectangle.Height));
+                            y1 = (float)(Rectangle.Height - (fraction * Rectangle.Height));
                             y2 = y1;
                             x1 = (float)-tickMarkWidthInside;
                             x2 = (float)tickMarkWidthOutside;
                             break;
                         case eAxisPosition.Top:
-                            x1 = (float)((addPosition / diff * Rectangle.Width));
+                            x1 = (float)(fraction * Rectangle.Width);
                             x2 = x1;
                             y1 = (float)-tickMarkWidthOutside;
                             y2 = (float)+tickMarkWidthInside;
                             break;
                         case eAxisPosition.Bottom:
-                            x1 = (float)((addPosition / diff * Rectangle.Width));
+                            x1 = (float)(fraction * Rectangle.Width);
                             x2 = x1;
                             y1 = (float)-tickMarkWidthInside;
                             y2 = (float)tickMarkWidthOutside;

@@ -1126,7 +1126,9 @@ namespace OfficeOpenXml.Drawing.Chart
                     }
                 }
             }
-            if (Orientation == eAxisOrientation.MaxMin)
+            //Text categories keep their order. The renderer places category i from the right (horizontal) or the top (vertical) on a MaxMin axis,
+            //so reversing them here would reverse the labels a second time.
+            if (Orientation == eAxisOrientation.MaxMin && isMulti == false && (AxisType == eAxisType.Val || isDate))
             {
                 dl.Reverse();
             }
