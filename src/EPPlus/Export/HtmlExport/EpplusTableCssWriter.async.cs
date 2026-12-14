@@ -41,7 +41,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             var ns = _table.WorkSheet.Workbook.Styles.GetNormalStyle();
             if (ns != null)
             {
-                await WriteCssItemAsync($"font-family:{ns.Style.Font.Name};", _settings.Minify);
+                await WriteCssItemAsync($"font-family:{HtmlExportEncoder.CssFontFamily(ns.Style.Font.Name)};", _settings.Minify);
                 await WriteCssItemAsync($"font-size:{ns.Style.Font.Size.ToString("g", CultureInfo.InvariantCulture)}pt;", _settings.Minify);
             }
             foreach (var item in _settings.Css.AdditionalCssElements)

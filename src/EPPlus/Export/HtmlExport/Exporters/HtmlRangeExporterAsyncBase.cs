@@ -182,7 +182,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters
                     }
                     else if (headers.Count < col)
                     {
-                        writer.Write(headers[col]);
+                        writer.Write(HtmlExportEncoder.HtmlEncode(headers[col]));
                     }
 
                     await writer.RenderEndTagAsync();
@@ -215,7 +215,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters
                         writer.AddAttribute("target", settings.HyperlinkTarget);
                     }
                     await writer.RenderBeginTagAsync(HtmlElements.A);
-                    await writer.WriteAsync(string.IsNullOrEmpty(eurl.Display) ? cell.Text : eurl.Display);
+                    await writer.WriteAsync(HtmlExportEncoder.HtmlEncode(string.IsNullOrEmpty(eurl.Display) ? cell.Text : eurl.Display));
                     await writer.RenderEndTagAsync();
                 }
                 else

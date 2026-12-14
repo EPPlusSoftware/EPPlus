@@ -350,7 +350,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters
                     }
                     else if (headers.Count < col)
                     {
-                        writer.Write(headers[col]);
+                        writer.Write(HtmlExportEncoder.HtmlEncode(headers[col]));
                     }
 
                     writer.RenderEndTag();

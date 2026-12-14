@@ -75,7 +75,7 @@ namespace OfficeOpenXml.Export.HtmlExport
                 var ns = _wb.Styles.GetNormalStyle();
                 if (ns != null)
                 {
-                    WriteCssItem($"font-family:{ns.Style.Font.Name};", _settings.Minify);
+                    WriteCssItem($"font-family:{HtmlExportEncoder.CssFontFamily(ns.Style.Font.Name)};", _settings.Minify);
                     WriteCssItem($"font-size:{ns.Style.Font.Size.ToString("g", CultureInfo.InvariantCulture)}pt;", _settings.Minify);
                 }
             }
@@ -411,7 +411,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         {
             if(string.IsNullOrEmpty(f.Name)==false && EnumUtil.HasNotFlag(_fontExclude, eFontExclude.Name) && f.Name.Equals(nf.Name) == false)
             {
-                WriteCssItem($"font-family:{f.Name};", _settings.Minify);
+                WriteCssItem($"font-family:{HtmlExportEncoder.CssFontFamily(f.Name)};", _settings.Minify);
             }
             if(f.Size>0 && EnumUtil.HasNotFlag(_fontExclude, eFontExclude.Size) && f.Size!=nf.Size)
             {

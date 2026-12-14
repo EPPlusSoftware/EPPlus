@@ -105,7 +105,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters
                         writer.AddAttribute("target", settings.HyperlinkTarget);
                     }
                     writer.RenderBeginTag(HtmlElements.A);
-                    writer.Write(string.IsNullOrEmpty(eurl.Display) ? cell.Text : eurl.Display);
+                    writer.Write(HtmlExportEncoder.HtmlEncode(string.IsNullOrEmpty(eurl.Display) ? cell.Text : eurl.Display));
                     writer.RenderEndTag();
                 }
                 else

@@ -55,7 +55,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             }
             else
             {
-                writer.Write(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture));
+                writer.Write(HtmlExportEncoder.HtmlEncode(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture)));
             }
 
             writer.RenderEndTag();
@@ -90,7 +90,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             }
             else
             {
-                await writer.WriteAsync(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture));
+                await writer.WriteAsync(HtmlExportEncoder.HtmlEncode(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture)));
             }
             await writer.RenderEndTagAsync();
             await writer.ApplyFormatAsync(settings.Minify);

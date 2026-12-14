@@ -33,7 +33,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             await _writer.WriteAsync($"<{elementName}");
             foreach (var attribute in _attributes)
             {
-                await _writer.WriteAsync($" {attribute.AttributeName}=\"{attribute.Value}\"");
+                await _writer.WriteAsync($" {attribute.AttributeName}=\"{HtmlExportEncoder.HtmlEncode(attribute.Value)}\"");
             }
             _attributes.Clear();
 

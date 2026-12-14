@@ -33,7 +33,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             }
             if (string.IsNullOrEmpty(rt.FontName)==false)
             {
-                sb.Append($"font-family:{rt.FontName};");
+                sb.Append($"font-family:{HtmlExportEncoder.CssFontFamily(rt.FontName)};");
             }
             if(rt.Color.IsEmpty==false)
             {
