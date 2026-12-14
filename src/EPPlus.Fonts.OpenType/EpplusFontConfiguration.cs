@@ -12,6 +12,7 @@
   05/06/2026         EPPlus Software AB           Property-based transactional configuration
   05/20/2026         EPPlus Software AB           Added per-script glyph fallback configuration
   10/08/2026         EPPlus Software AB           Added Logger for font and glyph selection diagnostics
+  12/09/2026         EPPlus Software AB           Added default Symbol chain
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Logging;
 using OfficeOpenXml.Interfaces.Fonts;
@@ -170,6 +171,9 @@ namespace EPPlus.Fonts.OpenType.FontResolver
         //
         // Emoji and Math are intentionally NOT in this table. They are served by EPPlus's
         // bundled Noto Emoji and Noto Math fonts and are routed before per-script lookup.
+        // Symbol is in the table. Its chain is walked after the bundled fonts, which cover most
+        // arrows and symbols, except for box drawing and block elements: the bundled fonts have
+        // only a few of those, so the chain is asked first for them and a frame is not mixed.
         // -----------------------------------------------------------------------------------------
 
         private void ApplyDefaultScriptFallbacks()
@@ -212,6 +216,11 @@ namespace EPPlus.Fonts.OpenType.FontResolver
             _scriptFallbacks[UnicodeScript.Devanagari] = new[]
             {
                 "Mangal", "Nirmala UI", "Noto Sans Devanagari"
+            };
+
+            _scriptFallbacks[UnicodeScript.Symbol] = new[]
+            {
+                "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2"
             };
         }
 
