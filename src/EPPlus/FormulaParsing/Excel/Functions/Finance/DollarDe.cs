@@ -35,10 +35,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             var fraction = Math.Floor(fractionDec);
             if (fraction <= 0d) return CompileResult.GetErrorResult(eErrorType.Num);
             if (fraction < 1d) return CompileResult.GetErrorResult(eErrorType.Div0);
-            var intResult = Math.Floor(fractionalDollar);
-            var result = ((double)intResult) + (fractionalDollar % 1) * System.Math.Pow(10d, (double)System.Math.Ceiling(System.Math.Log(fraction) / System.Math.Log(10))) / fraction;
-            var power = Math.Pow(10d, (double)Math.Ceiling(System.Math.Log(fraction) / System.Math.Log(2)) + 1);
-            return CreateResult(Math.Round(result * power) / power, DataType.Decimal);
+            var intResult = Math.Truncate(fractionalDollar);
+            var result = intResult + (fractionalDollar - intResult) * System.Math.Pow(10d, (double)System.Math.Ceiling(System.Math.Log10(fraction))) / fraction;
+            return CreateResult(result, DataType.Decimal);
         }
     }
 }

@@ -824,5 +824,52 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
 
             Assert.AreEqual(expectedResult, System.Math.Round((double)result, 6));
         }
+
+        [TestMethod]
+        public void DollarDeShouldHandleNegativeValuesWithoutRounding()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "DOLLARDE(-1.1,10)";
+                sheet.Cells["A2"].Formula = "DOLLARDE(1.1,3)";
+                sheet.Cells["A3"].Formula = "DOLLARDE(1.02,16)";
+                sheet.Cells["A4"].Formula = "DOLLARDE(1.1,32)";
+                sheet.Calculate();
+                Assert.AreEqual(-1.1, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+                Assert.AreEqual(1.3333333333333333, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-12);
+                Assert.AreEqual(1.125, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-12);
+                Assert.AreEqual(1.3125, System.Convert.ToDouble(sheet.Cells["A4"].Value), 1E-12);
+            }
+        }
+
+        [TestMethod]
+        public void TbillPriceShouldAllowOneYearIncludingLeapDay()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "TBILLPRICE(DATE(1995,12,31),DATE(1996,12,31),5%)";
+                sheet.Cells["A2"].Formula = "TBILLPRICE(DATE(1995,12,31),DATE(1997,1,1),5%)";
+                sheet.Calculate();
+                Assert.AreEqual(94.91666666666667, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-9);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A2"].Value);
+            }
+        }
+
+        [TestMethod]
+        public void RateShouldUseTenPercentAsDefaultGuess()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "RATE(360,-1000,150000)";
+                sheet.Calculate();
+                Assert.AreEqual(0.005850253376759662, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+            }
+        }
     }
 }
