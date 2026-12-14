@@ -200,6 +200,11 @@ namespace OfficeOpenXml.ExternalReferences
         /// <summary>
         /// A list of directories to look for the external files that cannot be found on the path of the uri.
         /// </summary>
+        /// <remarks>
+        /// If this list contains any directories, the <see cref="ExcelExternalWorkbook.File"/> property checks whether the file
+        /// in the external link exists. That path is read from the workbook and can be a network share (UNC path).
+        /// Do not add directories when working with workbooks from untrusted sources.
+        /// </remarks>
         public List<DirectoryInfo> Directories
         {
             get;
@@ -208,6 +213,12 @@ namespace OfficeOpenXml.ExternalReferences
         /// Will load all external workbooks that can be accessed via the file system.
         /// External workbook referenced via other protocols must be loaded manually.
         /// </summary>
+        /// <remarks>
+        /// This method opens the files the external links point to. The paths are read from the workbook,
+        /// so they can point to any local file or network share (UNC path) that the process can access.
+        /// Do not call this method on workbooks from untrusted sources.
+        /// Saving a workbook never loads external workbooks implicitly.
+        /// </remarks>
         /// <returns>Returns false if any workbook fails to loaded otherwise true. </returns>
         public bool LoadWorkbooks()
         {
@@ -330,6 +341,11 @@ namespace OfficeOpenXml.ExternalReferences
         /// <summary>
         /// Updates the value cache for any external workbook in the collection. The link must be an workbook and of type xlsx, xlsm or xlst.
         /// </summary>
+        /// <remarks>
+        /// External workbooks that are not already loaded will be loaded from the path stored in the workbook.
+        /// The path can point to any local file or network share (UNC path) that the process can access.
+        /// Do not call this method on workbooks from untrusted sources.
+        /// </remarks>
         /// <returns>True if all updates succeeded, otherwise false. Any errors can be found on the External links. <seealso cref="ExcelExternalLink.ErrorLog"/></returns>
         public bool UpdateCaches()
         {
