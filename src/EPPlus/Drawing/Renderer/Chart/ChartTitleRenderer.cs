@@ -274,6 +274,12 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
+                    if(p.DefaultRunProperties.Bold == false)
+                    {
+                        //If default settings have it set to Not Bold set default setting to Not Bold
+                        TextBox.TextBody.GroupDefaultFont.Bold = false;
+                    }
+
                     TextBox.ImportParagraph(p, 0, _titleText);
                 }
             }
