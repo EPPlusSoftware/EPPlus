@@ -63,7 +63,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 var tbTop = si.Top - (entryHeight - si.Height) / 2;
                 double tbWidth;
 
-                tbWidth = parent.Rectangle.Width - tbLeft;
+                tbWidth = GetTextBoxWidth(parent, tbLeft);
 
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
@@ -118,7 +118,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var tbTop = si.Top - (entryHeight - si.Height) / 2;
             double tbWidth;
 
-            tbWidth = parent.Rectangle.Width - tbLeft;
+            tbWidth = GetTextBoxWidth(parent, tbLeft);
 
             var tbHeight = tm.Height;
             sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
@@ -167,7 +167,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
             var tbLeft = si.X1 + (IsHorizontalLegend(parent) ? si.X2 - si.X1 : maxIconLength) + MarginIconText;
             var tbTop = si.Y2 - entryHeight * 0.5;
-            var tbWidth = parent.Rectangle.Width - tbLeft;
+            var tbWidth = GetTextBoxWidth(parent, tbLeft);
 
             var tbHeight = entryHeight;
             sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
@@ -533,6 +533,21 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
             }
             return c.IsTypeLine() ? LineLength : Math.Max(MinBarLength, highestText * 0.4);
+        }
+
+        /// <summary>
+        /// The width available for the text of a legend entry starting at <paramref name="tbLeft"/>.
+        /// The rectangle of a top or bottom legend is only an estimate made with the widest entry before the entries are placed,
+        /// and it is resized to the entries afterwards, so the text may use the full width a legend can get.
+        /// Otherwise an entry placed at the end of a row wraps its text, as "Operating expenses" did.
+        /// </summary>
+        internal static double GetTextBoxWidth<T>(T parent, double tbLeft) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        {
+            if (IsHorizontalLegend(parent))
+            {
+                return Math.Max(parent.MaxWidth - parent.RightMargin, parent.Rectangle.Width) - tbLeft;
+            }
+            return parent.Rectangle.Width - tbLeft;
         }
 
         private static bool IsHorizontalLegend(ILegendKeyContainer parent)

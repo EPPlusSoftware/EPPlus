@@ -174,7 +174,8 @@ namespace EPPlusImageRenderer.Svg
                 MinorUnit = Axis.MinorUnit ?? GetAutoMinUnit(MajorUnit);
             }
             MajorDateUnit = dateUnit;
-            LabelOrientation = orientation;
+            //Stacked labels are always laid out vertically. The scale calculators only know about rotation.
+            LabelOrientation = IsStackedLabels ? eTextOrientation.Vertical : orientation;
 
             if (Rectangle == null)
             {
@@ -464,7 +465,8 @@ namespace EPPlusImageRenderer.Svg
                             }
                             break;
                         case eTextOrientation.Vertical:
-                            var verticalHeight = height + shaper.Shape(s[s.Length - 1]??"").GetWidthInPoints(fontSize);
+                            var lastLevel = s[s.Length - 1] ?? "";
+                            var verticalHeight = height + (IsStackedLabels ? GetStackedHeight(lastLevel, lineHeight) : shaper.Shape(lastLevel).GetWidthInPoints(fontSize));
                             if (verticalHeight > highest)
                             {
                                 highest = verticalHeight;
@@ -506,7 +508,7 @@ namespace EPPlusImageRenderer.Svg
                     }
                     break;
                 case eTextOrientation.Vertical:
-                    var verticalHeight = shaper.Shape(s).GetWidthInPoints(fontSize);
+                    var verticalHeight = IsStackedLabels ? GetStackedHeight(s, lineHeight) : shaper.Shape(s).GetWidthInPoints(fontSize);
                     if (verticalHeight > highest)
                     {
                         highest = verticalHeight;
@@ -1073,6 +1075,7 @@ namespace EPPlusImageRenderer.Svg
 
                 var tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, availableTextLength, maxHeight + TopMargin + BottomMargin);
                 tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                tb.Stacked = IsStackedLabels;
 
 
                 var p = Axis.TextBody.Paragraphs.FirstOrDefault();
@@ -1133,7 +1136,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
                     tb.AlignTopWithYPos();
-                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90))
+                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90) && tb.Stacked == false)
                     {
                         tb.AlignLeftWithXPos();
                     }
@@ -1141,7 +1144,8 @@ namespace EPPlusImageRenderer.Svg
                 
                 //Vertical category axis: centre on the category using the real height. GetAxisItemTop only knows one line,
                 //so wrapped labels (long bar-chart categories) would otherwise hang below the middle of their slot.
-                if (Axis.IsVertical && IsCatAx() && tb.InnerRotation == 0)
+                //Rotated labels too: tb.Height is the rotated bounding box, which AlignTopWithYPos has put at tb.Top.
+                if (Axis.IsVertical && IsCatAx())
                 {
                     tb.Top = ticMarkY + height / 2 - tb.Height / 2;
                 }
@@ -1151,6 +1155,21 @@ namespace EPPlusImageRenderer.Svg
                 if (Axis.IsVertical == false && tb.InnerRotation == 0)
                 {
                     tb.Top = LabelsAbove ? Rectangle.Height - GetLabelGap() - tb.Height : GetLabelGap();
+                }
+
+                //Stacked labels are not rotated, centre the column of characters on the tick mark (or the slot for category axes with Between).
+                if (tb.Stacked)
+                {
+                    if (Axis.IsVertical)
+                    {
+                        var centreY = IsCatAx() ? ticMarkY + height / 2 : ticMarkY;
+                        tb.Top = centreY - tb.Height / 2;
+                    }
+                    else
+                    {
+                        var anchorX = (IsCatAx() && IsDateAutoAxis == false && IsCrossBetween()) ? xPosToMiddle : xPosStart;
+                        tb.Left = anchorX - tb.Width / 2;
+                    }
                 }
 
                 ApplyDefaultLabelColor(tb);
@@ -1639,6 +1658,7 @@ namespace EPPlusImageRenderer.Svg
                 case eTextOrientation.Diagonal:
                     return rot == 0 ? -45 : rot;
                 case eTextOrientation.Vertical:
+                    if (IsStackedLabels) return 0;   //Each character is upright, see TextContainer.Stacked.
                     return Axis.TextBody?.VerticalText == eTextVerticalType.EastAsianVertical ? 90 : -90;
                 case eTextOrientation.Custom:
                     return rot;
@@ -1647,6 +1667,40 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+        /// <summary>
+        /// True when the labels are drawn as stacked text, each character upright on a line of its own.
+        /// Excel does this for wordArtVert/wordArtVertRtl and, for the label text seen in Excel output, for eaVert as well.
+        /// </summary>
+        private bool IsStackedLabels
+        {
+            get
+            {
+                return IsStackedLabelText(Axis.TextBody);
+            }
+        }
+        /// <summary>
+        /// True when labels with this text body are drawn stacked. See <see cref="IsStackedLabels"/>.
+        /// </summary>
+        internal static bool IsStackedLabelText(ExcelTextBody tb)
+        {
+            if (tb == null) return false;
+            return tb.IsStackedText || tb.VerticalText == eTextVerticalType.EastAsianVertical;
+        }
+        /// <summary>
+        /// Height of a stacked label in points: one line per character. Line breaks are not drawn.
+        /// </summary>
+        internal static double GetStackedHeight(string s, double lineHeight)
+        {
+            if (string.IsNullOrEmpty(s)) return 0D;
+            var chars = 0;
+            var e = System.Globalization.StringInfo.GetTextElementEnumerator(s);
+            while (e.MoveNext())
+            {
+                var c = s[e.ElementIndex];
+                if (c != '\r' && c != '\n') chars++;
+            }
+            return chars * lineHeight;
+        }
         /// <summary>
         /// Gap between the axis line and the labels. Category and date axes scale it by lblOffset (100 = default).
         /// </summary>

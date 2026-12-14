@@ -139,6 +139,42 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             if (sin < 1e-6) return bboxWidth;
             return Math.Min(textHeight / sin, bboxWidth);
         }
+        /// <summary>
+        /// Space along a vertical axis that the largest label needs when the labels are rotated or stacked.
+        /// Returns 0 for horizontal labels, which keep the one-line rule.
+        /// </summary>
+        /// <param name="labels">The unique category values</param>
+        /// <param name="shaper">The shaper for the axis font</param>
+        /// <param name="fontSize">The axis font size in points</param>
+        /// <param name="rotatedTextHeight">The text height used across the reading direction of a rotated label</param>
+        /// <param name="lineHeight">The line height, used per character for stacked labels</param>
+        /// <param name="options">The axis options</param>
+        private static double GetVerticalAxisFootprint(List<object> labels, ITextShaper shaper, float fontSize, double rotatedTextHeight, double lineHeight, AxisOptions options)
+        {
+            var tb = options.Axis.TextBody;
+            if (tb == null) return 0D;
+            var stacked = ChartAxisRenderer.IsStackedLabelText(tb);
+            var rot = tb.RotationAdjustedForTextVertical;
+            if (stacked == false && Math.Abs(Math.Sin(rot * Math.PI / 180D)) < 1e-6) return 0D;
+
+            var largest = 0D;
+            foreach (var v in labels)
+            {
+                var text = GetLabelText(v, options);
+                double footprint;
+                if (stacked)
+                {
+                    footprint = ChartAxisRenderer.GetStackedHeight(text, lineHeight);
+                }
+                else
+                {
+                    //Rotating by an extra 90° swaps sin and cos, giving the footprint along the vertical axis.
+                    footprint = GetRotatedFootprint(rot + 90, GetTextWidth(shaper, text, fontSize), rotatedTextHeight);
+                }
+                if (footprint > largest) largest = footprint;
+            }
+            return largest;
+        }
         internal static AxisScale CalculateVerticalAxisByHeight(ref List<object> values, ITextShaper shaper, float fontSize, AxisOptions options)
         {
             var plotAreaHeight = options.ChartSize.Height;
@@ -160,10 +196,23 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             var labelHasFill = options.Axis.Fill != null && options.Axis.Fill.Style != eFillStyle.NoFill;
             var labelHeight = labelHasFill ? textHeight : fontSize;
 
+            //Rotated or stacked labels need the height of their bounding box, not one line. Like rotated labels on a
+            //horizontal axis, Excel keeps the angle and skips labels until the widest one fits (e.g. every second month at 90°).
+            var margin = 0D;
+            if (options.IsMulti == false)
+            {
+                var footprint = GetVerticalAxisFootprint(uniqueValues, shaper, fontSize, labelHeight, textHeight, options);
+                if (footprint > labelHeight)
+                {
+                    labelHeight = footprint;
+                    margin = fontSize * 0.2;
+                }
+            }
+
             //tickLblSkip (LockedInterval) wins; otherwise grow until the labels fit.
             int interval = options.LockedInterval.HasValue ? Math.Max(1, (int)options.LockedInterval.Value) : 1;
             while (options.LockedInterval.HasValue == false && CanGrowInterval(interval, plotAreaHeight) &&
-                   FitAsVerticalDiagonalText(displayValues.Count, interval, labelHeight, 0D, plotAreaHeight) == false)
+                   FitAsVerticalDiagonalText(displayValues.Count, interval, labelHeight, margin, plotAreaHeight) == false)
             {
                 interval++;
             }

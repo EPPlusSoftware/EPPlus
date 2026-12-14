@@ -318,6 +318,24 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
         }
 
         /// <summary>
+        /// Lays out the text stacked: one character (grapheme cluster) per line, each upright.
+        /// Used for stacked vertical text (vert="wordArtVert" etc.). Line breaks in the text are skipped.
+        /// </summary>
+        /// <returns>One line per character</returns>
+        public TextLineCollection WrapStacked()
+        {
+            if (InputFragments == null || InputFragments.Count <= 0)
+            {
+                return new TextLineCollection();
+            }
+            var inputRt = InputFragments[0];
+            var shaper = _engine.GetMeasurementShaper(inputRt.RichTextOptions.Family, inputRt.RichTextOptions.SubFamily);
+            var layoutEngine = new TextLayoutEngine(_engine, shaper);
+            WrappedLineCollection = layoutEngine.BuildVerticalLineCollection(InputFragments);
+            return WrappedLineCollection;
+        }
+
+        /// <summary>
         /// This returns the first letter with input 0,0
         /// The first two with 0,1 etc.
         /// </summary>

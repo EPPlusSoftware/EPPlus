@@ -271,6 +271,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
             _layoutSystem = new LayoutSystem(RenderContext.FontEngine, _textFragments);
             _layoutSystem.AdditionalWrappingChars = _additionalWrappingChars;
 
+            if (ParentTextBody != null && ParentTextBody.Stacked)
+            {
+                //Stacked text has one character per line, the width does not matter.
+                return _layoutSystem.WrapStacked();
+            }
+
             //if (fragments == null && _layoutSystem == null)
             //{
             //    _layoutSystem = new LayoutSystem(_textFragments);
@@ -516,6 +522,18 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
         {
             ImportLinesAndTextRunsBase(text);
             ImportStyles();
+        }
+
+        /// <summary>
+        /// Wraps the text again and regenerates the text runs, e.g. after the parent text body has switched to stacked text.
+        /// </summary>
+        public void Relayout()
+        {
+            WrapTextFragmentsAndGenerateTextRuns();
+            if (Runs.Count != 0)
+            {
+                ImportStyles();
+            }
         }
 
         protected abstract TextRunRenderItem CreateTextRun(BoundingBox parent, string displayText, int origRtIdx);

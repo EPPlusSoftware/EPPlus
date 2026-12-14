@@ -72,6 +72,11 @@ namespace EPPlus.DrawingRenderer.RenderItems
         public double RightMargin { get; set; }
         public double LeftMargin { get; set; }
         /// <summary>
+        /// Stacked vertical text. Each character is placed upright on a line of its own.
+        /// Must be set before paragraphs are added, or use <see cref="Textbox.TextContainer.Stacked"/> which re-lays out existing paragraphs.
+        /// </summary>
+        public bool Stacked { get; set; }
+        /// <summary>
         /// Default to black if unset
         /// </summary>
         public string FontColorString { get; set; }
