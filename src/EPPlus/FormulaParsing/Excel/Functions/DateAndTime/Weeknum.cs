@@ -61,6 +61,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
                     case 16:
                         startDay = DayOfWeek.Saturday;
                         break;
+                    case 17:
+                        startDay = DayOfWeek.Sunday;
+                        break;
+                    case 21:
+                        //ISO 8601 week numbering (System 2).
+                        return CreateResult(IsoWeekNum.WeekNumber(date), DataType.Integer);
                     default:
                         // Not supported 
                         return CreateResult(eErrorType.Num);
