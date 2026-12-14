@@ -84,7 +84,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             }
             //A string with only digits and number separators, that is not a valid number, is not a date unless it contains the date separator, for example "1.2.3" in en-US.
             var dateSeparator = _cultureInfo.DateTimeFormat.DateSeparator;
-            if (Regex.IsMatch(val, $"^[\\d\\s{Regex.Escape(_decimalSeparator)}{Regex.Escape(_groupSeparator)}]+$") && (string.IsNullOrEmpty(dateSeparator) || !val.Contains(dateSeparator)))
+            if (IsOnlyDigitsAndNumberSeparators(val) && (string.IsNullOrEmpty(dateSeparator) || !val.Contains(dateSeparator)))
             {
                 return CreateResult(ExcelErrorValue.Create(eErrorType.Value), DataType.ExcelError);
             }
@@ -103,6 +103,41 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                 return dateResult;
             }
             return CreateResult(ExcelErrorValue.Create(eErrorType.Value), DataType.ExcelError);
+        }
+
+        /// <summary>
+        /// Returns true if the value is not empty and contains only digits, white space and the culture's decimal and group separators.
+        /// </summary>
+        private bool IsOnlyDigitsAndNumberSeparators(string val)
+        {
+            if (val.Length == 0) return false;
+            var i = 0;
+            while (i < val.Length)
+            {
+                var c = val[i];
+                if (char.IsDigit(c) || char.IsWhiteSpace(c))
+                {
+                    i++;
+                }
+                else if (IsSeparatorAt(val, i, _decimalSeparator))
+                {
+                    i += _decimalSeparator.Length;
+                }
+                else if (IsSeparatorAt(val, i, _groupSeparator))
+                {
+                    i += _groupSeparator.Length;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool IsSeparatorAt(string val, int index, string separator)
+        {
+            return !string.IsNullOrEmpty(separator) && string.CompareOrdinal(val, index, separator, 0, separator.Length) == 0;
         }
     }
 }
