@@ -34,6 +34,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             return pdf;
         }
 
+        /// <summary>
+        /// The right-tailed Student's t-distribution, P(T &gt; x). It is calculated directly instead of as 1 - CDF,
+        /// so small probabilities keep their precision.
+        /// </summary>
+        public static double RightTailedDistribution(double x, double degreesOfFreedom)
+        {
+            return CumulativeDistributionFunction(-x, degreesOfFreedom);
+        }
+
         public static double CumulativeDistributionFunction(double x, double degreesOfFreedom)
         {
 
