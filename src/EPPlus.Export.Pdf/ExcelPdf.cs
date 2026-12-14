@@ -601,7 +601,14 @@ namespace EPPlus.Export.Pdf
             treeRoot.ParentTreeNextKey = structParents;
 
             catalog.StructTreeRootObjectNumber = treeRoot.objectNumber;
-            catalog.Lang = "en-US";   // TODO: expose as a PdfExportSettings.Language option
+            if (!string.IsNullOrEmpty(_documentSettings.Language))
+            {
+                catalog.Lang = _documentSettings.Language;
+            }
+            else if (_documentSettings.ArchiveFormat.IsLevelA())
+            {
+                catalog.Lang = "en-US";
+            }
         }
 
         //Creates the Pdf document and writes it to a file.

@@ -23,7 +23,8 @@ namespace EPPlusTest.PDF
             var wb = p.Workbook;
             var pdfsettings = new PdfExportSettings
             {
-                ArchiveFormat = PdfArchiveFormat.PdfA2a
+                ArchiveFormat = PdfArchiveFormat.PdfA2a,
+                Language = "sv-SE"
             };
             var path = _pdfPath + "ArchivedPdfA2a.pdf";
             wb.SaveAsPdf(path, pdfsettings);

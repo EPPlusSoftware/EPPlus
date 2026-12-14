@@ -83,5 +83,12 @@ namespace OfficeOpenXml.Export.PdfExport
         /// export starts is used. Set it to produce a deterministic, reproducible timestamp.
         /// </summary>
         public DateTime? ExportDate { get; set; }
+
+        /// <summary>
+        /// The document's natural language as a BCP 47 tag (e.g. "en-US", "sv-SE"), written to the
+        /// PDF's /Lang entry. Used for accessibility and required for PDF/A level A (2a/3a), where it
+        /// defaults to "en-US" when not set. When null or empty it is omitted for non-level-A exports.
+        /// </summary>
+        public string Language { get; set; }
     }
 }
