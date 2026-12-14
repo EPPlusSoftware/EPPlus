@@ -939,6 +939,14 @@ namespace OfficeOpenXml.Utils.TypeConversion
             {
                 return Convert.ToInt32(obj);
             }
+            else if (roundingMethod == RoundingMethod.Truncate)
+            {
+                if (objType == typeof(decimal))
+                {
+                    return Convert.ToInt32(Math.Truncate((decimal)obj));
+                }
+                return Convert.ToInt32(Math.Truncate(Convert.ToDouble(obj)));
+            }
             else if (objType == typeof(double))
             {
                 return Convert.ToInt32(Math.Floor((double)obj));

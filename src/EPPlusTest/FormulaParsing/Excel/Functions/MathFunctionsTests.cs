@@ -714,6 +714,37 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void SumMinMaxShouldReturnValueErrorForNonNumericTextArguments()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = "a";
+                sheet.Cells["B2"].Value = 3d;
+                sheet.Cells["A1"].Formula = "SUM(\"a\",1)";
+                sheet.Cells["A2"].Formula = "MIN(\"a\")";
+                sheet.Cells["A3"].Formula = "MAX(\"a\",1)";
+                sheet.Cells["A4"].Formula = "SUM(\"2\",1)";
+                sheet.Cells["A5"].Formula = "MIN(\"2\",5)";
+                sheet.Cells["A6"].Formula = "MAX(\"7\",5)";
+                sheet.Cells["A7"].Formula = "SUM(B1,1)";
+                sheet.Cells["A8"].Formula = "MIN(B1:B2)";
+                sheet.Cells["A9"].Formula = "MAX(B1,2)";
+                sheet.Calculate();
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A1"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A2"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A3"].Value);
+                Assert.AreEqual(3d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(2d, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+                Assert.AreEqual(7d, System.Convert.ToDouble(sheet.Cells["A6"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A7"].Value), 0);
+                Assert.AreEqual(3d, System.Convert.ToDouble(sheet.Cells["A8"].Value), 0);
+                Assert.AreEqual(2d, System.Convert.ToDouble(sheet.Cells["A9"].Value), 0);
+            }
+        }
+
+        [TestMethod]
         public void MinShouldCalculateCorrectResult()
         {
             var func = new Min();

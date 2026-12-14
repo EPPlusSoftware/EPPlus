@@ -190,6 +190,23 @@ namespace EPPlusTest.Excel.Functions.Text
         }
 
         [TestMethod]
+        public void TextFunctionsShouldTruncateDecimalArguments()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "LEFT(\"Hello\",2.9)";
+                sheet.Cells["A2"].Formula = "REPT(\"X\",3.5)";
+                sheet.Cells["A3"].Formula = "MID(\"Hello\",1.9,2.9)";
+                sheet.Calculate();
+                Assert.AreEqual("He", sheet.Cells["A1"].Value);
+                Assert.AreEqual("XXX", sheet.Cells["A2"].Value);
+                Assert.AreEqual("He", sheet.Cells["A3"].Value);
+            }
+        }
+
+        [TestMethod]
         public void ExactShouldReturnFalseWhenTwoEqualStringsWithDifferentCase()
         {
             var func = new Exact();
