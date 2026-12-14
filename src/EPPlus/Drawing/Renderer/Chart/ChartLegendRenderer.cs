@@ -395,7 +395,9 @@ namespace EPPlusImageRenderer.Svg
                     rect.Left = (ChartRenderer.ChartArea.Rectangle.Width - rect.Width) / 2;
                     if (l.Position == eLegendPosition.Top)
                     {                        
-                        rect.Top = ChartRenderer.Title?.Rectangle.Bottom ?? 0D + MarginHeight;
+                        //Below the title: its top margin (8) + its height + a gap (8), as for the top-right legend.
+                        //(Title?.Rectangle.Bottom ?? 0D + MarginHeight never added the margin, as ?? binds weaker than +.)
+                        rect.Top = ChartRenderer.Title == null ? MarginHeight : ChartRenderer.Title.Rectangle.Height + 8 + 8;
                     }
                     else
                     {
