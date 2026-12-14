@@ -1,10 +1,18 @@
-﻿using EPPlus.Export.Pdf.Tests;
-using EPPlus.Graphics.Primitives;
-using OfficeOpenXml;
+﻿/*************************************************************************************************
+  Required Notice: Copyright (C) EPPlus Software AB. 
+  This software is licensed under PolyForm Noncommercial License 1.0.0 
+  and may only be used for noncommercial purposes 
+  https://polyformproject.org/licenses/noncommercial/1.0.0/
+
+  A commercial license to use this software can be purchased at https://epplussoftware.com
+ *************************************************************************************************
+  Date               Author                       Change
+ *************************************************************************************************
+  27/11/2025         EPPlus Software AB           EPPlus 9
+ *************************************************************************************************/
+using EPPlus.Export.Pdf.Tests;
 using OfficeOpenXml.Export.PdfExport;
 using OfficeOpenXml.Export.PdfExport.Settings;
-using System;
-using System.IO;
 using System.Text;
 
 namespace EPPlusTest.PDF
@@ -89,7 +97,7 @@ namespace EPPlusTest.PDF
             var wb = p.Workbook;
             var pdfsettings = new PdfExportSettings
             {
-                ArchiveFormat = PdfArchiveFormat.PdfA2u
+                ArchiveFormat = PdfArchiveFormat.PdfA3u
             };
             var path = _pdfPath + "ArchivedPdfA3u.pdf";
             wb.SaveAsPdf(path, pdfsettings);
@@ -150,6 +158,9 @@ namespace EPPlusTest.PDF
             Assert.IsFalse(s.Contains("/Type /Metadata"), "Non-archival export must not contain an XMP metadata stream.");
             Assert.IsFalse(s.Contains("/OutputIntent"), "Non-archival export must not contain an OutputIntent.");
             Assert.IsFalse(s.Contains("/ID [ <"), "Non-archival export must not contain a trailer /ID.");
+            Assert.IsFalse(s.Contains("/StructTreeRoot"), "Non-archival export must not contain a structure tree.");
+            Assert.IsFalse(s.Contains("/MarkInfo"), "Non-archival export must not be marked as tagged.");
+            Assert.IsFalse(s.Contains("/Lang ("), "Non-archival export must not emit /Lang.");
         }
 
         // Header is "%PDF-1.7\n" then "%" followed by four bytes >= 0x80.
@@ -172,6 +183,56 @@ namespace EPPlusTest.PDF
             StringAssert.Contains(s, "pdfaid:conformance>B", "PDF/A-3b must declare conformance = B.");
             // Everything else is identical to 2b, so the structural checks already cover it.
             StringAssert.Contains(s, "/S /GTS_PDFA1", "OutputIntent must still be present for 3b.");
+        }
+
+        [TestMethod]
+        public void PdfA2a_Export_IsTaggedWithStructureTree()
+        {
+            var s = AsLatin1(Export(new PdfExportSettings { ArchiveFormat = PdfArchiveFormat.PdfA2a }));
+
+            StringAssert.Contains(s, "pdfaid:part>2", "PDF/A-2a must declare pdfaid:part = 2.");
+            StringAssert.Contains(s, "pdfaid:conformance>A", "PDF/A-2a must declare conformance = A.");
+
+            // Catalog wiring for a tagged document
+            StringAssert.Contains(s, "/StructTreeRoot ", "Catalog must reference the structure tree root.");
+            StringAssert.Contains(s, "/MarkInfo << /Marked true >>", "Catalog must mark the document as tagged.");
+
+            // No user language supplied -> en-US default at level A
+            StringAssert.Contains(s, "/Lang (en-US)", "Level A must emit a default /Lang of en-US.");
+
+            // Output intent is still required at level A
+            StringAssert.Contains(s, "/S /GTS_PDFA1", "OutputIntent must still be present at level A.");
+        }
+
+        [TestMethod]
+        public void PdfA2a_Export_UsesUserLanguage()
+        {
+            var s = AsLatin1(Export(new PdfExportSettings
+            {
+                ArchiveFormat = PdfArchiveFormat.PdfA2a,
+                Language = "sv-SE"
+            }));
+            StringAssert.Contains(s, "/Lang (sv-SE)", "User-supplied language must win over the en-US default.");
+            Assert.IsFalse(s.Contains("/Lang (en-US)"), "Default language must not also be emitted.");
+        }
+
+        [TestMethod]
+        public void PdfA3a_Export_HasPart3TaggedIdentification()
+        {
+            var s = AsLatin1(Export(new PdfExportSettings { ArchiveFormat = PdfArchiveFormat.PdfA3a }));
+            StringAssert.Contains(s, "pdfaid:part>3", "PDF/A-3a must declare pdfaid:part = 3.");
+            StringAssert.Contains(s, "pdfaid:conformance>A", "PDF/A-3a must declare conformance = A.");
+            StringAssert.Contains(s, "/StructTreeRoot ", "PDF/A-3a must be tagged.");
+        }
+
+        [TestMethod]
+        public void PdfA2u_Export_HasUnicodeConformance()
+        {
+            var s = AsLatin1(Export(new PdfExportSettings { ArchiveFormat = PdfArchiveFormat.PdfA2u }));
+            StringAssert.Contains(s, "pdfaid:part>2", "PDF/A-2u must declare pdfaid:part = 2.");
+            StringAssert.Contains(s, "pdfaid:conformance>U", "PDF/A-2u must declare conformance = U.");
+            StringAssert.Contains(s, "/ToUnicode ", "Embedded font must carry a ToUnicode CMap.");
+            Assert.IsFalse(s.Contains("/StructTreeRoot"), "Level U is not tagged and must have no structure tree.");
         }
     }
 }
