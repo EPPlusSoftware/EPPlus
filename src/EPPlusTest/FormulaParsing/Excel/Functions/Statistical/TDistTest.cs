@@ -154,5 +154,24 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 Assert.AreEqual(0.981125224, result);
             }
         }
+
+        [TestMethod]
+        public void TDistLegacyShouldReturnRightOrTwoTailedProbability()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "TDIST(1.959999998,60,2)";
+                sheet.Cells["A2"].Formula = "TDIST(1.959999998,60,1)";
+                sheet.Cells["A3"].Formula = "TDIST(1,60,3)";
+                sheet.Cells["A4"].Formula = "TDIST(-1,60,1)";
+                sheet.Calculate();
+                Assert.AreEqual(0.054644930, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-8);
+                Assert.AreEqual(0.027322465, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-8);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A3"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A4"].Value);
+            }
+        }
     }
 }
