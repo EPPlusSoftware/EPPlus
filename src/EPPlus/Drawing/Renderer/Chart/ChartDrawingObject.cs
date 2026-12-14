@@ -34,7 +34,7 @@ namespace EPPlusImageRenderer.Svg
 {
     internal abstract class  ChartDrawingObjectWithBackground : ChartDrawingObject
     {
-        RichTextFormatDrawing ShapeDefaultFont;
+        internal RichTextFormatDrawing ShapeDefaultFont;
 
         protected ChartDrawingObjectWithBackground(ChartRenderer chart) : base(chart)
         {
