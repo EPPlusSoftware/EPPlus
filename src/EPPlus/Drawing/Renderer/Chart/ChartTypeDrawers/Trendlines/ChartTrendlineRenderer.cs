@@ -240,13 +240,10 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 DataLabel.Left = 0;
             }
 
-            if (DataLabel.Top - DataLabel.Height / 2 > ChartRenderer.Bounds.Bottom)
+            //Excel places the label with its top edge at the end point of the trendline (the label hangs below the end point).
+            if (DataLabel.Top + DataLabel.Height > ChartRenderer.Bounds.Bottom)
             {
-                DataLabel.Top = ChartRenderer.Bounds.Bottom - DataLabel.Height / 2;
-            }
-            else
-            {
-                DataLabel.Top -= DataLabel.Height / 2;
+                DataLabel.Top = ChartRenderer.Bounds.Bottom - DataLabel.Height;
             }
 
             if (DataLabel.Top < 0)

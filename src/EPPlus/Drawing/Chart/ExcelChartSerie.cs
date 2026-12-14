@@ -107,9 +107,10 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             if (string.IsNullOrEmpty(address) == false)
             {
-                if (ExcelCellBase.IsValidAddress(address))
+                var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
+                if (ExcelCellBase.IsValidAddress(unwrapped))
                 {
-                    var addressBase = new ExcelAddressBase(address);
+                    var addressBase = new ExcelAddressBase(unwrapped);
                     if (address != null && affectedRange.Collide(addressBase) != ExcelAddressBase.eAddressCollision.No)
                     {
                         if (insertType == eShiftTypeDelete.Left)
@@ -128,7 +129,7 @@ namespace OfficeOpenXml.Drawing.Chart
                     }
                     else
                     {
-                        return addressBase.FullAddress;
+                        return ToChartFormula(addressBase);
                     }
                 }
             }
@@ -140,9 +141,10 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             if(string.IsNullOrEmpty(address) == false)
             {
-                if (ExcelCellBase.IsValidAddress(address))
+                var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
+                if (ExcelCellBase.IsValidAddress(unwrapped))
                 {
-                    var addressBase = new ExcelAddressBase(address);
+                    var addressBase = new ExcelAddressBase(unwrapped);
                     if (address != null && affectedRange.Collide(addressBase) != ExcelAddressBase.eAddressCollision.No)
                     {
                         if(insertType == eShiftTypeInsert.Right)
@@ -154,7 +156,7 @@ namespace OfficeOpenXml.Drawing.Chart
                             addressBase = addressBase.AddRow(from, numToAdd);
                         }
                     }
-                    return addressBase.FullAddress;
+                    return ToChartFormula(addressBase);
                 }
             }
             return address;
@@ -245,14 +247,36 @@ namespace OfficeOpenXml.Drawing.Chart
         internal abstract void SetID(string id);
         internal string ToFullAddress(string value)
         {
-            if (ExcelCellBase.IsValidAddress(value))
+            if (string.IsNullOrEmpty(value)) return value;
+            var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(value.Trim());
+            if (ExcelCellBase.IsValidAddress(unwrapped))
             {
-                return ExcelCellBase.GetFullAddress(_chart.WorkSheet.Name, value);
+                var address = new ExcelAddressBase(unwrapped);
+                if (address.Addresses != null && address.Addresses.Count > 1)
+                {
+                    return ToChartFormula(address);
+                }
+                return ExcelCellBase.GetFullAddress(_chart.WorkSheet.Name, unwrapped);
             }
             else
             {
                 return value;
             }
+        }
+
+        /// <summary>
+        /// Returns the address as a chart series formula.
+        /// A series with more than one area is a union, which Excel writes in parentheses, for example (Sheet1!$B$2,Sheet1!$B$9).
+        /// Areas without a worksheet get the worksheet of the chart.
+        /// </summary>
+        internal string ToChartFormula(ExcelAddressBase address)
+        {
+            if (address.Addresses != null && address.Addresses.Count > 1)
+            {
+                var parts = address.Addresses.Select(x => string.IsNullOrEmpty(x.WorkSheetName) ? ExcelCellBase.GetFullAddress(_chart.WorkSheet.Name, x.LocalAddress) : x.FullAddress);
+                return "(" + string.Join(",", parts) + ")";
+            }
+            return address.FullAddress;
         }
 
         internal string GetHeaderText(int index)

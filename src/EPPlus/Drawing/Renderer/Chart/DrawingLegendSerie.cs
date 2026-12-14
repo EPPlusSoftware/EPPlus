@@ -22,6 +22,67 @@ namespace EPPlusImageRenderer.Svg
     {
         internal DrawingTextBody Textbox { get; set; }
 
+        /// <summary>
+        /// The vertical center of the legend key. A line key is positioned by its center, a rectangle by its top.
+        /// </summary>
+        internal double GetIconCenterY()
+        {
+            if (SeriesIcon is LineRenderItem line)
+            {
+                return line.Y1;
+            }
+            if (SeriesIcon is RectRenderItem rect)
+            {
+                return rect.Top + rect.Height / 2;
+            }
+            return SeriesIcon.Top;
+        }
+
+        /// <summary>
+        /// The right edge of the legend entry text.
+        /// </summary>
+        internal double TextRight => Textbox.Left + Textbox.Width;
+
+        /// <summary>
+        /// Moves the whole entry (key, marker and text) when it is rendered. Used for legends with a manual layout.
+        /// </summary>
+        internal double OffsetX { get; set; }
+        internal double OffsetY { get; set; }
+
+        /// <summary>
+        /// The bounds of the key and the text of the entry, in the coordinates of the legend.
+        /// </summary>
+        internal void GetEntryBounds(out double left, out double top, out double right, out double bottom)
+        {
+            left = top = double.MaxValue;
+            right = bottom = double.MinValue;
+            if (SeriesIcon is LineRenderItem line)
+            {
+                left = Math.Min(line.X1, line.X2);
+                right = Math.Max(line.X1, line.X2);
+                top = Math.Min(line.Y1, line.Y2);
+                bottom = Math.Max(line.Y1, line.Y2);
+            }
+            else if (SeriesIcon is RectRenderItem rect)
+            {
+                left = rect.Left;
+                top = rect.Top;
+                right = rect.Left + rect.Width;
+                bottom = rect.Top + rect.Height;
+            }
+            if (Textbox != null)
+            {
+                left = Math.Min(left, Textbox.Left);
+                top = Math.Min(top, Textbox.Top);
+                right = Math.Max(right, Textbox.Left + Textbox.Width);
+                bottom = Math.Max(bottom, Textbox.Top + Textbox.Height);
+            }
+            if (left == double.MaxValue)
+            {
+                left = top = right = bottom = 0;
+            }
+        }
+
         internal void GetIconTopLeft(out double top, out double left)
         {
             if (SeriesIcon is LineRenderItem line)

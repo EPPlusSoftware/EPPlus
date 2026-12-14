@@ -454,13 +454,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         else
                         {
                             var mi = markerItems[markerItems.Count - 1];
-                            mi.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dp.Marker.Fill, chartType.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, chartType.Series.Count) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints/6, chartType.Series.Count == 1));
+                            mi.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dp.Marker.Fill, chartType.StyleManager.Style?.DataPointMarker.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints/6, chartType.Series.Count == 1));
                             mi.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, dp.Marker.Border, chartType.StyleManager.Style?.DataPointMarker.BorderReference.Color, 
                                 serie.Border.Fill.Style != eFillStyle.NoFill, 
-                                ()=> ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, chartType.Series.Count) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints/6, true));
+                                ()=> ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints/6, true));
                         }
                     }
-                    lineDp.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, dp.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, chartType.Series.Count) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints / 6, chartType.Series.Count == 1), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
+                    lineDp.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, dp.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints / 6, chartType.Series.Count == 1), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
                     lineDp.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, dp.Effect);
                     dataPointOverrides.Add(lineDp);
                 }
@@ -489,7 +489,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     AddPathCommandWithNullHandling(linePath, coords, nullPos);
                 }
             }
-            linePath.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, chartType.Series.Count) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index, chartType.Series.Count() / 6, true), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
+            linePath.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index, chartType.Series.Count() / 6, true), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
             linePath.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, serie.Effect);
             linePath.Style.FillColor = "none";    //No fill for line
             linePath.Style.StrokeMiterLimit = 4;  //A much higher value of the miter limit, might cause the "spike" to get beyond the data point on the vertical scale..
@@ -590,7 +590,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
                 if(serie.Marker.Border.IsEmpty)
                 {
-                    ls.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, ChartRenderer.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartRenderer.Chart.Series.Count) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, index, _totalDataPoints / 6, false), 0.75d);
+                    ls.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, ChartRenderer.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, index, _totalDataPoints / 6, false), 0.75d);
                 }
             }
             markerItems.Add(ls);

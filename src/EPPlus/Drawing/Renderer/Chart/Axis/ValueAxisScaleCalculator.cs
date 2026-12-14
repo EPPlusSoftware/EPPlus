@@ -28,7 +28,7 @@ internal class ValueAxisScaleCalculator
     /// Calibrated against Excel with the ValueAxisScale workbook: 24 charts with 9pt labels allow 13.65 - 15.34pt,
     /// and 18pt labels accept 24.1pt (so 1.33 times the line height, 29pt, is too much).
     /// </summary>
-    private const double MinVerticalLabelSpacing = 14.5;
+    internal const double MinVerticalLabelSpacing = 14.5;
 
     /// <param name="dataMin">The data minimum.</param>
     /// <param name="dataMax">The data maximum.</param>
@@ -230,11 +230,12 @@ internal class ValueAxisScaleCalculator
     }
 
     /// <summary>
-    /// The width of the widest label shown with the given unit, formatted with the axis number format.
+    /// The width of the widest label shown with the given unit, formatted as General.
+    /// Excel ignores the axis number format when it picks the unit: a date, accounting or other longer format gives the same unit as General, even if the labels overlap.
     /// </summary>
     private static double GetWidestLabel(double axisMin, double axisMax, double unit, ITextShaper shaper, float fontSize, AxisOptions axisOptions)
     {
-        var nf = axisOptions.Axis?.FormatTranslator ?? new ExcelFormatTranslator(ExcelNumberFormat.GetFromBuildInFromID(0), 0);
+        var nf = new ExcelFormatTranslator(ExcelNumberFormat.GetFromBuildInFromID(0), 0);
         double displayUnit = axisOptions.Axis?.DisplayUnit ?? 0D;
         var first = axisMin == 0 ? 0 : Math.Floor(axisMin / unit) * unit;
         var last = axisMax == 0 ? 0 : Math.Ceiling(axisMax / unit) * unit;

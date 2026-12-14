@@ -97,6 +97,7 @@ namespace EPPlusImageRenderer.Svg
             double entryWidth, entryHeight;
 
             Rectangle = GetLegendRectangleAndEntrySize(l, out entryWidth, out entryHeight);
+            LayoutRectangle = Rectangle;
 
             if (l.Layout.HasLayout) //Manual layout will override the position and size of legend, but not the entry size which is used for calculating the position of legend entries.
             {
@@ -108,6 +109,103 @@ namespace EPPlusImageRenderer.Svg
             
             var pSls = SetLegendSeries(entryWidth, entryHeight);
             SetLegendTrendlines(entryWidth, entryHeight, pSls);
+            if (l.Layout.HasLayout == false)
+            {
+                RemoveOverflowingEntries();
+                FitHorizontalLegend(entryHeight);
+            }
+            else
+            {
+                LayoutManualLegend();
+            }
+        }
+
+        /// <summary>
+        /// Entries in a top or bottom legend are as wide as their own key and text,
+        /// so the legend is resized to the entries and centered again.
+        /// Pie legends are laid out by <see cref="LegendIconRenderer.SetPieLegend"/>.
+        /// </summary>
+        /// <summary>
+        /// A legend with a manual layout has a fixed size. Excel fills it like a grid from the top left:
+        /// as many entries per row as fit the width, all columns equally wide, and the rows spread evenly over the height
+        /// with each entry centered vertically in its row.
+        /// </summary>
+        private void LayoutManualLegend()
+        {
+            var entries = SeriesIcon.Where(x => x != null && (x.SeriesIcon != null || x.Textbox != null)).ToList();
+            if (entries.Count == 0) return;
+
+            var widest = 0D;
+            foreach (var e in entries)
+            {
+                e.GetEntryBounds(out double left, out _, out double right, out _);
+                widest = Math.Max(widest, right - left);
+            }
+            if (widest <= 0) return;
+
+            var width = Rectangle.Width;
+            var height = Rectangle.Height;
+            var available = width - LeftMargin - RightMargin;
+            var cols = (int)Math.Floor((available + MarginItemsWidth) / (widest + MarginItemsWidth));
+            cols = Math.Max(1, Math.Min(cols, entries.Count));
+            var rows = (int)Math.Ceiling(entries.Count / (double)cols);
+            var colWidth = width / cols;
+            var rowHeight = height / rows;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                e.GetEntryBounds(out double left, out double top, out _, out double bottom);
+                var col = i % cols;
+                var row = i / cols;
+                e.OffsetX = col * colWidth + LeftMargin - left;
+                e.OffsetY = (row + 0.5) * rowHeight - (top + bottom) / 2;
+            }
+        }
+
+        /// <summary>
+        /// A left or right legend is limited in height. Like Excel, entries that do not fit within the legend are not shown.
+        /// </summary>
+        private void RemoveOverflowingEntries()
+        {
+            if (Position != eLegendPosition.Left && Position != eLegendPosition.Right && Position != eLegendPosition.TopRight) return;
+
+            var maxBottom = Rectangle.Height - BottomMargin;
+            for (int i = SeriesIcon.Count - 1; i >= 0; i--)
+            {
+                var e = SeriesIcon[i];
+                if (e == null || (e.SeriesIcon == null && e.Textbox == null)) continue;
+                e.GetEntryBounds(out _, out _, out _, out double bottom);
+                if (bottom > maxBottom + 0.01)
+                {
+                    SeriesIcon.RemoveAt(i);
+                }
+            }
+        }
+
+        private void FitHorizontalLegend(double entryHeight)
+        {
+            if ((Position != eLegendPosition.Top && Position != eLegendPosition.Bottom) ||
+                SeriesIcon.Count == 0 ||
+                Chart.PlotArea.ChartTypes.Any(x => x.IsTypePieDoughnut()))
+            {
+                return;
+            }
+
+            var right = SeriesIcon.Where(x => x.Textbox != null).Select(x => x.TextRight).DefaultIfEmpty(0D).Max();
+            if (right <= 0) return;
+            Rectangle.Width = right + RightMargin;
+            Rectangle.Left = (ChartRenderer.ChartArea.Rectangle.Width - Rectangle.Width) / 2;
+
+            var rows = SeriesIcon.Where(x => x.Textbox != null).Select(x => Math.Round(x.Textbox.Top, 2)).Distinct().Count();
+            if (rows > 1 || Rectangle.Height > entryHeight * 1.5 + 0.01)
+            {
+                Rectangle.Height = TopMargin + entryHeight + (rows - 1) * entryHeight * 1.25 + BottomMargin;
+                if (Position == eLegendPosition.Bottom)
+                {
+                    Rectangle.Top = ChartRenderer.ChartArea.Rectangle.Height - Rectangle.Height - BottomMargin - TopMargin;
+                }
+            }
         }
 
         private RectRenderItem GetLegendRectangleAndEntrySize(ExcelChartLegend l, out double entryWidth, out double entryHeight)
@@ -173,7 +271,7 @@ namespace EPPlusImageRenderer.Svg
                 //Uncertain of what scenario this is helpful for. Most bar and column charts don't appear to work this way even with a single series
                 //It IS the correct way for Pie charts and for a series with only a single point in it and no xSSeries so perhaps that?
                 //See EpplusTest.Export.SvgExport tests especially DtPt tests. //O
-                else if ((ct.IsTypeColumn() || ct.IsTypeBar()) && Chart.PlotArea.ChartTypes.Count == 1 && ct.Series.Count == 1 && Chart.VaryColors)
+                else if (IsLegendPerPoint())
                 {
                     var s = ct.Series[0];
                     var catSeries = s.XSeries;
@@ -425,13 +523,48 @@ namespace EPPlusImageRenderer.Svg
         }
 
 
+        /// <summary>
+        /// If the legend lists the series of a chart type in reverse order, so it matches how the series are drawn.
+        /// Bar charts are drawn bottom-up, so they are reversed unless the category axis is reversed.
+        /// Stacked columns and areas are stacked bottom-up, so a vertical legend (left or right) lists them top-down, starting with the last series, as in Excel.
+        /// </summary>
+        private static bool IsLegendOrderReversed(ExcelChart ct, eLegendPosition pos)
+        {
+            if (ct.IsTypeBar())
+            {
+                return ct.XAxis.Orientation == eAxisOrientation.MinMax;
+            }
+            if ((ct.IsTypeColumn() || ct.IsTypeArea()) && (ct.IsTypeStacked() || ct.IsTypePercentStacked()))
+            {
+                var isVerticalLegend = pos == eLegendPosition.Left || pos == eLegendPosition.Right || pos == eLegendPosition.TopRight;
+                return isVerticalLegend && (ct.YAxis == null || ct.YAxis.Orientation == eAxisOrientation.MinMax);
+            }
+            if (ct.IsTypeColumn())
+            {
+                return ct.XAxis.Orientation == eAxisOrientation.MaxMin;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A bar or column chart with a single series lists the categories in the legend instead of the series,
+        /// when it varies colors by point or when any data point has its own formatting (c:dPt).
+        /// </summary>
+        private bool IsLegendPerPoint()
+        {
+            if (Chart.PlotArea.ChartTypes.Count != 1) return false;
+            var ct = Chart.PlotArea.ChartTypes[0];
+            if ((ct.IsTypeBar() || ct.IsTypeColumn()) == false || ct.Series.Count != 1) return false;
+            return Chart.VaryColors || (ct.Series[0] is ExcelBarChartSerie bs && bs.DataPoints.Count > 0);
+        }
+
         internal DrawingLegendSerie SetLegendSeries(double entryWidth, double entryHeight)
         {
             int index;
             DrawingLegendSerie pSls = null;
             var pos = Chart.Legend.Position;
             var maxIconLength = GetMaxIconLength(Chart, entryHeight);
-            if ((Chart.IsTypeBar() || Chart.IsTypeColumn()) && Chart.PlotArea.ChartTypes.Count == 1 && Chart.PlotArea.ChartTypes[0].Series.Count == 1 && Chart.VaryColors)
+            if (IsLegendPerPoint())
             {
                 LegendIconRenderer.SetBarLegendSingle(ChartRenderer, this, entryWidth, entryHeight, maxIconLength);
             }
@@ -445,8 +578,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     int ix, end;
                     
-                    if ((ct.IsTypeBar() && ct.XAxis.Orientation==eAxisOrientation.MinMax) ||
-                        (ct.IsTypeColumn() && ct.XAxis.Orientation == eAxisOrientation.MaxMin))
+                    if (IsLegendOrderReversed(ct, pos))
                     {
                         ix = ct.Series.Count - 1;
                         end = -1;
@@ -651,11 +783,21 @@ namespace EPPlusImageRenderer.Svg
             groupItem.ChildObjects.Add(Rectangle);
             foreach(var s in SeriesIcon)
             {
-                if(s.SeriesIcon != null) s.SeriesIcon.Parent = groupItem;
-                if(s.MarkerBackground != null) s.MarkerBackground.Parent = groupItem;
-                if (s.MarkerIcon != null) s.MarkerIcon.Parent = groupItem;
+                var parent = groupItem;
+                if (s.OffsetX != 0 || s.OffsetY != 0)
+                {
+                    //The entry is moved by a group of its own, so the key, marker and text move together.
+                    parent = new GroupRenderItem(ChartRenderer.Bounds);
+                    parent.Name = "LegendEntry";
+                    parent.Left = s.OffsetX;
+                    parent.Top = s.OffsetY;
+                    parent.Parent = groupItem;
+                }
+                if(s.SeriesIcon != null) s.SeriesIcon.Parent = parent;
+                if(s.MarkerBackground != null) s.MarkerBackground.Parent = parent;
+                if (s.MarkerIcon != null) s.MarkerIcon.Parent = parent;
                 //renderItems.Add(s.Textbox);
-                if(s.Textbox != null) s.Textbox.Parent = groupItem;
+                if(s.Textbox != null) s.Textbox.Parent = parent;
             }
         }
         internal override Color? DefaultFillColor => Color.Transparent;
@@ -687,9 +829,15 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                return Rectangle.GlobalBottom;
+                return LayoutRectangle.GlobalBottom;
             }
         }
+
+        /// <summary>
+        /// The space the legend takes from the plot area. Excel reserves the space of the automatically sized legend at its position,
+        /// even if the legend has a manual layout that gives it another size and position. Without a manual layout this is the legend rectangle.
+        /// </summary>
+        internal RectRenderItem LayoutRectangle { get; private set; }
 
         public List<DrawingLegendSerie> SeriesIcon { get; } = new List<DrawingLegendSerie>();
 

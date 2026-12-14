@@ -114,7 +114,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var si = GetBarSeriesIcon(chart, ct, parent, bs, pSls, entryWidth, entryHeight, index, -1);
             sls.SeriesIcon = si;
 
-            var tbLeft = si.Left + maxIconLength + MarginIconText;
+            var tbLeft = si.Left + (IsHorizontalLegend(parent) ? si.Width : maxIconLength) + MarginIconText;
             var tbTop = si.Top - (entryHeight - si.Height) / 2;
             double tbWidth;
 
@@ -164,7 +164,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var si = GetLineSeriesIcon(chart, parent, ls, pSls, entryWidth, entryHeight, numSeries);
             sls.SeriesIcon = si;
 
-            var tbLeft = si.X1 + maxIconLength + MarginIconText;
+            var tbLeft = si.X1 + (IsHorizontalLegend(parent) ? si.X2 - si.X1 : maxIconLength) + MarginIconText;
             var tbTop = si.Y2 - entryHeight * 0.5;
             var tbWidth = parent.Rectangle.Width - tbLeft;
 
@@ -210,7 +210,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                         }
                         if (ls.Marker.Border.IsEmpty)
                         {
-                            sls.MarkerIcon.Style.SetDrawingPropertiesBorder(chart.Theme, ls.Border, chart.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, ls.Index, chart.Chart.Series.Count) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, index, s.NumberOfItems, numSeries == 1), 0.75d);
+                            sls.MarkerIcon.Style.SetDrawingPropertiesBorder(chart.Theme, ls.Border, chart.Chart.StyleManager.Style?.DataPointMarker.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, ls.Index, ChartDrawingObject.GetLegacySeriesCount(chart.Chart)) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, index, s.NumberOfItems, numSeries == 1), 0.75d);
                         }
                     }
                 }
@@ -408,11 +408,11 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var totalVariations = numSeries == 1 ? cStandardSerie.NumberOfItems : numSeries;
             totalVariations = totalVariations / 6;
 
-            line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, cStandardSerie.Index, numSeries) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, cStandardSerie.Index, totalVariations, numSeries == 1), ChartDrawingObject.GetLegacyLegendLineWidth((int)chart.Chart.Style));
+            line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, cStandardSerie.Index, ChartDrawingObject.GetLegacySeriesCount(chart.Chart)) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, cStandardSerie.Index, totalVariations, numSeries == 1), ChartDrawingObject.GetLegacyLegendLineWidth((int)chart.Chart.Style));
             double iconTop = 0, iconLeft = 0;
             pSls?.GetIconTopLeft(out iconTop, out iconLeft);
 
-            GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, iconTop, out double x, out double y);
+            GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, pSls?.GetIconCenterY() ?? 0D, out double x, out double y);
 
             line.X1 = x;
             line.X2 = x + LineLength;
@@ -432,7 +432,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             double iconTop = 0, iconLeft = 0;
             pSls?.GetIconTopLeft(out iconTop, out iconLeft);
 
-            GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, iconTop + (iconHeight / 2), out double x, out double y);
+            GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, pSls?.GetIconCenterY() ?? 0D, out double x, out double y);
 
             item.Style.LineCap = LineCap.Round;
             item.Left = x;
@@ -470,7 +470,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             double iconTop = 0, iconLeft = 0;
             pSls?.GetIconTopLeft(out iconTop, out iconLeft);
 
-            GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, iconTop, out double x, out double y);
+            GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, pSls?.GetIconCenterY() ?? 0D, out double x, out double y);
 
             line.X1 = x;
             line.Y1 = y;
@@ -533,13 +533,21 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             return c.IsTypeLine() ? LineLength : Math.Max(MinBarLength, highestText * 0.4);
         }
 
+        private static bool IsHorizontalLegend(ILegendKeyContainer parent)
+        {
+            return parent.Position == eLegendPosition.Top || parent.Position == eLegendPosition.Bottom;
+        }
+
         private static double GetItemPosition<T>(ChartRenderer chart, T parent, DrawingLegendSerie pSls, double entryWidth, double entryHeight, double iconLeft, double iconCenter, out double x, out double y) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
         {
             var topOffset = 0D;
             if (parent.Position == eLegendPosition.Top ||
                parent.Position == eLegendPosition.Bottom)
             {
-                if (pSls != null && iconLeft + entryWidth * 2 + parent.MarginItemsWidth + parent.RightMargin > parent.MaxWidth)
+                //Each entry is as wide as its own key and text, so the next entry starts after the text of the previous one.
+                //The width of this entry's text is not known yet, so the widest entry is used to decide if it wraps.
+                var nextLeft = pSls?.Textbox == null ? iconLeft + entryWidth + parent.MarginItemsWidth : pSls.TextRight + parent.MarginItemsWidth;
+                if (pSls != null && nextLeft + entryWidth + parent.RightMargin > parent.MaxWidth)
                 {
                     topOffset += entryHeight * 1.25;
                     x = parent.LeftMargin;
@@ -552,7 +560,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     }
                     else
                     {
-                        x = iconLeft + entryWidth + parent.MarginItemsWidth;
+                        x = nextLeft;
                     }
                 }
 

@@ -122,7 +122,7 @@ namespace EPPlusImageRenderer.Svg
             }
             if (Chart.Legend?.Position == eLegendPosition.Bottom && Chart.Legend.Overlay==false)
             {
-                vaHeight += ChartRenderer.Legend.Rectangle.Height + ChartRenderer.Legend.TopMargin;
+                vaHeight += ChartRenderer.Legend.LayoutRectangle.Height + ChartRenderer.Legend.TopMargin;
             }
             if(ChartRenderer.HasDataTable)
             {
@@ -135,7 +135,7 @@ namespace EPPlusImageRenderer.Svg
         {
             var lp = ChartRenderer.Chart.Legend?.Position;
             var right = ((lp == eLegendPosition.Right || lp == eLegendPosition.TopRight) && ChartRenderer.Legend != null && ChartRenderer.Legend.Overlay==false ?
-                        ChartRenderer.ChartArea.Rectangle.Width - ChartRenderer.Legend.Rectangle.Width - RightMargin :
+                        ChartRenderer.ChartArea.Rectangle.Width - ChartRenderer.Legend.LayoutRectangle.Width - RightMargin :
                         ChartRenderer.ChartArea.Rectangle.Width - RightMargin);
 
             //The left edge the plot area actually got (GetPlotAreaLeft): includes the legend, the left axes and the rotated-label overflow.
@@ -175,7 +175,7 @@ namespace EPPlusImageRenderer.Svg
             var legend = ChartRenderer.Chart.Legend;
             if (legend?.Position == eLegendPosition.Left && legend.Overlay == false)
             {
-                left += ChartRenderer.Legend.Rectangle.Width + ChartRenderer.Legend.RightMargin;
+                left += ChartRenderer.Legend.LayoutRectangle.Width + ChartRenderer.Legend.RightMargin;
             }
 
             left += GetVerticalAxesSpace(eActualAxisPosition.Left);
