@@ -55,7 +55,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             {
                 foreach (var attribute in attributes)
                 {
-                    _writer.Write($" {attribute.AttributeName}=\"{attribute.Value}\"");
+                    _writer.Write($" {attribute.AttributeName}=\"{HtmlExportEncoder.HtmlEncode(attribute.Value)}\"");
                 }
                 attributes.Clear();
             }
