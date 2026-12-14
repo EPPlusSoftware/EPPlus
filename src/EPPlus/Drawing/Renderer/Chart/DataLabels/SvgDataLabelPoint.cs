@@ -289,7 +289,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             }
 
             var txtBox = new DrawingTextBox(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
-            txtBox.TextBody.Style.FillColor = "#" + ChartRenderer.GetDefaultFontColor().Value.ToColorString();
+
+            txtBox.TextBody.Style.SetDrawingPropertiesFill(Chart.GetRenderTheme(), dataLabel.TextSettings.Fill, Chart.StyleManager.Style?.DataLabel.FontReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartRenderer.GetDefaultFontColor());
+
+            //txtBox.TextBody.Style.FillColor = "#" + ChartRenderer.GetDefaultFontColor().Value.ToColorString();
             //txtBox.Left += _contentGroup.Left;
             //txtBox.Top += _contentGroup.Top;
             txtBox.ImportTextBodyAndParagraphs(dataLabel.TextBody, false);
