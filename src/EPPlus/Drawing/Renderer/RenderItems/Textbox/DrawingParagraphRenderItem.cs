@@ -68,7 +68,11 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             else
             {
                 var measureFont = p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont);
-                DefaultParagraphFont = new FontFormatBase(p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont));
+                //Ensure the default font is corrected by default run props
+                //Neccesary for e.g. the test "LineChartSvgTests.GenerateSimplestChart
+                ((DrawingTextBody)ParentTextBody)._defaultFont = measureFont;
+
+                DefaultParagraphFont = new FontFormatBase(measureFont);
             }
 
             ImportLineSpacing(p.LineSpacing.LineSpacingType, p.LineSpacing.Value);

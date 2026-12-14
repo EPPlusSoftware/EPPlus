@@ -248,6 +248,12 @@ namespace EPPlusImageRenderer.Svg
             }
             if (_title.TextBody.Paragraphs.Count > 0)
             {
+                if (_title.TextBody.Paragraphs[0].DefaultRunProperties.Bold == false)
+                {
+                    //If default settings have it set to Not Bold set default setting to Not Bold
+                    TextBox.TextBody.GroupDefaultFont.Bold = false;
+                }
+
                 TextBox.ImportTextBodyAndParagraphs(_title.TextBody, true, ExcelHorizontalAlignment.Center);
             }
             else
@@ -308,6 +314,7 @@ namespace EPPlusImageRenderer.Svg
             if (p != null)
             {
                 TextBox.TextBody.FontColorString = "#" + p.DefaultRunProperties.Fill.Color.ToColorString();
+
                 TextBox.Rectangle.Style.SetDrawingPropertiesFill(_svgChart.Theme, _title.Fill, _svgChart.Chart.StyleManager.Style?.Title.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
                 //Default is actually NoLine
                 TextBox.Rectangle.Style.SetDrawingPropertiesBorder(_svgChart.Theme, _title.Border, _svgChart.Chart.StyleManager.Style?.Title.BorderReference.Color, _title.Border.Fill.Style != eFillStyle.NoFill, () => DefaultBorderColor, 0.75);
