@@ -317,7 +317,7 @@ namespace OfficeOpenXml.Style
             sb.Append("<span style=\"");
             HtmlRichText.GetRichTextStyle(this, sb);
             sb.Append("\">");
-            sb.Append(Text);
+            sb.Append(HtmlExportEncoder.HtmlEncode(Text));
             sb.Append("</span>");
         }
 
