@@ -43,6 +43,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         Coordinate _manualLayoutOffset = new Coordinate (0, 0);
         PointLines _connectionPointLines;
 
+        RectRenderItem ManualLayoutRect = null;
+
         eLabelPosition _labelPosition;
 
         internal eLabelPosition labelPosition { get { return _labelPosition; } }
@@ -154,13 +156,19 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             if (_haveAdjustedForIcon == false)
             {
-                var origTxtBoxLeft = _txtBox.TextBody.Left;
-                var originalTxtBoxWidth = _txtBox.TextBody.Width;
-                _txtBox.Left += iconWidth;
-                _seriesIcon.Left -= 0.75d;
-                _contentGroup.Width += iconWidth + 0.75d;
-                LeftMargin = iconWidth - 0.75d;
-                _contentGroup.Left += LeftMargin;
+                var marginExtra = 1.5d;
+                ////var marginExtra = 1.5d;
+
+                //var origTxtBoxLeft = _txtBox.TextBody.Left;
+                //var originalTxtBoxWidth = _txtBox.TextBody.Width;
+                _txtBox.Left += iconWidth + marginExtra;
+                //_seriesIcon.Left -= marginExtra;
+                //_contentGroup.Width += iconWidth + marginExtra;
+                LeftMargin = iconWidth/2d - marginExtra;
+
+
+                //DataLabelPointContainer.Left += 4.5d;
+                //_contentGroup.Left += LeftMargin;
 
                 //var txtBoxWidth = Math.Abs(_txtBox.TextBody.GlobalLeft - _txtBox.TextBody.GlobalRight);
                 //_txtBox.TextBody.MaxWidth = _txtBox.TextBody.MaxWidth - (iconWidth + 0.75d + LeftMargin);
@@ -378,6 +386,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     _hasManualLayout = true;
                     var rect = GetRectFromManualLayout(ChartRenderer, individualLabel.Layout);
+
+                    ManualLayoutRect = rect;
 
                     _contentGroup.Left += rect.Left;
                     _contentGroup.Top += rect.Top;
@@ -630,7 +640,6 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                         extraLine.Style.BorderWidth = 0.5;
 
                         _leaderLines.Add(extraLine);
-
                         
                         _seriesIcon?.Left += -xOffset + LeftMargin;
                         _txtBox.Left += -xOffset + LeftMargin;
@@ -919,8 +928,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     throw new InvalidOperationException($"The datalabel position {_labelPosition} has not been implemented yet");
             }
 
-            //AdjustLeaderLinesForManualLayout();
-            //AdjustPositionIfOutsideChartAndNotManualLayout();
+            if(ManualLayoutRect != null)
+            {
+                _contentGroup.Left += ManualLayoutRect.Left;
+                _contentGroup.Top += ManualLayoutRect.Top;
+            }
+
+            AdjustLeaderLinesForManualLayout();
+            AdjustPositionIfOutsideChartAndNotManualLayout();
         }
 
         private void AppendDebugBounds(List<Transform> renderItems)
@@ -1013,9 +1028,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 //Currently series icon always has a y1 y2 of 2
                 var iconGrp = new GroupRenderItem(_contentGroup);
                 iconGrp.Name = "iconGrp_" + DataLabelPointContainer.Name;
-                iconGrp.Left = -_seriesIcon.Left;
+                iconGrp.Left = _seriesIcon.Left;
 
-                if(_dlblSeparator != "\r\n"&& _dlblSeparator != "\n")
+                if (_dlblSeparator != "\r\n"&& _dlblSeparator != "\n")
                 {
                     iconGrp.Top = (height / 2) - 2;
                 }
@@ -1028,6 +1043,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                         var paragraph = _txtBox.TextBody.Paragraphs[0];
                         var lineCount = paragraph.Lines?.Count ?? 0;
                         var lineHeight = lineCount > 0 && paragraph.Height > 0 ? paragraph.Height / lineCount : paragraph.ParagraphLineSpacing;
+
                         if (lineHeight > 0)
                         {
                             iconGrp.Top = _txtBox.TopMargin + lineHeight / 2 - _seriesIcon.Height / 2;
