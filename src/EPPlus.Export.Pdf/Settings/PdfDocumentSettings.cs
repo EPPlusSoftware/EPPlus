@@ -36,6 +36,7 @@ namespace EPPlus.Export.Pdf.Settings
         internal PdfCompressionLevel CompressionLevel;
         internal PdfArchiveFormat ArchiveFormat;
         internal DateTime ExportTime;
+        internal string Language;
 
         internal static PdfDocumentSettings From(PdfRenderSettings s)
         {
@@ -59,6 +60,7 @@ namespace EPPlus.Export.Pdf.Settings
                 CompressionLevel = s.CompressionLevel,
                 ArchiveFormat = s.ArchiveFormat,
                 ExportTime = s.ExportTime,
+                Language = s.Language,
             };
         }
 

@@ -10,6 +10,7 @@
  *************************************************************************************************
   02/19/2026         EPPlus Software AB           Vertical text shaping support (Excel rotation 255)
                                                   Requires TextShaper.cs to be declared as partial
+  12/11/2026         EPPlus Software AB           Emoji sequence parts follow the font of their base glyph
  *************************************************************************************************/
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Collections.Generic;
@@ -72,38 +73,37 @@ namespace EPPlus.Fonts.OpenType.TextShaping
         /// Maps characters to vertical glyphs, resolving advance heights from vmtx.
         /// Falls back to hmtx advance widths for fonts without vertical metrics.
         /// Handles surrogate pairs for supplementary plane characters.
+        ///
+        /// Emoji sequences are resolved as in the horizontal mapping: a character that attaches
+        /// to the preceding one is looked up in the preceding glyph's font first, and an
+        /// invisible one that no font can show is folded into the preceding glyph. There is no
+        /// GSUB in the vertical pipeline, so a sequence is not joined into one glyph, but none
+        /// of its parts becomes .notdef.
         /// </summary>
         private List<VerticalShapedGlyph> MapToVerticalGlyphs(string text)
         {
             var glyphs = new List<VerticalShapedGlyph>(text.Length);
+            OpenTypeFont previousFont = null;
 
             int i = 0;
             while (i < text.Length)
             {
                 uint codePoint;
                 int charCount;
+                DecodeCodePoint(text, i, out codePoint, out charCount);
 
-                if (i < text.Length - 1 && char.IsHighSurrogate(text[i]) && char.IsLowSurrogate(text[i + 1]))
-                {
-                    codePoint = (uint)char.ConvertToUtf32(text[i], text[i + 1]);
-                    charCount = 2;
-                }
-                else if (char.IsSurrogate(text[i]))
-                {
-                    // Lone surrogate - map to .notdef
-                    codePoint = 0;
-                    charCount = 1;
-                }
-                else
-                {
-                    codePoint = text[i];
-                    charCount = 1;
-                }
-
-                // Resolve glyph via font provider (with fallback support)
                 OpenTypeFont font;
                 ushort glyphId;
-                _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+                if (!TryResolveGlyph(codePoint, previousFont, out font, out glyphId))
+                {
+                    if (TryFoldIntoPrevious(glyphs, charCount))
+                    {
+                        i += charCount;
+                        continue;
+                    }
+
+                    _fontProvider.TryGetGlyphFont(codePoint, out font, out glyphId);
+                }
 
                 byte fontId = GetOrRegisterFontId(font);
 
@@ -123,10 +123,25 @@ namespace EPPlus.Fonts.OpenType.TextShaping
                     fontId
                 ));
 
+                previousFont = font;
                 i += charCount;
             }
 
             return glyphs;
+        }
+
+        /// <summary>
+        /// Adds the characters of an invisible extender to the preceding vertical glyph's cluster.
+        /// Fails when the preceding glyph cannot take more characters.
+        /// </summary>
+        private static bool TryFoldIntoPrevious(List<VerticalShapedGlyph> glyphs, int charCount)
+        {
+            var previous = glyphs[glyphs.Count - 1];
+            if (previous.CharCount + charCount > byte.MaxValue)
+                return false;
+
+            previous.CharCount = (byte)(previous.CharCount + charCount);
+            return true;
         }
 
         /// <summary>
