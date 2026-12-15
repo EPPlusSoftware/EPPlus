@@ -311,7 +311,7 @@ namespace EPPlus.DrawingRenderer
                 }
                 shadow.BlurFilterName = blurName;
             }
-            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || (shadow != null && drawShadowSeparately == false)))
+            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || style.InnerShadowEffect != null || (shadow != null && drawShadowSeparately == false)))
             {
                 var key = style.GetFilterKey() + (drawShadowSeparately ? " noShadow" : "");
                 if (_defsCache.TryGetValue(key, out string? name))
@@ -334,20 +334,27 @@ namespace EPPlus.DrawingRenderer
         }
 
         /// <summary>
-        /// Gets the filter for the bevel, glow and outer shadow of an item, without the end tag.
-        /// The bevel shades the source graphic first, the glow and shadow are then applied to the beveled shape.
+        /// Gets the filter for the bevel, inner shadow, glow and outer shadow of an item, without the end tag.
+        /// The bevel shades the source graphic first, then the inner shadow is drawn inside its edges. The glow and outer shadow are applied to the result.
         /// </summary>
         private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow)
         {
             var sb = new StringBuilder();
             //A glow or shadow reaches outside the item. The default filter region (10% around the bounding box) clips it,
             //which cuts the blur off on the sides of narrow items such as columns. userSpaceOnUse uses the whole viewport instead.
-            sb.Append(style.GlowColor != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
+            //The inner shadow is made from the inverted alpha, which must cover the area its offset and blur move into the item,
+            //so it also uses the whole viewport.
+            sb.Append(style.GlowColor != null || style.InnerShadowEffect != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
             var source = "SourceGraphic";
             if (style.TopBevel != null)
             {
                 sb.Append(SvgBevelFilter.GetPrimitives(style.TopBevel, BevelLightRig.Get(style.TopBevel), "bevel"));
                 source = "bevel";
+            }
+            if (style.InnerShadowEffect != null)
+            {
+                sb.Append(GetInnerShadowPrimitives(style.InnerShadowEffect, source, "inner"));
+                source = "inner";
             }
             if (style.GlowColor != null)
             {
@@ -368,6 +375,29 @@ namespace EPPlus.DrawingRenderer
                 sb.Append($"<feDropShadow in=\"{source}\" dx=\"{dx.ToSvgPixels()}\" dy=\"{dy.ToSvgPixels()}\" stdDeviation=\"{blurRadius.ToSvgPixels()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />");
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// The primitives of an inner shadow: the inverted alpha of the item is blurred, offset and colored,
+        /// then clipped to the item and drawn on top of it. The offset and blur are the same as for the outer shadow.
+        /// </summary>
+        /// <param name="shadow">The inner shadow</param>
+        /// <param name="source">The input with the item, for example SourceGraphic or the result of the bevel</param>
+        /// <param name="result">The name of the result</param>
+        private static string GetInnerShadowPrimitives(RenderShadowEffect shadow, string source, string result)
+        {
+            RenderItemStyle.GetShadowColor(shadow, out string shadowColor, out double opacity);
+            //The dark edge of an inner shadow is on the side the direction points to (dir 90 gives a dark bottom edge), so the inverted alpha is moved against the direction.
+            var dx = -Math.Round(shadow.Distance * Math.Cos(MathHelper.Radians(shadow.Direction ?? 0D)), 2);
+            var dy = -Math.Round(shadow.Distance * Math.Sin(MathHelper.Radians(shadow.Direction ?? 0D)), 2);
+            var blurRadius = (shadow.BlurRadius ?? 0D) / 3;
+            return $"<feComponentTransfer in=\"SourceAlpha\" result=\"isInv\"><feFuncA type=\"table\" tableValues=\"1 0\"/></feComponentTransfer>" +
+                   $"<feGaussianBlur in=\"isInv\" stdDeviation=\"{blurRadius.ToSvgPixels()}\" result=\"isBlur\"/>" +
+                   $"<feOffset in=\"isBlur\" dx=\"{dx.ToSvgPixels()}\" dy=\"{dy.ToSvgPixels()}\" result=\"isOff\"/>" +
+                   $"<feFlood flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("0.##", CultureInfo.InvariantCulture)}\" result=\"isColor\"/>" +
+                   $"<feComposite in=\"isColor\" in2=\"isOff\" operator=\"in\" result=\"isShadow\"/>" +
+                   $"<feComposite in=\"isShadow\" in2=\"SourceAlpha\" operator=\"in\" result=\"isClip\"/>" +
+                   $"<feMerge result=\"{result}\"><feMergeNode in=\"{source}\"/><feMergeNode in=\"isClip\"/></feMerge>";
         }
 
         private static string GetFilterName(int ix)

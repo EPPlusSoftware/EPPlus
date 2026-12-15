@@ -188,7 +188,12 @@ namespace OfficeOpenXml.Drawing.Renderer
             if (drawFill)
             {
                 style.FillColorSource = path.Fill;
-                style.SetDrawingPropertiesFill(Theme, shape.Fill, shape.ThemeStyles.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.FillReference.ShapeColor));
+                style.SetDrawingPropertiesFill(Theme, shape.Fill, shape.ThemeStyles?.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.FillReference.ShapeColor));
+                if (path.Fill != PathFillMode.None && shape.Effect != null)
+                {
+                    //The effects of the shape (inner and outer shadow, glow) are applied to the filled paths.
+                    style.SetDrawingPropertiesEffects(Theme, shape.Effect);
+                }
             }
             else
             {
@@ -199,7 +204,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             if (drawBorder)
             {
                 style.BorderColorSource = path.Stroke ? PathFillMode.Norm : PathFillMode.None;
-                style.SetDrawingPropertiesBorder(Theme, shape.Border, shape.ThemeStyles.BorderReference.Color, path.Stroke, ()=> ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.BorderReference.ShapeColor), 0.75d);
+                style.SetDrawingPropertiesBorder(Theme, shape.Border, shape.ThemeStyles?.BorderReference.Color, path.Stroke, ()=> ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.BorderReference.ShapeColor), 0.75d);
             }
             else
             {

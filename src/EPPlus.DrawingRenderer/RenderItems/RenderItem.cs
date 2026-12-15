@@ -418,12 +418,21 @@ namespace EPPlus.DrawingRenderer.RenderItems
         public string GlowColor { get; set; }
         public RenderShadowEffect OuterShadowEffect { get; set; }
         /// <summary>
+        /// A shadow inside the edges of the item. The color is set in <see cref="RenderShadowEffect.OuterShadowEffectColor"/>.
+        /// </summary>
+        public RenderShadowEffect InnerShadowEffect { get; set; }
+        /// <summary>
         /// A bevel on the top face of the shape. Currently only rendered for rectangles.
         /// </summary>
         public RenderBevelEffect TopBevel { get; set; }
         internal void GetOuterShadowColor(out string shadowColor, out double opacity)
         {
-            if (OuterShadowEffect == null)
+            GetShadowColor(OuterShadowEffect, out shadowColor, out opacity);
+        }
+
+        internal static void GetShadowColor(RenderShadowEffect shadow, out string shadowColor, out double opacity)
+        {
+            if (shadow == null)
             {
                 shadowColor = null;
                 opacity = 0;
@@ -431,7 +440,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
             }
             else
             {
-                var tc = OuterShadowEffect.OuterShadowEffectColor;
+                var tc = shadow.OuterShadowEffectColor;
                 if (tc.A < 255 && tc != Color.Empty)
                 {
                     opacity = tc.A / 255D;
@@ -446,7 +455,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
 
         internal string GetFilterKey()
         {
-            return $"{GlowColor} {GlowRadius} {GlowOpacity} {OuterShadowEffect?.GetKey()} {TopBevel?.GetKey()}";
+            return $"{GlowColor} {GlowRadius} {GlowOpacity} {OuterShadowEffect?.GetKey()} inner:{InnerShadowEffect?.GetKey()} {TopBevel?.GetKey()}";
         }
         internal RenderItemStyle Clone()
         {
@@ -465,6 +474,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
             item.GlowRadius = GlowRadius;
             item.GlowOpacity = GlowOpacity;
             item.OuterShadowEffect = OuterShadowEffect;   //Never changed after it is created, so it can be shared.
+            item.InnerShadowEffect = InnerShadowEffect;
             item.TopBevel = TopBevel?.Clone();
             return item;
         }

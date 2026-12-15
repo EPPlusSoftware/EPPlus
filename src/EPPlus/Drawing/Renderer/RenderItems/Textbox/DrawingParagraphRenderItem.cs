@@ -185,7 +185,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             {
                 if(textBody._drawing.DrawingType is eDrawingType.Shape)
                 {
-                    colorManager = textBody._drawing.As.Shape.ThemeStyles.FontReference.Color;
+                    colorManager = textBody._drawing.As.Shape.ThemeStyles?.FontReference.Color;
                 }
                 else if(textBody._drawing.DrawingType is eDrawingType.Chart)
                 {
