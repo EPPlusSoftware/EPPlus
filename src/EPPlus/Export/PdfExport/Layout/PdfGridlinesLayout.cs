@@ -339,16 +339,15 @@ namespace OfficeOpenXml.Export.PdfExport.Layout
 
         private static bool HasRightBorder(PdfCell cell)
         {
-            var cs = (cell?.Merged == true && cell.Main != null) ? cell.Main.CellStyle : cell?.CellStyle;
+            var cs = cell?.CellStyle;
             if (cs == null) return false;
             return (cs.xfRight != null && cs.xfRight.Style != ExcelBorderStyle.None) ||
                    (cs.dxfRight?.HasValue ?? false);
-
-       }
+        }
 
         private static bool HasLeftBorder(PdfCell cell)
         {
-            var cs = (cell?.Merged == true && cell.Main != null) ? cell.Main.CellStyle : cell?.CellStyle;
+            var cs = cell?.CellStyle;
             if (cs == null) return false;
             return (cs.xfLeft != null && cs.xfLeft.Style != ExcelBorderStyle.None) ||
                    (cs.dxfLeft?.HasValue ?? false);
@@ -356,7 +355,7 @@ namespace OfficeOpenXml.Export.PdfExport.Layout
 
         private static bool HasTopBorder(PdfCell cell)
         {
-            var cs = (cell?.Merged == true && cell.Main != null) ? cell.Main.CellStyle : cell?.CellStyle;
+            var cs = cell?.CellStyle;
             if (cs == null) return false;
             return (cs.xfTop != null && cs.xfTop.Style != ExcelBorderStyle.None) ||
                    (cs.dxfTop?.HasValue ?? false);
@@ -364,7 +363,7 @@ namespace OfficeOpenXml.Export.PdfExport.Layout
 
         private static bool HasBottomBorder(PdfCell cell)
         {
-            var cs = (cell?.Merged == true && cell.Main != null) ? cell.Main.CellStyle : cell?.CellStyle;
+            var cs = cell?.CellStyle;
             if (cs == null) return false;
             return (cs.xfBottom != null && cs.xfBottom.Style != ExcelBorderStyle.None) ||
                    (cs.dxfBottom?.HasValue ?? false);
