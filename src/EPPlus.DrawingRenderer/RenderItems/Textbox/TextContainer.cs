@@ -2,6 +2,8 @@
 using EPPlus.Fonts.OpenType;
 using EPPlus.Graphics;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
+using EPPlus.DrawingRenderer.Utils;
+using EPPlus.Export.ImageRenderer.RenderItems.SvgItem;
 using System.ComponentModel;
 
 namespace EPPlus.DrawingRenderer.RenderItems.Textbox
@@ -62,7 +64,20 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         protected RenderTextBody _textBody;
 
-        public virtual RenderTextBody TextBody{ get { return _textBody; } set { _textBody = (SvgTextBodyRenderItem)value; } }
+        public virtual RenderTextBody TextBody
+        {
+            get { return _textBody; }
+            set
+            {
+                _textBody = (SvgTextBodyRenderItem)value;
+                //Margins should affect the text body's global position in real-time.
+                //A no-op when the body was already created inside the margin group.
+                if (_textBody != null)
+                {
+                    _textBody.Parent = _marginGroup;
+                }
+            }
+        }
         protected GroupRenderItem _marginGroup;
 
         protected GroupRenderItem _innerGroup;
@@ -459,5 +474,126 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         {
             return bgFillRect.Style;
         }
+
+        #region Text box layout
+        //These members carry over the behaviour of the removed RenderTextbox class.
+        //Nothing here is used unless a caller asks for it, so containers that do not
+        //use them (e.g. axis labels) render exactly as before.
+
+        RectRenderItem _boxRectangle = null;
+
+        /// <summary>
+        /// The background rectangle of the text box, used for fill, border and effects.
+        /// It is sized to <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, sits at 0,0 in the container and rotates with it.
+        /// The rectangle is created the first time this property is read.
+        /// </summary>
+        public RectRenderItem Rectangle
+        {
+            get
+            {
+                if (_boxRectangle == null)
+                {
+                    _boxRectangle = new RectRenderItem();
+                    _boxRectangle.Name = "Textbox_BG";
+                    //First child, so it is drawn below the text.
+                    InsertChildAt(_boxRectangle, 0);
+                }
+                _boxRectangle.Width = BoxWidth;
+                _boxRectangle.Height = BoxHeight;
+                return _boxRectangle;
+            }
+        }
+
+        /// <summary>
+        /// The unrotated width of the text box: the margins plus the text body.
+        /// Unlike <see cref="Width"/> it does not include rotation.
+        /// </summary>
+        public double BoxWidth
+        {
+            get
+            {
+                return LeftMargin + (TextBody?.Width ?? 0D) + RightMargin + TextBody.Left;
+            }
+        }
+
+        /// <summary>
+        /// The unrotated height of the text box: the margins plus the text body.
+        /// Unlike <see cref="Height"/> it does not include rotation.
+        /// </summary>
+        public double BoxHeight
+        {
+            get
+            {
+                return TopMargin + (TextBody?.Height ?? 0d) + BottomMargin + TextBody.Top;
+            }
+        }
+
+        /// <summary>
+        /// Gets the width of the text box after the container's <see cref="Transform.Rotation"/> is applied.
+        /// </summary>
+        /// <returns>The rotated width</returns>
+        public double GetRotatedBoxWidth()
+        {
+            return BoxWidth * Math.Abs(Math.Cos(MathHelper.Radians(Rotation))) + BoxHeight * Math.Abs(Math.Sin(MathHelper.Radians(Rotation)));
+        }
+
+        /// <summary>
+        /// Gets the height of the text box after the container's <see cref="Transform.Rotation"/> is applied.
+        /// </summary>
+        /// <returns>The rotated height</returns>
+        public double GetRotatedBoxHeight()
+        {
+            return BoxWidth * Math.Abs(Math.Sin(MathHelper.Radians(Rotation))) + BoxHeight * Math.Abs(Math.Cos(MathHelper.Radians(Rotation)));
+        }
+
+        /// <summary>
+        /// Sets the container's rotation point to the centre of the unrotated text box.
+        /// </summary>
+        public void CenterRotationPoint()
+        {
+            var width = BoxWidth;
+            var height = BoxHeight;
+            //Set the size directly. Width and Height are overridden to return the rotated bounds,
+            //so SetRotationPointToCenterOfGroup would not give the centre of the box.
+            base.Width = width;
+            base.Height = height;
+            RotationPoint = new TranformPoint(width / 2, height / 2);
+        }
+
+        /// <summary>
+        /// Sizes the container and the background <see cref="Rectangle"/> to the text box and applies auto size on the text body.
+        /// </summary>
+        public void PrepareForRender()
+        {
+            base.Width = BoxWidth;
+            base.Height = BoxHeight;
+            TextAnchor = eTextAnchor.Start.ToEnumString();
+
+            var rect = Rectangle;
+            rect.Top = 0;
+            rect.Left = 0;
+
+            if (TextBody.AutoSize)
+            {
+                TextBody.ApplyAutoSize();
+            }
+
+            rect.Width = BoxWidth;
+            rect.Height = BoxHeight;
+
+            ChildObjects.Add(new TitleRenderItem("TextBox group"));
+            _marginGroup.AddChildItem(new TitleRenderItem("TextBox Margin Group"));
+        }
+
+        /// <summary>
+        /// Prepares the text box for rendering and adds the container to <paramref name="renderItems"/>.
+        /// </summary>
+        /// <param name="renderItems">The list to add the container to</param>
+        public void AppendRenderItems(List<Transform> renderItems)
+        {
+            PrepareForRender();
+            renderItems.Add(this);
+        }
+        #endregion
     }
 }

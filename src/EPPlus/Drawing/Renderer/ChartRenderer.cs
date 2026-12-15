@@ -195,21 +195,21 @@ namespace EPPlusImageRenderer
                 }
                 else
                 {
-                    axis.DisplayUnitTitle.TextBox.Left = axis.Line.GlobalLeft - axis.DisplayUnitTitle.TextBox.GetActualWidth() - axis.LeftMargin;
+                    axis.DisplayUnitTitle.TextBox.Left = axis.Line.GlobalLeft - axis.DisplayUnitTitle.TextBox.GetRotatedBoxWidth() - axis.LeftMargin;
                 }
-                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.GetActualHeight();
+                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.GetRotatedBoxHeight();
             }
             else
             {
                 if(ax.ActualAxisPosition==eAxisPosition.Top)
                 {
-                    axis.DisplayUnitTitle.TextBox.Top = Plotarea.Rectangle.Top + axis.DisplayUnitTitle.TextBox.GetActualWidth() - axis.TopMargin;
+                    axis.DisplayUnitTitle.TextBox.Top = Plotarea.Rectangle.Top + axis.DisplayUnitTitle.TextBox.GetRotatedBoxWidth() - axis.TopMargin;
                 }
                 else
                 {
                     axis.DisplayUnitTitle.TextBox.Left = axis.Line.GlobalLeft + axis.BottomMargin;
                 }
-                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.GetActualHeight();
+                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.GetRotatedBoxHeight();
             }
         }
 
@@ -339,14 +339,14 @@ namespace EPPlusImageRenderer
 
                 if (horizontalAxis.Axis.AxisPosition == eAxisPosition.Top)
                 {
-                    horizontalAxis.Title.TextBox.Top = GetTopAxisTitlePos() - horizontalAxis.Title.TextBox.GetActualHeight() - 1.5;
+                    horizontalAxis.Title.TextBox.Top = GetTopAxisTitlePos() - horizontalAxis.Title.TextBox.GetRotatedBoxHeight() - 1.5;
                 }
                 else
                 {
                     horizontalAxis.Title.TextBox.Top = GetBottomAxisTitlePos() + 1.5;
                 }
 
-                horizontalAxis.Title.TextBox.Left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (horizontalAxis.Title.TextBox.Width / 2);
+                horizontalAxis.Title.TextBox.Left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (horizontalAxis.Title.TextBox.BoxWidth / 2);
             }
 
             if(horizontalAxis.DisplayUnitTitle!=null)
@@ -507,16 +507,16 @@ namespace EPPlusImageRenderer
                 if(rot >= 0 && rot < 180)
                 {
                     //verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
-                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
+                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.BoxHeight * cosRot + verticalAxis.Title.TextBox.BoxWidth * sinRot) / 2);
                 }
                 else
                 {
-                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) + ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
+                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) + ((verticalAxis.Title.TextBox.BoxHeight * cosRot + verticalAxis.Title.TextBox.BoxWidth * sinRot) / 2);
                 }
 
                 if (verticalAxis.Axis.AxisPosition == eAxisPosition.Left)
                 {
-                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetActualWidth() - 1.5;
+                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetRotatedBoxWidth() - 1.5;
                 }
                 else
                 {

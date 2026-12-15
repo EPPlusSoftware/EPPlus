@@ -57,6 +57,15 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
 
         public override RenderTextBody TextBody { get { return _textBody; } set { _textBody = (DrawingTextBody)value; } }
 
+        /// <summary>
+        /// Gets the text body as a <see cref="DrawingTextBody"/>.
+        /// </summary>
+        /// <returns>The text body</returns>
+        public DrawingTextBody GetTextBody()
+        {
+            return (DrawingTextBody)_textBody;
+        }
+
         internal void ImportTextBodyAndParagraphs(ExcelTextBody body, bool useDefaults = true, ExcelHorizontalAlignment horizontalDefault = ExcelHorizontalAlignment.Left)
         {
             double l, r, t, b;

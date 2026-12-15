@@ -13,6 +13,7 @@ using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart.DataLabels;
+using OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Logical;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
@@ -39,7 +40,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         bool _haveAdjustedForIcon = false;
         bool _renderConnectionPointLines = false;
 
-        private DrawingTextBox _txtBox;
+        private DrawingTextContainer _txtBox;
         BoundingBox _parentPoint;
         List<LineRenderItem> _leaderLines = new List<LineRenderItem>();
         Coordinate _manualLayoutOffset = new Coordinate (0, 0);
@@ -290,7 +291,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 finalString = dataLabel.Text;
             }
 
-            var txtBox = new DrawingTextBox(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
+            var txtBox = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
+            txtBox.Name = "Textbox_Group";
 
             txtBox.TextBody.Style.SetDrawingPropertiesFill(Chart.GetRenderTheme(), dataLabel.TextSettings.Fill, Chart.StyleManager.Style?.DataLabel.FontReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartRenderer.GetDefaultFontColor());
 
@@ -1099,7 +1101,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             //parentPointGroup.ChildObjects.Add(group);
 
-            _contentGroup.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.Width / 2), _txtBox.Top + (_txtBox.Height / 2));
+            _contentGroup.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.BoxWidth / 2), _txtBox.Top + (_txtBox.BoxHeight / 2));
             if(double.IsNaN(CounterRotation) == false)
             {
                 _contentGroup.Rotation = CounterRotation;
@@ -1131,7 +1133,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var height = _contentGroup.Height;
                 if (height == 0)
                 {
-                    height = _txtBox.Height;
+                    height = _txtBox.BoxHeight;
                 }
                 //Currently series icon always has a y1 y2 of 2
                 var iconGrp = new GroupRenderItem(_contentGroup);
@@ -1223,7 +1225,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             //parentPointGroup.ChildObjects.Add(group);
 
-            group.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.Width / 2), _txtBox.Top + (_txtBox.Height / 2));
+            group.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.BoxWidth / 2), _txtBox.Top + (_txtBox.BoxHeight / 2));
             group.Rotation = CounterRotation;
             //_txtBox._contentGroup.Parent = group;
             //_txtBox.TextBody.Parent = group;
@@ -1246,7 +1248,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var height = _contentGroup.Height;
                 if (height == 0)
                 {
-                    height = _txtBox.Height;
+                    height = _txtBox.BoxHeight;
                 }
                 //Currently series icon always has a y1 y2 of 2
                 var iconGrp = new GroupRenderItem(group);

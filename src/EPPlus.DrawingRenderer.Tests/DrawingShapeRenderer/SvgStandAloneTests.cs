@@ -307,13 +307,13 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             GenerateSvgFile("textBodyAlignVBottom", baseGroup, baseGroup);
         }
 
-        private RenderTextbox GenerateTextBox(out GroupRenderItem group)
+        private TextContainer GenerateTextBox(out GroupRenderItem group)
         {
             group = GenerateGroupRenderItem();
 
-            var textbox = new RenderTextbox(group, 500d, 500d);
             var engine = new OpenTypeFontEngine(x => x.SearchSystemDirectories = true);
             var rc = new RenderContext(() => engine);
+            var textbox = new TextContainer(group, rc);
 
             if (engine.GetFontAvailability("Aptos Narrow") == FontAvailability.NotFound)
             {
@@ -346,8 +346,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
 
             double delta = 0.001;
 
-            Assert.AreEqual(115.2d, textbox.Width, delta, $"textbox.Width was {textbox.Width}, not 107.952 as expected");
-            Assert.AreEqual(34.979735851287842d, textbox.Height, delta, $"textbox.Height was {textbox.Height}, not 34.978 as expected");
+            Assert.AreEqual(115.2d, textbox.BoxWidth, delta, $"textbox.BoxWidth was {textbox.BoxWidth}, not 107.952 as expected");
+            Assert.AreEqual(34.979735851287842d, textbox.BoxHeight, delta, $"textbox.BoxHeight was {textbox.BoxHeight}, not 34.978 as expected");
 
             GenerateSvgFile("BasicTextBox", group, group);
         }
@@ -373,8 +373,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             Assert.AreEqual(10d, textbox.TextBody.Position.Y);
 
             //Assert width and height changed by margins
-            Assert.AreEqual(125.2, textbox.Width, delta);
-            Assert.AreEqual(44.979735851287842d, textbox.Height, delta);
+            Assert.AreEqual(125.2, textbox.BoxWidth, delta);
+            Assert.AreEqual(44.979735851287842d, textbox.BoxHeight, delta);
 
 
             GenerateSvgFile("MarginTextBox", group, group);
@@ -398,8 +398,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             GenerateSvgFile("AllMarginsTextBox", group, group);
 
             //Assert width and height changed by margins
-            Assert.AreEqual(135.2d, textbox.Width, delta);
-            Assert.AreEqual(54.979735851287842d, textbox.Height, delta);
+            Assert.AreEqual(135.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
         }
 
 
@@ -429,8 +429,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.PrepareForRender();
 
             //Assert width and height changed by margins and textbody
-            Assert.AreEqual(150.2d, textbox.Width, delta);
-            Assert.AreEqual(69.979735851287842d, textbox.Height, delta);
+            Assert.AreEqual(150.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(69.979735851287842d, textbox.BoxHeight, delta);
 
             GenerateSvgFile("TextAnchor_TextBox", group, group);
         }

@@ -22,6 +22,7 @@ using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart.Defaults;
+using OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical;
 using OfficeOpenXml.Utils.TypeConversion;
@@ -191,12 +192,14 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
             if (width > 0 && height > 0)
             {
-                DataLabel = new DrawingTextBox(ChartRenderer.RenderContext, Chart, ChartRenderer.ChartArea.Rectangle, DefaultFonts2007Style.DataLabels, x, y, width, height);
+                DataLabel = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, ChartRenderer.ChartArea.Rectangle, DefaultFonts2007Style.DataLabels, x, y, width, height);
+                DataLabel.Name = "Textbox_Group";
                 DataLabel.TextBody.AutoSize = false;
             }
             else
             {
-                DataLabel = new DrawingTextBox(ChartRenderer.RenderContext, Chart, ChartRenderer.Bounds, DefaultFonts2007Style.DataLabels, ChartRenderer.Bounds.Width, ChartRenderer.Bounds.Height);
+                DataLabel = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, ChartRenderer.Bounds, DefaultFonts2007Style.DataLabels, ChartRenderer.Bounds.Width, ChartRenderer.Bounds.Height);
+                DataLabel.Name = "Textbox_Group";
                 if (x > 0)
                 {
                     DataLabel.Left = x;
@@ -228,11 +231,11 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             //Set datalabel position.
             if (DataLabel.Left + 5 > ChartRenderer.Bounds.Right)
             {
-                DataLabel.Left = ChartRenderer.Bounds.Right - DataLabel.Width - 5;
+                DataLabel.Left = ChartRenderer.Bounds.Right - DataLabel.BoxWidth - 5;
             }
             else
             {
-                DataLabel.Left -= (DataLabel.Width + 5);
+                DataLabel.Left -= (DataLabel.BoxWidth + 5);
             }
 
             if (DataLabel.Left < 0)
@@ -241,9 +244,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
 
             //Excel places the label with its top edge at the end point of the trendline (the label hangs below the end point).
-            if (DataLabel.Top + DataLabel.Height > ChartRenderer.Bounds.Bottom)
+            if (DataLabel.Top + DataLabel.BoxHeight > ChartRenderer.Bounds.Bottom)
             {
-                DataLabel.Top = ChartRenderer.Bounds.Bottom - DataLabel.Height;
+                DataLabel.Top = ChartRenderer.Bounds.Bottom - DataLabel.BoxHeight;
             }
 
             if (DataLabel.Top < 0)
@@ -264,7 +267,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             DataLabel.Rectangle.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, _trendline.Label.Effect);
         }
 
-        private void AddLblText(DrawingTextBox lbl, string labelText)
+        private void AddLblText(DrawingTextContainer lbl, string labelText)
         {
             int pIx = 0;
             var ix = labelText.IndexOf("|ss:");
@@ -273,7 +276,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 if(p==null)
                 {
-                    lbl.AddText(labelText.Substring(pIx, ix - pIx));
+                    lbl.TextBody.AddParagraph(labelText.Substring(pIx, ix - pIx));
                     }
                 else
                 {
@@ -296,7 +299,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 if (p == null)
                 {
-                    lbl.AddText(labelText.Substring(pIx, labelText.Length - pIx));
+                    lbl.TextBody.AddParagraph(labelText.Substring(pIx, labelText.Length - pIx));
                 }
                 else
                 {
@@ -727,7 +730,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         public double[] Coefficients { get; set; }
         public string Formula { get; set; }
         public string RSquare { get; set; }
-        public DrawingTextBox DataLabel { get; set; }
+        public DrawingTextContainer DataLabel { get; set; }
         public override string ToString()
         {
             return _trendline.Type + "," + Formula + "," + RSquare;

@@ -25,6 +25,7 @@ using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart.Defaults;
+using OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
@@ -103,7 +104,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     InitTextBox(maxWidth, maxHeight, DefaultFonts2007Style.Title);
                     TextBox.Top = (float)6;                                       //6 point for the chart title standard offset.
-                    TextBox.Left = (float)(sc.Bounds.Width - TextBox.Width) / 2;
+                    TextBox.Left = (float)(sc.Bounds.Width - TextBox.BoxWidth) / 2;
                 }
                 else
                 {
@@ -219,7 +220,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal void InitTextBox(double maxWidth, double maxHeight, MeasurementFont defaultFont)
         {
-            TextBox = new DrawingTextBox(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
+            TextBox = new DrawingTextContainer(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
             TextBox.TextBody.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
 
             TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing()
@@ -297,7 +298,7 @@ namespace EPPlusImageRenderer.Svg
             TextBox.TextBody.VerticalAlignment = TextAnchoringType.Top;
         }
 
-        public DrawingTextBox TextBox
+        public DrawingTextContainer TextBox
         {
             get; private set;
         }
@@ -363,7 +364,7 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                return TextBox?.GetActualHeight() ?? overlayValue;                
+                return TextBox?.GetRotatedBoxHeight() ?? overlayValue;                
             }
         }
     }
