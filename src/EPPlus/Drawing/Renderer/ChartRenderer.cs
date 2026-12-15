@@ -45,6 +45,7 @@ namespace EPPlusImageRenderer
             //In modern files the styles exist at ids 101->148 
             if(chartId > 100 && chartId < 148)
             {
+                
                 chartId = chartId - 100;
             }
 

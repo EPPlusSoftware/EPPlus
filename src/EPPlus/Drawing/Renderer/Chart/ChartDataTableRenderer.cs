@@ -32,6 +32,7 @@ using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.LoadFunctions;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Style.XmlAccess;
+using OfficeOpenXml.Utils.EnumUtils;
 using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
@@ -211,7 +212,16 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     }
                     else if (ct.IsTypePie())
                     {
-                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, seriesIndex + serie.Index, pSls, serie, sls, entryWidth, entryHeight, maxIconLength);
+                        string defaultTxtFillColor = "";
+                        if (ShapeDefaultFont == null || ShapeDefaultFont.FontColor.IsEmpty)
+                        {
+                            defaultTxtFillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                        }
+                        else
+                        {
+                            defaultTxtFillColor = "#" + ShapeDefaultFont.FontColor.ToColorString();
+                        }
+                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, seriesIndex + serie.Index, pSls, serie, sls, entryWidth, entryHeight, maxIconLength, defaultTxtFillColor);
                     }
                     if(_dataTable.ShowKeys == false)
                     {

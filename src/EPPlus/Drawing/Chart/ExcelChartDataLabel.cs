@@ -10,6 +10,7 @@
  *************************************************************************************************
   04/24/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
+using System.Collections.Generic;
 using System.Xml;
 using OfficeOpenXml.Drawing.Interfaces;
 using OfficeOpenXml.Drawing.Style.Effect;
@@ -279,10 +280,13 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 if (_textBody == null)
                 {
-                    _defaultTextBody = new ExcelTextBody(_chart, NameSpaceManager, TopNode, $"{NsPrefix}:txPr/a:bodyPr", SchemaNodeOrder, ((ExcelTextFontXml)Font).CreateTopNode);
+                    var txPrPath = $"{NsPrefix}:txPr";
+
+                    _defaultTextBody = new ExcelTextBody(_chart, NameSpaceManager, TopNode, _defTxBodyPath, SchemaNodeOrder, ((ExcelTextFontXml)Font).CreateTopNode);
                     _defaultTextBody.defaultAlignment = eTextAlignment.Center;
-                    var firstDefaultRunProperties = _defaultTextBody.Paragraphs.CreateOrGetDefaultRunProperties($"{_defTxBodyPath}/a:p/a:pPr/a:defRPr", TopNode);
-                    if(ExistsNode($"{_richTextPath}/a:bodyPr"))
+                    var firstDefaultRunProperties = _defaultTextBody.Paragraphs.CreateOrGetDefaultRunProperties($"{txPrPath}/a:p/a:pPr/a:defRPr", TopNode);
+
+                    if (ExistsNode($"{_richTextPath}/a:bodyPr"))
                     {
                         _textBody = new ExcelTextBody(_chart, NameSpaceManager, TopNode, $"{_richTextPath}/a:bodyPr", SchemaNodeOrder);
                         _textBody.defaultAlignment = eTextAlignment.Center;

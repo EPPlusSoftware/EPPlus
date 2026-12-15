@@ -684,8 +684,17 @@ namespace EPPlusImageRenderer.Svg
                                 case eChartType.PieExploded:
                                     if (ix == 0)
                                     {
+                                        string defaultTxtFillColor = "";
+                                        if (ShapeDefaultFont == null || ShapeDefaultFont.FontColor.IsEmpty)
+                                        {
+                                            defaultTxtFillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                                        }
+                                        else
+                                        {
+                                            defaultTxtFillColor = "#" + ShapeDefaultFont.FontColor.ToColorString();
+                                        }
                                         var preCount = SeriesIcon?.Count ?? 0;
-                                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, index, pSls, s, sls, entryWidth, entryHeight, maxIconLength);
+                                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, index, pSls, s, sls, entryWidth, entryHeight, maxIconLength, defaultTxtFillColor);
                                         pSls = null;
                                         sls = null;
                                     }
@@ -713,7 +722,14 @@ namespace EPPlusImageRenderer.Svg
                             {
                                 if(sls.Textbox != null)
                                 {
-                                    sls.Textbox.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                                    if(ShapeDefaultFont == null || ShapeDefaultFont.FontColor.IsEmpty)
+                                    {
+                                        sls.Textbox.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                                    }
+                                    else
+                                    {
+                                        sls.Textbox.Style.FillColor = "#" + ShapeDefaultFont.FontColor.ToColorString();
+                                    }
                                 }
                                 
                                 SeriesIcon.Add(sls);
@@ -765,7 +781,6 @@ namespace EPPlusImageRenderer.Svg
 
                         SetTrendlineLegend(ct, ix, index, pSls, pos, tl, sls, entryWidth, entryHeight);
 
-                        
                         if (sls.Textbox.Bottom > Rectangle.Height)
                         {
                             if(sls.Textbox.Bottom < _maxHeight)
