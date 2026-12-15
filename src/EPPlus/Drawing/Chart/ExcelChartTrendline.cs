@@ -196,7 +196,7 @@ namespace OfficeOpenXml.Drawing.Chart
             }
             set
             {
-                SetXmlNodeBool(DISPLAYRSQUAREDVALUEPATH, value, false);
+                SetXmlNodeBool(DISPLAYRSQUAREDVALUEPATH, value);
             }
         }
         const string DISPLAYEQUATIONPATH = "c:dispEq/@val";
@@ -211,7 +211,7 @@ namespace OfficeOpenXml.Drawing.Chart
             }
             set
             {
-                SetXmlNodeBool(DISPLAYEQUATIONPATH, value, false);
+                SetXmlNodeBool(DISPLAYEQUATIONPATH, value);
             }
         }
         ExcelDrawingFill _fill = null;
