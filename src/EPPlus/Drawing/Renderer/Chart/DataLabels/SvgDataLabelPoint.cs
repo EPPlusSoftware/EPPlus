@@ -931,9 +931,16 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                         }
                         else
                         {
+                            //When a slice is exploded its base is not at the same point as the circle center
+                            bool isExploded = (AreEqualRounded(basePoint.Position.X, maxBoundsPieSlice.Circle.Position.X, 3) == false) && (AreEqualRounded(basePoint.Position.Y, maxBoundsPieSlice.Circle.Position.Y, 3) == false);
+                            if (isExploded)
+                            {
+                                //Scale the label inwards if it sticks out
+                                SetAdjustedTextBoxPosition(endToBaseVector, false);
+                            }
+
                             //Set inside End
                             //SetInOut(endToBaseVector, endPoint.LocalPosition, false);
-                            SetAdjustedTextBoxPosition(endToBaseVector, false);
                             //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
                         }
                     }
@@ -954,6 +961,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             AdjustLeaderLinesForManualLayout();
             AdjustPositionIfOutsideChartAndNotManualLayout();
         }
+
+        bool AreEqualRounded(double a, double b, int decimals)
+        {
+            return Math.Round(a, decimals) == Math.Round(b, decimals);
+        }
+
 
         internal void SetParentPoint(BoundingBox parentPoint)
         {
