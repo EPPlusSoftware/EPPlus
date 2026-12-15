@@ -76,7 +76,7 @@ namespace OfficeOpenXml.Export.HtmlExport
                 imageBytes = Picture.Image.ImageBytes;
                 type = Picture.Image.Type.Value;
             }
-            else if (LinkedPictureReader.TryRead(linkUri, out imageBytes, out type) == false)
+            else if (LinkedPictureReader.TryRead(linkUri, GetWorkbookDirectory(), out imageBytes, out type) == false)
             {
                 return false;
             }
@@ -91,8 +91,16 @@ namespace OfficeOpenXml.Export.HtmlExport
                 return false;
             }
             ImageHash = PictureStore.GetHash(imageBytes);
-            FileName = GetFileNameWithoutExtension(linkUri.IsAbsoluteUri ? linkUri.LocalPath : linkUri.OriginalString);
+            FileName = Path.GetFileNameWithoutExtension(linkUri.IsAbsoluteUri ? linkUri.LocalPath : Uri.UnescapeDataString(linkUri.OriginalString));
             return true;
+        }
+
+        /// <summary>
+        /// The directory of the workbook file, used to resolve relative links. Null if the package was not loaded from or saved to a file.
+        /// </summary>
+        private string GetWorkbookDirectory()
+        {
+            return Picture._drawings?.Worksheet?._package?.File?.DirectoryName;
         }
 
         private static string GetFileNameWithoutExtension(string path)

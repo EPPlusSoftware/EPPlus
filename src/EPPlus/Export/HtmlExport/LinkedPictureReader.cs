@@ -26,15 +26,16 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// Reads a linked image file.
         /// </summary>
         /// <param name="linkUri">The target of the link relationship</param>
+        /// <param name="workbookDirectory">The directory of the workbook, used to resolve relative links. Null if the workbook was not loaded from or saved to a file.</param>
         /// <param name="imageBytes">The image data</param>
         /// <param name="type">The picture type</param>
         /// <returns>True if the file was read, false if the link is not a file path or the file can't be read.</returns>
-        internal static bool TryRead(Uri linkUri, out byte[] imageBytes, out ePictureType type)
+        internal static bool TryRead(Uri linkUri, string workbookDirectory, out byte[] imageBytes, out ePictureType type)
         {
             imageBytes = null;
             type = default;
 
-            if (TryGetFilePath(linkUri, out string path) == false)
+            if (TryGetFilePath(linkUri, workbookDirectory, out string path) == false)
             {
                 return false;
             }
@@ -70,18 +71,54 @@ namespace OfficeOpenXml.Export.HtmlExport
 
         /// <summary>
         /// Gets the file system path of a link, including UNC paths and paths on network drives.
-        /// Relative links and links with other schemes than file, like http, are not supported.
+        /// A relative link is resolved against the directory of the workbook, as Excel does. It is never resolved against the current directory of the process.
+        /// Links with other schemes than file, like http, are not supported.
         /// </summary>
-        internal static bool TryGetFilePath(Uri linkUri, out string path)
+        /// <param name="linkUri">The target of the link relationship</param>
+        /// <param name="workbookDirectory">The directory of the workbook. If null, relative links are not resolved.</param>
+        /// <param name="path">The full path of the file</param>
+        /// <returns>True if the link could be resolved to a file path.</returns>
+        internal static bool TryGetFilePath(Uri linkUri, string workbookDirectory, out string path)
         {
             path = null;
-            if (linkUri == null || linkUri.IsAbsoluteUri == false || linkUri.IsFile == false || string.IsNullOrEmpty(linkUri.LocalPath))
+            if (linkUri == null)
             {
                 return false;
             }
 
-            path = linkUri.LocalPath;
-            return true;
+            if (linkUri.IsAbsoluteUri)
+            {
+                if (linkUri.IsFile == false || string.IsNullOrEmpty(linkUri.LocalPath))
+                {
+                    return false;
+                }
+                path = linkUri.LocalPath;
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(workbookDirectory))
+            {
+                return false;
+            }
+
+            var relativePath = Uri.UnescapeDataString(linkUri.OriginalString);
+            if (string.IsNullOrEmpty(relativePath))
+            {
+                return false;
+            }
+
+            try
+            {
+                relativePath = relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+                path = Path.GetFullPath(Path.Combine(workbookDirectory, relativePath));
+                return true;
+            }
+            catch (Exception)
+            {
+                //Invalid characters in the path.
+                path = null;
+                return false;
+            }
         }
     }
 }

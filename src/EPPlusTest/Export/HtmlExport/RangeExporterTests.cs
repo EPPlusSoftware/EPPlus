@@ -708,32 +708,74 @@ namespace EPPlusTest.Export.HtmlExport
         }
 
         [TestMethod]
-        public void LinkedPictureReaderShouldAcceptAbsoluteFilePaths()
+        public void LinkedPictureReaderShouldResolveFilePaths()
         {
             var localFile = CopyResourceToOutput("EPPlus.png", "HtmlLinkedPictureReader.png");
-            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri(localFile.FullName), out string path));
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri(localFile.FullName), null, out string path));
             Assert.AreEqual(localFile.FullName, path);
-            Assert.IsTrue(LinkedPictureReader.TryRead(new Uri(localFile.FullName), out byte[] bytes, out ePictureType type));
+            Assert.IsTrue(LinkedPictureReader.TryRead(new Uri(localFile.FullName), null, out byte[] bytes, out ePictureType type));
             Assert.AreEqual(ePictureType.Png, type);
             CollectionAssert.AreEqual(File.ReadAllBytes(localFile.FullName), bytes);
 
             //UNC paths are accepted, as the user has opted in. Only the path is checked here, nothing is read from the network.
-            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri(@"\\server\share\image.png"), out path));
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri(@"\\server\share\image.png"), null, out path));
             Assert.AreEqual(@"\\server\share\image.png", path);
-            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri("file://server/share/image.png"), out path));
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri("file://server/share/image.png"), null, out path));
             Assert.AreEqual(@"\\server\share\image.png", path);
+
+            //Relative paths are resolved against the workbook directory, never against the current directory.
+            var workbookDirectory = localFile.DirectoryName;
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri("HtmlLinkedPictureReader.png", UriKind.Relative), workbookDirectory, out path));
+            Assert.AreEqual(localFile.FullName, path);
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri("../images/my%20image.png", UriKind.Relative), workbookDirectory, out path));
+            Assert.AreEqual(Path.GetFullPath(Path.Combine(workbookDirectory, @"..\images\my image.png")), path);
+            Assert.IsTrue(LinkedPictureReader.TryRead(new Uri("HtmlLinkedPictureReader.png", UriKind.Relative), workbookDirectory, out bytes, out _));
+            CollectionAssert.AreEqual(File.ReadAllBytes(localFile.FullName), bytes);
 
             var notSupported = new[]
             {
                 new Uri("http://example.com/image.png"),
                 new Uri("https://example.com/image.png"),
-                new Uri("../images/image.png", UriKind.Relative),
+                new Uri("HtmlLinkedPictureReader.png", UriKind.Relative), //No workbook directory
             };
             foreach (var uri in notSupported)
             {
-                Assert.IsFalse(LinkedPictureReader.TryGetFilePath(uri, out _), uri.OriginalString);
-                Assert.IsFalse(LinkedPictureReader.TryRead(uri, out bytes, out _), uri.OriginalString);
+                Assert.IsFalse(LinkedPictureReader.TryGetFilePath(uri, null, out _), uri.OriginalString);
+                Assert.IsFalse(LinkedPictureReader.TryRead(uri, null, out bytes, out _), uri.OriginalString);
                 Assert.IsNull(bytes, uri.OriginalString);
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(ePictureInclude.Include)]
+        [DataRow(ePictureInclude.IncludeInHtmlOnly)]
+        public void ShouldResolveRelativeLinkedPictureAgainstWorkbookDirectory(ePictureInclude include)
+        {
+            var imageFile = GetOutputFile(@"html\images", "HtmlLinkedPictureRelative.png");
+            GetResourceFile("EPPlus.png").CopyTo(imageFile.FullName, true);
+            var workbookFile = GetOutputFile("html", "HtmlLinkedPictureRelative.xlsx");
+            var linkedBase64 = Convert.ToBase64String(File.ReadAllBytes(imageFile.FullName));
+
+            using (var p = CreatePackageWithLinkedPictures(imageFile))
+            {
+                var linked = (ExcelPicture)p.Workbook.Worksheets[0].Drawings["linked"];
+                linked.LinkedImageRel.TargetUri = new Uri("images/HtmlLinkedPictureRelative.png", UriKind.Relative);
+                p.SaveAs(workbookFile);
+            }
+
+            using (var p = new ExcelPackage(workbookFile))
+            {
+                var html = ExportPictures(p.Workbook.Worksheets[0], include, true);
+                AssertExportedPictures(html, "linked", "linkedAndEmbedded");
+                Assert.IsTrue(html.Contains(linkedBase64));
+            }
+
+            //Loaded from a stream, there is no workbook directory to resolve the relative link against.
+            using (var stream = new MemoryStream(File.ReadAllBytes(workbookFile.FullName)))
+            using (var p = new ExcelPackage(stream))
+            {
+                var html = ExportPictures(p.Workbook.Worksheets[0], include, true);
+                AssertExportedPictures(html, "linkedAndEmbedded");
             }
         }
 
