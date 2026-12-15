@@ -14,7 +14,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
     /// would move or resize text without failing to compile:
     /// - the background rectangle is lazy, so containers that never use it (axis labels) are unchanged
     /// - BoxWidth/BoxHeight are unrotated, unlike the overridden Width/Height
-    /// - CenterRotationPoint must use the unrotated box, not the overridden Width/Height
+    /// - the Middle rotation anchor must use the unrotated box, not the overridden Width/Height
     /// - PrepareForRender applies auto size before it sizes the rectangle
     /// - the TextBody setter moves the body into the margin group
     /// Only the bundled test fonts are used, so the tests do not depend on installed fonts.
@@ -103,18 +103,20 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         [TestMethod]
-        public void Rectangle_IsCreatedOnce_AsFirstChild()
+        public void Rectangle_IsTheSameInstance_FirstInRotationGroup()
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
+            var rotationGroup = (BoundingBox)container.TextBody.Parent.Parent;
 
             var first = container.Rectangle;
             var second = container.Rectangle;
 
             Assert.AreSame(first, second, "Rectangle must return the same instance every time.");
-            Assert.AreSame(first, container.ChildObjects[0], "The rectangle must be the first child so it is drawn below the text.");
-            Assert.AreSame(container, first.Parent, "The rectangle must be parented to the container so it moves and rotates with it.");
-            Assert.AreEqual(1, container.ChildObjects.OfType<RectRenderItem>().Count(r => r.Name == "Textbox_BG"));
+            Assert.AreEqual("Rotation", rotationGroup.Name, "Precondition: the margin group's parent is the rotation group.");
+            Assert.AreSame(rotationGroup, first.Parent, "The rectangle must be in the rotation group so it turns with InnerRotation.");
+            Assert.AreSame(first, rotationGroup.ChildObjects[0], "The rectangle must be the first child so it is drawn below the text.");
+            Assert.AreEqual(1, rotationGroup.ChildObjects.OfType<RectRenderItem>().Count(r => r.Name == "Textbox_BG"));
             Assert.AreEqual(0d, first.Left, Delta);
             Assert.AreEqual(0d, first.Top, Delta);
         }
@@ -241,50 +243,51 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
         #region Rotation point
         [TestMethod]
-        public void CenterRotationPoint_IsCentreOfUnrotatedBox()
+        public void MiddleAnchor_RotationPointIsCentreOfUnrotatedBox()
         {
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
+            var rotationGroup = (BoundingBox)container.TextBody.Parent.Parent;
 
-            container.CenterRotationPointOuter();
+            container.SetRotationAnchorInner(RotationAnchor.Middle);
 
-            Assert.AreEqual(container.BoxWidth / 2, container.RotationPoint.Left, Delta);
-            Assert.AreEqual(container.BoxHeight / 2, container.RotationPoint.Top, Delta);
-            Assert.AreEqual(container.BoxWidth, container.Size.X, Delta, "The container size should be set to the box size.");
-            Assert.AreEqual(container.BoxHeight, container.Size.Y, Delta, "The container size should be set to the box size.");
+            Assert.AreEqual(container.BoxWidth / 2, container.BoxCenter.X, Delta);
+            Assert.AreEqual(container.BoxHeight / 2, container.BoxCenter.Y, Delta);
+            Assert.AreEqual(container.BoxCenter.X, rotationGroup.RotationPoint.Left, Delta);
+            Assert.AreEqual(container.BoxCenter.Y, rotationGroup.RotationPoint.Top, Delta);
         }
 
         [TestMethod]
-        public void CenterRotationPoint_IsTheSame_WhenCalledAfterRotating()
+        public void MiddleAnchor_RotationPointIsTheSame_AfterRotating()
         {
-            //SetRotationPointToCenterOfGroup reads the overridden (rotated) Width/Height,
-            //so a centre taken after rotating would be wrong. CenterRotationPoint must not depend on rotation.
+            //The overridden Width/Height are the rotated bounds, so a centre taken from them after rotating would be wrong.
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
+            var rotationGroup = (BoundingBox)container.TextBody.Parent.Parent;
             var expectedX = container.BoxWidth / 2;
             var expectedY = container.BoxHeight / 2;
 
-            container.Rotation = 90;
-            container.CenterRotationPointOuter();
+            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotation = 90;
 
-            Assert.AreEqual(expectedX, container.RotationPoint.Left, Delta);
-            Assert.AreEqual(expectedY, container.RotationPoint.Top, Delta);
-            Assert.AreNotEqual(container.Width / 2, container.RotationPoint.Left, 0.5,
+            Assert.AreEqual(expectedX, rotationGroup.RotationPoint.Left, Delta);
+            Assert.AreEqual(expectedY, rotationGroup.RotationPoint.Top, Delta);
+            Assert.AreNotEqual(container.Width / 2, rotationGroup.RotationPoint.Left, 0.5,
                 "The rotation point must not be taken from the rotated width.");
         }
 
         [TestMethod]
-        public void CenterRotationPoint_IsWrittenToSvgTransform()
+        public void MiddleAnchor_InnerRotationIsWrittenToSvgTransform()
         {
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
             container.Rectangle.Style.FillColor = "#ff0000";
-            container.CenterRotationPointOuter();
-            container.Rotation = 45;
+            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotation = 45;
 
             var svg = RenderSvg(parent, parent);
 
-            Assert.IsTrue(svg.Contains("rotate(45, "), "The container group should be rotated around a rotation point. SVG: " + svg);
+            Assert.IsTrue(svg.Contains("rotate(45, "), "The rotation group should be rotated around a rotation point. SVG: " + svg);
         }
         #endregion
 
@@ -361,7 +364,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             Assert.AreEqual(1, items.Count);
             Assert.AreSame(container, items[0]);
-            Assert.AreSame(container.Rectangle, container.ChildObjects[0], "AppendRenderItems should create the background rectangle.");
+            var rotationGroup = (BoundingBox)container.TextBody.Parent.Parent;
+            Assert.AreEqual("Textbox_BG", rotationGroup.ChildObjects[0].Name, "AppendRenderItems should take the background rectangle into use.");
         }
         #endregion
 

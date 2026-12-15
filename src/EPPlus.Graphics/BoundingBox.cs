@@ -134,7 +134,10 @@ namespace EPPlus.Graphics
         /// immediately in the global position of GroupItem without affecting local position)
         /// </summary>
         public Graphics.TranformPoint TranslationOffset = new Graphics.TranformPoint(0, 0);
-        public Graphics.TranformPoint RotationPoint
+        /// <summary>
+        /// The point the item rotates around. Virtual so an item can compute it from other values and never go stale.
+        /// </summary>
+        public virtual Graphics.TranformPoint RotationPoint
         {
             get
             {

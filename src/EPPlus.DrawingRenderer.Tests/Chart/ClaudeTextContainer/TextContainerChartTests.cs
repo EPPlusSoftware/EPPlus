@@ -76,6 +76,28 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 StringAssert.Contains(svg, "North", "The axis labels were not rendered.");
             }
         }
+
+        [TestMethod]
+        public void AxisLabels_HaveNoTextBodyOffset()
+        {
+            //The margin fill is now sized by BoxWidth/BoxHeight, which include TextBody.Left/Top.
+            //Axis label layout reads the fill through Width/Height, so it only stays the same while the offset is 0.
+            using (var p = CreatePackage(out var chart))
+            {
+                var renderer = CreateRenderer(chart);
+                var textBoxes = renderer.HorizontalAxis?.Textboxes?.TextBoxes;
+                Assert.IsNotNull(textBoxes, "The horizontal axis labels were not created.");
+                Assert.IsTrue(textBoxes.Count > 0, "The horizontal axis has no labels.");
+
+                foreach (var tb in textBoxes)
+                {
+                    Assert.AreEqual(0d, tb.TextBody.Left, Delta, "An axis label text body has a left offset.");
+                    Assert.AreEqual(0d, tb.TextBody.Top, Delta, "An axis label text body has a top offset.");
+                    Assert.AreEqual(tb.LeftMargin + tb.TextBody.Width + tb.RightMargin, tb.BoxWidth, Delta);
+                    Assert.AreEqual(tb.TopMargin + tb.TextBody.Height + tb.BottomMargin, tb.BoxHeight, Delta);
+                }
+            }
+        }
         #endregion
 
         #region Chart title
@@ -92,7 +114,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 var textBox = renderer.Title.TextBox;
 
                 Assert.IsNotNull(textBox);
-                Assert.AreSame(textBox.Rectangle, textBox.ChildObjects[0], "The title background must be drawn below the text.");
+                var rotationGroup = textBox.TextBody.Parent.Parent;
+                Assert.AreSame(textBox.Rectangle, rotationGroup.ChildObjects[0], "The title background must be drawn below the text.");
                 StringAssert.Contains(textBox.Rectangle.Style.FillColor.ToLowerInvariant(), "ffff00");
                 Assert.AreEqual(textBox.BoxWidth, textBox.Rectangle.Width, Delta);
                 Assert.AreEqual(textBox.BoxHeight, textBox.Rectangle.Height, Delta);
@@ -118,6 +141,28 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 Assert.IsTrue(rectIx > groupIx && textIx > rectIx, "The title background must be inside the title group and before the text.");
                 Assert.AreEqual(1, CountOf(svg, BackgroundRectName), "Only the chart title should have a background rectangle.");
                 Assert.AreEqual(1, CountOf(svg, "UniqueTitleText"), "The title text should be rendered once.");
+            }
+        }
+
+        [TestMethod]
+        public void ChartTitle_RectangleLocalBottomAndRight_AreBoxSize()
+        {
+            //ChartRenderer/DrawingChart place the plot area at Title.Rectangle.Bottom + margin, and the
+            //horizontal axis title code reads Rectangle.Right. Both are local values and must not include the margins.
+            using (var p = CreatePackage(out var chart))
+            {
+                chart.Title.Text = "Sales by region";
+                chart.XAxis.Title.Text = "Category axis";
+
+                var renderer = CreateRenderer(chart);
+                var title = renderer.Title;
+                var axisTitle = renderer.HorizontalAxis.Title;
+
+                Assert.IsTrue(title.TextBox.TopMargin > 0, "Precondition: the title has a top margin.");
+                Assert.AreEqual(title.TextBox.BoxHeight, title.Rectangle.Bottom, Delta);
+                Assert.AreEqual(title.TextBox.BoxWidth, title.Rectangle.Right, Delta);
+                Assert.AreEqual(axisTitle.TextBox.BoxWidth, axisTitle.Rectangle.Right, Delta);
+                Assert.AreEqual(axisTitle.TextBox.BoxHeight, axisTitle.Rectangle.Bottom, Delta);
             }
         }
 
@@ -275,9 +320,62 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
                 var svg = chart.ToSvg();
 
-                //The data label text box is rotated with an explicit rotation point (CenterRotationPoint).
+                //The data label text box is rotated with InnerRotation around the box centre (SetRotationAnchorInner(Middle)).
                 Assert.IsTrue(svg.Contains("rotate(-45, ") || svg.Contains("rotate(45, "),
                     "Rotated data labels should be rotated around an explicit rotation point. SVG: " + svg);
+            }
+        }
+
+        [TestMethod]
+        public void RotatedDataLabels_BackgroundTurnsWithText()
+        {
+            //The background is in the rotation group with the text, so in every label the order must be:
+            //the label group, the rotation, the background, the text.
+            using (var p = CreatePackage(out var chart))
+            {
+                chart.Series[0].DataLabel.ShowValue = true;
+                chart.Series[0].DataLabel.TextBody.Rotation = -45;
+                chart.Series[0].DataLabel.Fill.Style = eFillStyle.SolidFill;
+                chart.Series[0].DataLabel.Fill.Color = Color.FromArgb(255, 255, 0);
+
+                var svg = chart.ToSvg();
+
+                var labels = 0;
+                var ix = svg.IndexOf(TextBoxGroupName, StringComparison.Ordinal);
+                while (ix >= 0)
+                {
+                    labels++;
+                    var next = svg.IndexOf(TextBoxGroupName, ix + 1, StringComparison.Ordinal);
+                    var end = next < 0 ? svg.Length : next;
+                    var label = svg.Substring(ix, end - ix);
+
+                    var rotIx = label.IndexOf("rotate(", StringComparison.Ordinal);
+                    var bgIx = label.IndexOf(BackgroundRectName, StringComparison.Ordinal);
+                    var textIx = label.IndexOf("<text", StringComparison.Ordinal);
+                    Assert.IsTrue(rotIx >= 0, $"Label {labels} is not rotated. SVG: {label}");
+                    Assert.IsTrue(bgIx > rotIx, $"The background of label {labels} is not inside the rotated group. SVG: {label}");
+                    Assert.IsTrue(textIx > bgIx, $"The background of label {labels} must come before its text. SVG: {label}");
+
+                    ix = next;
+                }
+                Assert.IsTrue(labels >= 4, $"Expected at least one rotated label per data point, found {labels}.");
+            }
+        }
+
+        [TestMethod]
+        public void RotatedDataLabels_StayCentredOnTheirUnrotatedPosition()
+        {
+            //The label is placed by its rotated bounding box and must turn around the centre of its box,
+            //so the rotation point written to the SVG must be the box centre.
+            using (var p = CreatePackage(out var chart))
+            {
+                chart.Series[0].DataLabel.ShowValue = true;
+                chart.Series[0].DataLabel.TextBody.Rotation = -45;
+
+                var svg = chart.ToSvg();
+
+                Assert.IsFalse(svg.Contains("rotate(-45)") || svg.Contains("rotate(45)"),
+                    "A data label is rotated around its top-left corner instead of its centre. SVG: " + svg);
             }
         }
         #endregion

@@ -155,7 +155,10 @@ namespace EPPlus.Graphics
             }
         }
 
-        public Vector2 Size { get; set; } = Vector2.Zero;
+        /// <summary>
+        /// The size of the item. Virtual so an item can compute its size from other values and never go stale.
+        /// </summary>
+        public virtual Vector2 Size { get; set; } = Vector2.Zero;
 
         public int Z { get; set; } = 0;
 
