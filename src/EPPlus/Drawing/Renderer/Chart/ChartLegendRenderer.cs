@@ -578,7 +578,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     maxIconLength = il;
                 }
-                if (c.ChartType == eChartType.Pie && maxIconLength < MinPieLength)
+                if (ChartTypeFallback.GetRenderChartType(c) == eChartType.Pie && maxIconLength < MinPieLength)
                 {
                     maxIconLength = MinPieLength;
                 }                
@@ -662,7 +662,7 @@ namespace EPPlusImageRenderer.Svg
                         {
                             var sls = new DrawingLegendSerie();
 
-                            switch (ct.ChartType)
+                            switch (ChartTypeFallback.GetRenderChartType(ct))
                             {
                                 case eChartType.Line:
                                 case eChartType.LineMarkers:

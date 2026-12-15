@@ -490,6 +490,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
             }
             linePath.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index, chartType.Series.Count() / 6, true), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
+            ChartTypeFallback.ApplyLine3DRibbonColor(linePath.Style, ChartRenderer.Theme, chartType, serie);
             linePath.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, serie.Effect);
             linePath.Style.FillColor = "none";    //No fill for line
             linePath.Style.StrokeMiterLimit = 4;  //A much higher value of the miter limit, might cause the "spike" to get beyond the data point on the vertical scale..

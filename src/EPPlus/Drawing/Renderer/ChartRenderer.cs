@@ -98,13 +98,13 @@ namespace EPPlusImageRenderer
                 Legend = null;
             }
 
-            if (Chart.Axis.Length != 0)
+            if (RenderAxes.Length != 0)
             {
                 HorizontalAxis = GetAxis(false);
                 VerticalAxis = GetAxis(true);
             }
 
-            if (chart.Axis.Length > 2)
+            if (RenderAxes.Length > 2)
             {
                 SecondVerticalAxis = GetAxis(true, 2);
                 SecondHorizontalAxis = GetAxis(false, 2);
@@ -670,16 +670,33 @@ namespace EPPlusImageRenderer
             ChartArea = item;
         }
 
+        ExcelChartAxis[] _renderAxes;
+        /// <summary>
+        /// The axes to render. The series axis (c:serAx) of a 3D chart gives the depth, which is not drawn when the chart is rendered as 2D.
+        /// The legend shows the series names instead.
+        /// </summary>
+        private ExcelChartAxis[] RenderAxes
+        {
+            get
+            {
+                if (_renderAxes == null)
+                {
+                    _renderAxes = Chart.Axis.Where(x => x.AxisType != eAxisType.Serie).ToArray();
+                }
+                return _renderAxes;
+            }
+        }
+
         private ChartAxisRenderer GetAxis(bool vertical, int offset = 0)
         {
-            var axis = (ExcelChartAxisStandard)Chart.Axis[offset];
+            var axis = (ExcelChartAxisStandard)RenderAxes[offset];
             if (axis.IsVertical == vertical)
             {
                 return new ChartAxisRenderer(this, axis);
             }
-            else if (Chart.Axis.Length > offset + 1)
+            else if (RenderAxes.Length > offset + 1)
             {
-                axis = (ExcelChartAxisStandard)Chart.Axis[offset + 1];
+                axis = (ExcelChartAxisStandard)RenderAxes[offset + 1];
                 return new ChartAxisRenderer(this, axis);
             }
             return null;

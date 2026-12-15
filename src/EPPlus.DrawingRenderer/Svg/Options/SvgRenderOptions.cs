@@ -52,6 +52,14 @@ namespace EPPlus.DrawingRenderer.Svg
         /// decides whether fonts are substituted.
         /// </summary>
         public bool EmbedFonts { get; set; } = true;
+
+        /// <summary>
+        /// When true (the default), a chart type that cannot be rendered yet is rendered as the closest supported chart type,
+        /// for example a 3D column chart as a 2D column chart. The data, labels and formatting are kept, effects such as the 3D perspective are not.
+        /// When false, rendering such a chart throws a <see cref="System.NotSupportedException"/>.
+        /// This property will be removed when all chart types are supported.
+        /// </summary>
+        public bool UseFallbackForUnsupportedChartTypes { get; set; } = true;
     }
     
 }

@@ -61,10 +61,35 @@ namespace EPPlusImageRenderer.Svg
                 ChartRenderer.Legend.Rectangle.Top = legendTop;
             }
 
-            rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _pa.Fill, ChartRenderer.Chart.StyleManager.Style?.PlotArea.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
-            rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, _pa.Border, ChartRenderer.Chart.StyleManager.Style?.PlotArea.BorderReference.Color, _pa.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
+            var backWall = GetBackWall();
+            if (backWall == null)
+            {
+                rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _pa.Fill, ChartRenderer.Chart.StyleManager.Style?.PlotArea.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
+                rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, _pa.Border, ChartRenderer.Chart.StyleManager.Style?.PlotArea.BorderReference.Color, _pa.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
+            }
+            else
+            {
+                //A 3D chart rendered as 2D: the back wall is behind the series, as the plot area of a 2D chart.
+                rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, backWall.Fill, ChartRenderer.Chart.StyleManager.Style?.Wall.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
+                rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, backWall.Border, ChartRenderer.Chart.StyleManager.Style?.Wall.BorderReference.Color, backWall.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
+            }
             Rectangle = rect;
             Rectangle.Name = "PlotArea_Rectangle";
+        }
+
+        /// <summary>
+        /// In a 3D chart the plot area usually has no fill and the color is on the walls.
+        /// When a 3D bar, column or line chart is rendered as 2D, the back wall is used for the plot area,
+        /// unless the plot area has a fill of its own or the back wall has no formatting.
+        /// Pie charts have no walls.
+        /// </summary>
+        private ExcelChartSurface GetBackWall()
+        {
+            var chart = ChartRenderer.Chart;
+            if (chart.IsType3D() == false || chart.IsTypePieDoughnut() || chart.BackWall == null) return null;
+            if (_pa.Fill.IsEmpty == false || _pa.Border.IsEmpty == false) return null;
+            if (chart.BackWall.Fill.IsEmpty && chart.BackWall.Border.IsEmpty) return null;
+            return chart.BackWall;
         }
 
         private RectRenderItem GetPlotareaRect()
@@ -379,7 +404,7 @@ namespace EPPlusImageRenderer.Svg
 
             //Support for older chartStyles
             //Pie charts are strange and do not color plot area, at id 33 and up other charts do
-            if (ChartRenderer.Chart.ChartType == eChartType.Pie && chartId < 149)
+            if (global::OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeFallback.GetRenderChartType(ChartRenderer.Chart) == eChartType.Pie && chartId < 149)
             {
                 if(chartId > 100)
                 {

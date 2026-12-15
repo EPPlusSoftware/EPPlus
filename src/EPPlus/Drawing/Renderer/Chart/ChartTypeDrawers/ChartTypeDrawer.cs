@@ -240,7 +240,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             var drawers = new List<ChartTypeDrawer>();
             foreach (var ct in svgChart.Chart.PlotArea.ChartTypes)
             {
-                switch (ct.ChartType)
+                //3D bar, column, line and pie charts are rendered as their 2D counterparts.
+                switch (global::OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeFallback.GetRenderChartType(ct))
                 {
                     case eChartType.Line:
                     case eChartType.LineMarkers:
