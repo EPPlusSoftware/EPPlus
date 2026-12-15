@@ -462,15 +462,15 @@ namespace EPPlus.Export.ImageRenderer.Tests.Chart
         {
             using var package = CreateWorkbook(eChartType.PieExploded, ePresetChartStyleMultiSeries.PieChartStyle7);
             var ws = package.Workbook.Worksheets[0];
+
+            var pChart = ws.Drawings[0].As.Chart.PieChart;
+            pChart.DataLabel.TextSettings.Fill.Color = Color.Blue;
+
             var svg = ws.Drawings[0].ToSvg();
 
             //var of = GetOutputFile("", "PieChartHtml_dlbls.xlsx");
             //package.SaveAs(of);
-
-            var pChart = ws.Drawings[0].As.Chart.PieChart;
             pChart.DataLabel.ShowLegendKey = true;
-
-            pChart.DataLabel.TextSettings.Fill.Color = Color.Blue;
 
             var svgWithLegendKey = ws.Drawings[0].ToSvg();
 

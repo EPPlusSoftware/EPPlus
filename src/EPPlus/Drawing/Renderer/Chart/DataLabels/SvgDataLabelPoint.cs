@@ -25,8 +25,10 @@ using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
+using static OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions.RoundingHelper;
 
 namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 {
@@ -306,7 +308,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     //Default font size for an item within a drawing is 10pt if unspecified
                     var rtItem = new RichTextFormatSimple(finalString, "Aptos Narrow", 10f);
-                    rtItem.FontColor = Color.Black;
+                    TypeConverter converter = TypeDescriptor.GetConverter(typeof(Color));
+                    rtItem.FontColor = (Color)converter.ConvertFromString(txtBox.TextBody.Style.FillColor);
+                    //rtItem.FontColor = Color.Black;
                     txtBox.TextBody.AddParagraph(rtItem);
                     txtBox.TextBody.Paragraphs[0].HorizontalAlignment = TextAlignment.Center;
                 }
@@ -919,18 +923,26 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
 
                         ////TODO: make input parameter in pie chart
-                        //bool canFitInCenter = false;
-                        //if (canFitInCenter)
-                        //{
-                        //    _contentGroup.Left += centerPoint.LocalPosition.X;
-                        //    _contentGroup.Top += centerPoint.LocalPosition.Y;
-                        //}
-                        //else
-                        //{
-                        //    //Set inside End
-                        //    SetInOut(endToBaseVector, endPoint.LocalPosition, false);
-                        //    //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
-                        //}
+                        bool canFitInCenter = false;
+                        if (canFitInCenter)
+                        {
+                            _contentGroup.Left += centerPoint.LocalPosition.X;
+                            _contentGroup.Top += centerPoint.LocalPosition.Y;
+                        }
+                        else
+                        {
+                            //When a slice is exploded its base is not at the same point as the circle center
+                            bool isExploded = (AreEqualRounded(basePoint.Position.X, maxBoundsPieSlice.Circle.Position.X, 3) == false) && (AreEqualRounded(basePoint.Position.Y, maxBoundsPieSlice.Circle.Position.Y, 3) == false);
+                            if (isExploded)
+                            {
+                                //Scale the label inwards if it sticks out
+                                SetAdjustedTextBoxPosition(endToBaseVector, false);
+                            }
+
+                            //Set inside End
+                            //SetInOut(endToBaseVector, endPoint.LocalPosition, false);
+                            //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
+                        }
                     }
                     else
                     {
@@ -949,6 +961,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             AdjustLeaderLinesForManualLayout();
             AdjustPositionIfOutsideChartAndNotManualLayout();
         }
+
+        bool AreEqualRounded(double a, double b, int decimals)
+        {
+            return Math.Round(a, decimals) == Math.Round(b, decimals);
+        }
+
 
         internal void SetParentPoint(BoundingBox parentPoint)
         {
