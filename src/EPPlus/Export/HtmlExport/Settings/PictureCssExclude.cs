@@ -15,6 +15,7 @@ namespace OfficeOpenXml.Export.HtmlExport
 {
     /// <summary>
     /// HTML Settings for excluding picture css settings.
+    /// Only applies to pictures. Charts and shapes are exported as svg, which contains their borders.
     /// </summary>
     public class PictureCssExclude
     {

@@ -34,6 +34,44 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
         protected List<string> _dataTypes = new List<string>();
         protected ExporterContext _exporterContext;
 
+        /// <summary>
+        /// The drawing settings of the export. Null includes all drawings that support svg export.
+        /// </summary>
+        internal virtual HtmlDrawingSettings DrawingSettings
+        {
+            get
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// If a drawing should be included: not if it is hidden, and from the drawing settings: the <see cref="HtmlDrawingSettings.ExcludeDrawingHandler"/>
+        /// for all drawing types, and the chart and shape settings for charts and shapes.
+        /// </summary>
+        internal bool IsDrawingTypeIncluded(ExcelDrawing d)
+        {
+            //Hidden drawings are not shown in Excel.
+            if (d.Hidden) return false;
+            var s = DrawingSettings;
+            if (s == null) return true;
+            if (s.ExcludeDrawingHandler != null && s.ExcludeDrawingHandler(d))
+            {
+                return false;
+            }
+            if (d is ExcelChart chart)
+            {
+                if (s.IncludeCharts == false) return false;
+                //Without the fallback a chart that can only be rendered as a similar chart type is left out, instead of failing the export.
+                return s.UseFallbackForUnsupportedChartTypes || chart.RequiresSvgChartTypeFallback == false;
+            }
+            if (d is ExcelShape)
+            {
+                return s.IncludeShapes;
+            }
+            return true;
+        }
+
         internal void SetExporterContext(ExporterContext context)
         {
             _exporterContext = context;
@@ -70,6 +108,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                     if (drawingAddress.Collide(range) == ExcelAddressBase.eAddressCollision.No) continue;
                     if (d is ExcelPicture p)
                     {
+                        if (IsDrawingTypeIncluded(p) == false) continue;
                         p.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         p.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);
 
@@ -87,7 +126,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                             ToColumnOff = toColOff
                         });
                     }
-                    else if(d.SupportsSvgExport && (d is ExcelShape || d is ExcelChart))
+                    else if(d.SupportsSvgExport && (d is ExcelShape || d is ExcelChart) && IsDrawingTypeIncluded(d))
                     {
                         d.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         d.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);
@@ -185,7 +224,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                 foreach (var d in range.Worksheet.Drawings)
                 {
-                    if (d.SupportsSvgExport && (d.IncludeInHtmlExport == eDrawingInclude.Include || d.IncludeInHtmlExport == eDrawingInclude.IncludeInHtmlOnly))
+                    if (d.SupportsSvgExport && IsDrawingTypeIncluded(d) && (d.IncludeInHtmlExport == eDrawingInclude.Include || d.IncludeInHtmlExport == eDrawingInclude.IncludeInHtmlOnly))
                     {
                         d.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         d.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);

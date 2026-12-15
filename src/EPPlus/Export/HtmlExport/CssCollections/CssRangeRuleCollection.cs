@@ -429,7 +429,7 @@ namespace OfficeOpenXml.Export.HtmlExport.CssCollections
 
         internal void AddDrawingToCss(HtmlSvgDrawing d)
         {
-            var translator = new CssImageTranslator(d);
+            var translator = new CssImageTranslator(d, _context.Drawings);
 
             if (translator.type == null) return;
 

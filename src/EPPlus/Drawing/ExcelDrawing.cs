@@ -414,6 +414,27 @@ namespace OfficeOpenXml.Drawing
             }
         }
         /// <summary>
+        /// If the drawing is hidden. A hidden drawing is not shown in Excel, but is kept in the workbook and listed in the Selection pane.
+        /// Hidden drawings are not included in the html export.
+        /// </summary>
+        /// <exception cref="NotSupportedException">If the drawing type has no non-visual properties, when setting the value.</exception>
+        public bool Hidden
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(_nvPrPath)) return false;
+                return GetXmlNodeBool(_nvPrPath + "/@hidden");
+            }
+            set
+            {
+                if (string.IsNullOrEmpty(_nvPrPath))
+                {
+                    throw new NotSupportedException("This drawing type cannot be hidden.");
+                }
+                SetXmlNodeBool(_nvPrPath + "/@hidden", value, false);
+            }
+        }
+        /// <summary>
         /// How Excel resize drawings when the column width is changed within Excel.
         /// </summary>
         public eEditAs EditAs

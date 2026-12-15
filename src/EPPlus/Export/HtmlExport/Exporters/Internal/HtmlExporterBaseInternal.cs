@@ -28,6 +28,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime;
+using System.Text;
 using System.Xml;
 using static OfficeOpenXml.Export.HtmlExport.ColumnDataTypeManager;
 
@@ -459,33 +460,72 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
         {
             if (d != null)
             {
-                var child = new HTMLElement(HtmlElements.Img);
                 string drawingName = HtmlExportTableUtil.GetClassName(d.Drawing.Name, $"drawing{d.Drawing.Id}");
-                child.AddAttribute("alt", d.Drawing.Name);
-                if (settings.Drawings.AddNameAsId)
-                {
-                    child.AddAttribute("id", drawingName);
-                }
-
+                var altText = HtmlDrawingSvg.EncodeAttribute(HtmlDrawingSvg.GetAlternativeText(d.Drawing));
+                HTMLElement child;
                 if (settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly)
                 {
+                    //The svg is inlined in a div. No css is written in this mode, so the position and size are set in a style attribute.
+                    var svg = HtmlDrawingSvg.Render(d.Drawing, settings.Drawings);
+                    if (svg == null) return;
                     child = new HTMLElement(HtmlElements.Svg);
                     child.ElementName = "div";
-                    child.Content = d.Drawing.ToSvg();
-                    //var _encodedImage = ImageEncoder.EncodeImage(image, out type);
-
-                    //child.AddAttribute("src", $"data:{GetContentType(type.Value)};base64,{_encodedImage}");
+                    child.Content = svg;
+                    child.AddAttribute("role", "img");
+                    child.AddAttribute("aria-label", altText);
+                    var style = GetInlineDrawingStyle(d, settings.Drawings);
+                    if (string.IsNullOrEmpty(style) == false)
+                    {
+                        child.AddAttribute("style", style);
+                    }
                 }
                 else
                 {
+                    child = new HTMLElement(HtmlElements.Img);
+                    child.AddAttribute("alt", altText);
                     child.AddAttribute("class", $"{settings.StyleClassPrefix}drawing-{drawingName} {settings.StyleClassPrefix}drawing-prop-{drawingName}");
+                }
+                if (settings.Drawings.AddNameAsId)
+                {
+                    child.AddAttribute("id", drawingName);
                 }
                 parent._childElements.Add(child);
             }
         }
 
+        /// <summary>
+        /// The same position, size and margin declarations as the css of a drawing, for a style attribute.
+        /// </summary>
+        private static string GetInlineDrawingStyle(HtmlSvgDrawing d, HtmlDrawingSettings drawings)
+        {
+            var context = new TranslatorContext((CssExportSettings)null) { Drawings = drawings };
+            var sb = new StringBuilder();
+            foreach (var declaration in new CssDrawingPropertiesTranslator(d).GenerateDeclarationList(context))
+            {
+                sb.Append(declaration.Name).Append(':').Append(declaration.ValuesToString()).Append(';');
+            }
+            if (d.FromColumnOff != 0 && drawings.AddMarginLeft)
+            {
+                sb.Append($"margin-left:{d.FromColumnOff / ExcelPicture.EMU_PER_PIXEL}px;");
+            }
+            if (d.FromRowOff != 0 && drawings.AddMarginTop)
+            {
+                sb.Append($"margin-top:{d.FromRowOff / ExcelPicture.EMU_PER_PIXEL}px;");
+            }
+            sb.Append($"z-index:{d.Drawing.Id};");
+            return sb.ToString();
+        }
+
         protected List<int> _columns = new List<int>();
         protected HtmlExportSettings Settings;
+
+        internal override HtmlDrawingSettings DrawingSettings
+        {
+            get
+            {
+                return Settings?.Drawings;
+            }
+        }
         protected readonly List<ExcelAddressBase> _mergedCells = new List<ExcelAddressBase>();
 
         protected void LoadVisibleColumns(ExcelRangeBase range)
