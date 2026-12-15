@@ -100,7 +100,7 @@ namespace EPPlus.DrawingRenderer.Svg
             {
                 return string.Empty;
             }
-            return $"textLength=\"{width.Value.PointToPixelString()}\" lengthAdjust=\"spacing\" ";
+            return $"textLength=\"{width.Value.ToSvgPixels()}\" lengthAdjust=\"spacing\" ";
         }
 
         public override void Render(TextRunRenderItem textRun)
@@ -117,10 +117,10 @@ namespace EPPlus.DrawingRenderer.Svg
             {
                 // For sub- and superscript, move the text up or down by baseline% of the font size.
                 // A negative value moves it up, a positive value down.
-                sb.Append($"dy=\"{(fontSize.PointToPixel() * -textRun._baseline / 100D).ToString(CultureInfo.InvariantCulture)}px\" ");
+                sb.Append($"dy=\"{SvgNumberFormat.ToSvgNumber(fontSize.PointToPixel() * -textRun._baseline / 100D)}px\" ");
             }
-            sb.Append($"x=\"{textRun.Left.PointToPixelString()}\" ");
-            sb.Append($"y=\"{textRun.YPosition.PointToPixelString()}px\" ");
+            sb.Append($"x=\"{textRun.Left.ToSvgPixels()}\" ");
+            sb.Append($"y=\"{textRun.YPosition.ToSvgPixels()}px\" ");
 
             if (textRun._measurementFont != null && segments == null)
             {
@@ -134,7 +134,7 @@ namespace EPPlus.DrawingRenderer.Svg
             if (textRun._measurementFont != null)
             {
                 style.Append("font-family:").Append(FontPlan.GetFontFamilyAttributeValue(textRun._measurementFont)).Append(';');
-                style.Append("font-size:").Append(fontSize.ToString(CultureInfo.InvariantCulture)).Append("px;");
+                style.Append("font-size:").Append(SvgNumberFormat.ToSvgNumber(fontSize)).Append("px;");
             }
             AppendFontStyleDeclarations(textRun, style);
             if (string.IsNullOrEmpty(textRun.Style.FillColor) == false)

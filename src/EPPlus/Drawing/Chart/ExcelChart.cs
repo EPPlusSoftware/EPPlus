@@ -587,7 +587,7 @@ namespace OfficeOpenXml.Drawing.Chart
                            ChartType == eChartType.ConeBarStacked100 ||
                            ChartType == eChartType.ConeColStacked100 ||
                            ChartType == eChartType.CylinderBarStacked100 ||
-                           ChartType == eChartType.CylinderColStacked ||
+                           ChartType == eChartType.CylinderColStacked100 ||
                            ChartType == eChartType.LineMarkersStacked100 ||
                            ChartType == eChartType.LineStacked100 ||
                            ChartType == eChartType.PyramidBarStacked100 ||
@@ -662,6 +662,10 @@ namespace OfficeOpenXml.Drawing.Chart
             return ChartType == eChartType.ColumnClustered ||
                            ChartType == eChartType.ColumnStacked ||
                            ChartType == eChartType.ColumnStacked100 ||
+                           ChartType == eChartType.Column3D ||
+                           ChartType == eChartType.ConeCol ||
+                           ChartType == eChartType.CylinderCol ||
+                           ChartType == eChartType.PyramidCol ||
                            ChartType == eChartType.ColumnClustered3D ||
                            ChartType == eChartType.ColumnStacked3D ||
                            ChartType == eChartType.ColumnStacked1003D ||
@@ -1278,8 +1282,49 @@ namespace OfficeOpenXml.Drawing.Chart
         }
         /// <summary>
         /// Returns true if the chart supports svg export via the <see cref="ExcelDrawing.ToSvg()"/> method.
+        /// All chart types in the plot area must be supported. 3D bar, column, line and pie charts are supported and rendered as 2D,
+        /// unless <c>SvgRenderOptions.UseFallbackForUnsupportedChartTypes</c> is set to false.
         /// </summary>
-        public override bool SupportsSvgExport => _svgSupportedChartTypes.Contains(ChartType);
+        public override bool SupportsSvgExport
+        {
+            get
+            {
+                if (_isChartEx) return false;
+                var chartTypes = PlotArea?.ChartTypes;
+                if (chartTypes == null || chartTypes.Any() == false)
+                {
+                    return IsSvgSupportedChartType(ChartType);
+                }
+                return chartTypes.All(x => IsSvgSupportedChartType(x.ChartType));
+            }
+        }
+
+        /// <summary>
+        /// True if any chart type in the plot area is rendered as another chart type, for example a 3D chart as 2D.
+        /// </summary>
+        internal bool RequiresSvgChartTypeFallback
+        {
+            get
+            {
+                var chartTypes = PlotArea?.ChartTypes;
+                if (chartTypes == null || chartTypes.Any() == false)
+                {
+                    return IsFallbackChartType(ChartType);
+                }
+                return chartTypes.Any(x => IsFallbackChartType(x.ChartType));
+            }
+        }
+
+        private static bool IsFallbackChartType(eChartType chartType)
+        {
+            return global::OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeFallback.GetRenderChartType(chartType) != chartType;
+        }
+
+        private static bool IsSvgSupportedChartType(eChartType chartType)
+        {
+            //3D types are rendered as their 2D counterparts.
+            return _svgSupportedChartTypes.Contains(global::OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeFallback.GetRenderChartType(chartType));
+        }
 
     }
 }

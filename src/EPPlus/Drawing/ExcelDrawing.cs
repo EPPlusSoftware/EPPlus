@@ -2602,6 +2602,7 @@ namespace OfficeOpenXml.Drawing
         /// <summary>
         /// Converts the drawing to a SVG image. 
         /// This is currently only supported for shapes, line-, column-, bar- and pie- charts.
+        /// 3D line-, column-, bar- and pie charts are rendered as 2D charts.
         /// Please use <see cref="SupportsSvgExport"/> to verify svg export is supported.
         /// </summary>
         /// <returns>The svg image.</returns>
@@ -2613,6 +2614,8 @@ namespace OfficeOpenXml.Drawing
         /// <summary>
         /// Converts the drawing to a SVG image. 
         /// This is currently only supported for shapes, line-, column-, bar- and pie- charts.
+        /// 3D line-, column-, bar- and pie charts are rendered as 2D charts.
+        /// Please use <see cref="SupportsSvgExport"/> to verify svg export is supported.
         /// </summary>
         /// <param name="options"></param>
         /// <returns>The svg image.</returns>
@@ -2625,20 +2628,25 @@ namespace OfficeOpenXml.Drawing
             {
                 return ((ExcelShape)this).ToSvg(o);
             }
-            else if (this.DrawingType == eDrawingType.Chart)
+            else if (this.DrawingType == eDrawingType.Chart && SupportsSvgExport)
             {
-                var cr = new ChartRenderer((ExcelChart)this, o);
+                var chart = (ExcelChart)this;
+                if (o.UseFallbackForUnsupportedChartTypes == false && chart.RequiresSvgChartTypeFallback)
+                {
+                    throw new NotSupportedException($"Chart type {chart.ChartType} can only be rendered to svg as a similar chart type. Set {nameof(SvgRenderOptions.UseFallbackForUnsupportedChartTypes)} to true to render it.");
+                }
+                var cr = new ChartRenderer(chart, o);
 
                 var sb = new StringBuilder();
 
                 var shapeRenderer = new SvgShapeRenderer(this.GetBoundingBox(), sb, o, cr.RenderContext);
                 shapeRenderer.Render(cr.RenderItems);
 
-                var str = sb.ToString();
+                var str = SvgOutputFinalizer.Complete(sb.ToString(), shapeRenderer.Bounds, cr.RenderContext);
 
                 return str;
             }
-            throw new NotSupportedException("Only line-, column-, bar- and pie charts and shapes can be rendered to svg");
+            throw new NotSupportedException("Only line-, column-, bar- and pie charts (3D charts are rendered as 2D) and shapes can be rendered to svg");
         }
     }
 }

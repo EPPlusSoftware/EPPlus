@@ -55,6 +55,10 @@ namespace EPPlus.DrawingRenderer
 
         SvgRenderOptions _options;
         readonly SvgFontPlan _fontPlan;
+        /// <summary>
+        /// Added to every id in the svg, see <see cref="SvgRenderOptions.IdPrefix"/>.
+        /// </summary>
+        readonly string _idPrefix;
         public SvgShapeRenderer(BoundingBox bounds, StringBuilder outputStream, SvgRenderOptions options)
             : this(bounds, outputStream, options, null)
         {
@@ -70,7 +74,8 @@ namespace EPPlus.DrawingRenderer
         public SvgShapeRenderer(BoundingBox bounds, StringBuilder outputStream, SvgRenderOptions options, RenderContext? renderContext)
         {
             _fontPlan = new SvgFontPlan(renderContext, options.EmbedFonts);
-            BasicShapesRenderer = new SvgBasicShapesRenderer(outputStream, _fontPlan);
+            _idPrefix = options.IdPrefix ?? CreateIdPrefix();
+            BasicShapesRenderer = new SvgBasicShapesRenderer(outputStream, _fontPlan, _idPrefix);
             _options = options;
             //Override size.
             if (options.Width.HasValue)
@@ -92,6 +97,15 @@ namespace EPPlus.DrawingRenderer
         public BoundingBox Bounds { get; }
         public string ViewBox { get; set; }
         public bool Render(List<Transform> items)
+        {
+            //All numbers in the svg are rounded to the decimals of the options while rendering.
+            using (SvgNumberFormat.Begin(_options.CoordinateDecimals))
+            {
+                return RenderItems(items);
+            }
+        }
+
+        private bool RenderItems(List<Transform> items)
         {
             OutputStream.Clear();
             OutputStream.Append($"<svg {_options.SvgSize.Width.ToAttributeString("width", Math.Round(Bounds.Width.PointToPixel()))} {_options.SvgSize.Height.ToAttributeString("height", Math.Round(Bounds.Height.PointToPixel()))} xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xml:space=\"default\" overflow=\"hidden\"{GetViewBoxAttr()} class=\"{RootClass}\">");
@@ -128,9 +142,17 @@ namespace EPPlus.DrawingRenderer
             return true;
         }
 
+        /// <summary>
+        /// A unique prefix for the ids of one svg. Starts with a letter, as an xml id must.
+        /// </summary>
+        private static string CreateIdPrefix()
+        {
+            return "e" + Guid.NewGuid().ToString("N").Substring(0, 8) + "_";
+        }
+
         private string GetViewBoxAttr()
         {
-            if (string.IsNullOrEmpty(ViewBox)) return $" viewBox=\"0 0 {Math.Round(Bounds.Width + 1,0).PointToPixelString()} {Math.Round(Bounds.Height + 1).PointToPixelString()}\""; // +1 here is to make sure outer borders are not clipped. This should be fixed for when the full calculation for the viewbox is implemented. For now, we just add 1 pixel to the width and height to make sure the outer border is not clipped.
+            if (string.IsNullOrEmpty(ViewBox)) return $" viewBox=\"0 0 {Math.Round(Bounds.Width + 1,0).ToSvgPixels()} {Math.Round(Bounds.Height + 1).ToSvgPixels()}\""; // +1 here is to make sure outer borders are not clipped. This should be fixed for when the full calculation for the viewbox is implemented. For now, we just add 1 pixel to the width and height to make sure the outer border is not clipped.
             return $" viewBox=\"{ViewBox}\"";
         }
 
@@ -148,9 +170,9 @@ namespace EPPlus.DrawingRenderer
                             {
                                 group.Name = $"Group{ix}";
                             }
-                            var clipId = $"{group.Name}_clip";
+                            var clipId = $"{_idPrefix}{group.Name}_clip";
                             var m = group.ClipMargin;
-                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{(-m).PointToPixelString()}\" y=\"{(-m).PointToPixelString()}\" width=\"{(group.ClippingRecangle.Width + 2 * m).PointToPixelString()}\" height=\"{(group.ClippingRecangle.Height + 2 * m).PointToPixelString()}\"/></clipPath>");
+                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{(-m).ToSvgPixels()}\" y=\"{(-m).ToSvgPixels()}\" width=\"{(group.ClippingRecangle.Width + 2 * m).ToSvgPixels()}\" height=\"{(group.ClippingRecangle.Height + 2 * m).ToSvgPixels()}\"/></clipPath>");
                             hs.Add(clipId);
                         }
                         PreRenderGroup(group.ChildObjects, defSb, hs, ref ix);
@@ -233,7 +255,7 @@ namespace EPPlus.DrawingRenderer
                 var key = style.GradientFill.GetKey();
                 if (_defsCache.TryGetValue(key, out string? name) == false)
                 {
-                    name = WriteGradient($"Gradient{ix}", defSb, hs, item, style.GradientFill, style.FillColorSource);
+                    name = WriteGradient($"{_idPrefix}Gradient{ix}", defSb, hs, item, style.GradientFill, style.FillColorSource);
                     _defsCache[key] = name;
                 }
                 style.FillColor = $"Url(#{name})";
@@ -243,7 +265,7 @@ namespace EPPlus.DrawingRenderer
                 var key = style.PatternFill.GetKey();
                 if (_defsCache.TryGetValue(key, out string? name) == false)
                 {
-                    name = WritePattern($"Pattern{style.PatternFill.PatternType}{ix}", defSb, hs, style.PatternFill, style.FillColorSource);
+                    name = WritePattern($"{_idPrefix}Pattern{style.PatternFill.PatternType}{ix}", defSb, hs, style.PatternFill, style.FillColorSource);
                     _defsCache[key] = name;
                 }
                 style.FillColor = $"Url(#{name})";
@@ -259,7 +281,7 @@ namespace EPPlus.DrawingRenderer
                         style.FilterName = $"Url(#{name})";
                     }
 
-                    name = WriteBlip("Blip", defSb, hs, item, name, ref filter);
+                    name = WriteBlip($"{_idPrefix}Blip", defSb, hs, item, name, ref filter);
                     _defsCache[key] = name;
                 }
                 style.FillColor = $"Url(#{name})";
@@ -269,7 +291,7 @@ namespace EPPlus.DrawingRenderer
                 var key = style.BorderGradientFill.GetKey() + item.UniqueKey;
                 if (_defsCache.TryGetValue(key, out string? name) == false)
                 {
-                    name = WriteGradient($"StrokeGradient{ix}", defSb, hs, item, style.BorderGradientFill, style.BorderColorSource);
+                    name = WriteGradient($"{_idPrefix}StrokeGradient{ix}", defSb, hs, item, style.BorderGradientFill, style.BorderColorSource);
                     _defsCache[key] = name;
                 }
                 style.BorderColor = $"Url(#{name})";
@@ -283,9 +305,9 @@ namespace EPPlus.DrawingRenderer
                 var blurKey = "ShadowBlur " + blur.ToString(CultureInfo.InvariantCulture);
                 if (_defsCache.TryGetValue(blurKey, out string? blurName) == false)
                 {
-                    blurName = $"ShadowBlur{ix}";
+                    blurName = $"{_idPrefix}ShadowBlur{ix}";
                     _defsCache[blurKey] = blurName;
-                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"><feGaussianBlur stdDeviation=\"{blur.PointToPixelString()}\"/></filter>");
+                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"><feGaussianBlur stdDeviation=\"{blur.ToSvgPixels()}\"/></filter>");
                 }
                 shadow.BlurFilterName = blurName;
             }
@@ -298,7 +320,7 @@ namespace EPPlus.DrawingRenderer
                 }
                 else if (string.IsNullOrEmpty(style.FilterName))
                 {
-                    name = GetFilterName(ix);
+                    name = _idPrefix + GetFilterName(ix);
                     _defsCache[key] = name;
                     style.FilterName = $"Url(#{name})";
                     filter = GetEffectFilter(name, style, drawShadowSeparately == false);
@@ -343,7 +365,7 @@ namespace EPPlus.DrawingRenderer
                 var dx = Math.Round(style.OuterShadowEffect.Distance * Math.Cos(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
                 var dy = Math.Round(style.OuterShadowEffect.Distance * Math.Sin(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
                 var blurRadius = (style.OuterShadowEffect.BlurRadius ?? 0D) / 3;
-                sb.Append($"<feDropShadow in=\"{source}\" dx=\"{dx.PointToPixelString()}\" dy=\"{dy.PointToPixelString()}\" stdDeviation=\"{blurRadius.PointToPixelString()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />");
+                sb.Append($"<feDropShadow in=\"{source}\" dx=\"{dx.ToSvgPixels()}\" dy=\"{dy.ToSvgPixels()}\" stdDeviation=\"{blurRadius.ToSvgPixels()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />");
             }
             return sb.ToString();
         }
@@ -742,7 +764,7 @@ namespace EPPlus.DrawingRenderer
                 // so the result looks the same as objectBoundingBox on that box.
                 return geometry +
                        "gradientUnits=\"userSpaceOnUse\" " +
-                       $"gradientTransform=\"matrix({w.PointToPixelString()} 0 0 {h.PointToPixelString()} {bb.Left.PointToPixelString()} {bb.Top.PointToPixelString()})\" " +
+                       $"gradientTransform=\"matrix({w.ToSvgPixels()} 0 0 {h.ToSvgPixels()} {bb.Left.ToSvgPixels()} {bb.Top.ToSvgPixels()})\" " +
                        "spreadMethod=\"pad\" ";
             }
         }
@@ -811,7 +833,7 @@ namespace EPPlus.DrawingRenderer
                     x2 = w - x1;
                 }
 
-                return $" x1=\"{(x1).PointToPixelString("0.00")}\" x2=\"{(x2).PointToPixelString("0.00")}\" y1=\"{y1.PointToPixelString("0.00")}\" y2=\"{y2.PointToPixelString("0.00")}\"";
+                return $" x1=\"{(x1).ToSvgPixels()}\" x2=\"{(x2).ToSvgPixels()}\" y1=\"{y1.ToSvgPixels()}\" y2=\"{y2.ToSvgPixels()}\"";
             }
             else if (angle.HasValue && angle != 0)
             {
@@ -863,7 +885,7 @@ namespace EPPlus.DrawingRenderer
                 var y = Bounds.Height * blipFill.StretchOffset.TopOffset / 100;
                 var width = Bounds.Width - x - Bounds.Width * blipFill.StretchOffset.RightOffset / 100;
                 var height = Bounds.Height - x - Bounds.Height * blipFill.StretchOffset.BottomOffset / 100;
-                return $" preserveAspectRatio=\"none\" x=\"{x.ToString(CultureInfo.InvariantCulture)}\" y=\"{y.ToString(CultureInfo.InvariantCulture)}\" width=\"{width.PointToPixelString()}\" height=\"{height.PointToPixelString()}\" ";
+                return $" preserveAspectRatio=\"none\" x=\"{SvgNumberFormat.ToSvgNumber(x)}\" y=\"{SvgNumberFormat.ToSvgNumber(y)}\" width=\"{width.ToSvgPixels()}\" height=\"{height.ToSvgPixels()}\" ";
             }
             else if (!(blipFill.Tile.HorizontalOffset == 0 && blipFill.Tile.VerticalOffset == 0 &&
                     blipFill.Tile.HorizontalRatio == 100 && blipFill.Tile.VerticalRatio == 100 && blipFill.Tile.FlipMode == TileFlipMode.None))
@@ -872,13 +894,13 @@ namespace EPPlus.DrawingRenderer
                 switch (blipFill.Tile.FlipMode)
                 {
                     case TileFlipMode.X:
-                        flip = $" transform=\"translate({Bounds.Width.ToString(CultureInfo.InvariantCulture)}, 0) scale(-1, 1)\"";
+                        flip = $" transform=\"translate({SvgNumberFormat.ToSvgNumber(Bounds.Width)}, 0) scale(-1, 1)\"";
                         break;
                     case TileFlipMode.Y:
-                        flip = $" transform=\"translate(0, {Bounds.Height.ToString(CultureInfo.InvariantCulture)}) scale(1, -1)\"";
+                        flip = $" transform=\"translate(0, {SvgNumberFormat.ToSvgNumber(Bounds.Height)}) scale(1, -1)\"";
                         break;
                     case TileFlipMode.XY:
-                        flip = $" transform=\"translate({Bounds.Width.ToString(CultureInfo.InvariantCulture)}, {Bounds.Height.ToString(CultureInfo.InvariantCulture)}) scale(-1, -1)\"";
+                        flip = $" transform=\"translate({SvgNumberFormat.ToSvgNumber(Bounds.Width)}, {SvgNumberFormat.ToSvgNumber(Bounds.Height)}) scale(-1, -1)\"";
                         break;
                 }
                 return $"{flip}";

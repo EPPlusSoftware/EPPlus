@@ -245,7 +245,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             //"<xsd:complexType name="CT_GapAmount">286 <xsd:attribute name="val" type="ST_GapAmount" default="150%"/>287 </xsd:complexType>"
             var gapWidth = chartType.GapWidth == int.MinValue ? 150 : chartType.GapWidth;
             var gapPercent = gapWidth / 100D;               // Gap width between bars/columns in percent
-            var overlapPercent = chartType.Overlap / 100D;  // Overlap  between bars/columns in percent            
+            //A 3D chart has no c:overlap. Stacked 3D bars are drawn on top of each other, as a 2D stacked chart with 100% overlap.
+            var overlap = chartType.IsType3D() && (chartType.IsTypeStacked() || chartType.IsTypePercentStacked()) ? 100 : chartType.Overlap;
+            var overlapPercent = overlap / 100D;  // Overlap  between bars/columns in percent            
             var slotWidth = yWidth / slotSize;
             var clusterWidth = slotWidth * 100 / (100 + gapWidth);
             var step = 1 - overlapPercent;

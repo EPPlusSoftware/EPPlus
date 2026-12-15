@@ -105,7 +105,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         {
             if(standardDatalabel.Position == eLabelPosition.BestFit && ChartRenderer.Chart.IsTypePie() == false)
             {
-                switch (ChartRenderer.Chart.ChartType)
+                switch (ChartTypeFallback.GetRenderChartType(ChartRenderer.Chart))
                 {
                     case eChartType.BarClustered:
                     case eChartType.ColumnClustered:
