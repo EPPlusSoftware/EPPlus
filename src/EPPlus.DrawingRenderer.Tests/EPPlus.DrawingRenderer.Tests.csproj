@@ -36,4 +36,9 @@
 	    <PackageReference Include="MSTest.TestFramework" />
     </ItemGroup>
 
+
+    <ItemGroup>
+      <Folder Include="Chart\ClaudeTextContainer\" />
+    </ItemGroup>
+
 </Project>

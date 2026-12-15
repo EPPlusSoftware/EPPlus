@@ -252,19 +252,30 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     if (yValue != null)
                     {
+                        string yValString = "";
                         if (yValue.IsNumeric())
                         {
+                            var nf = new ExcelFormatTranslator(dataLabel.Format, 0);
                             if (string.IsNullOrEmpty(dataLabel.Format) == false)
                             {
-                                var nf = new ExcelFormatTranslator(dataLabel.Format, 0);
-                                yValue = ValueToTextHandler.FormatValue((double)yValue, false, nf, null, out bool isValidFormat);
+                                yValString = ValueToTextHandler.FormatValue((double)yValue, false, nf, null, out bool isValidFormat);
                             }
                             else
                             {
-                                yValue = Math.Round((double)yValue, numDecimals);
+                                double doubleYValue;
+                                if(yValue is int)
+                                {
+                                    doubleYValue = Convert.ToDouble(yValue);
+                                }
+                                else
+                                {
+                                    doubleYValue = (double)yValue;
+                                }
+
+                                yValString = ValueToTextHandler.FormatValue(Math.Round(doubleYValue, numDecimals), false, nf, null, out bool isValidFormat);
                             }
                         }
-                        _dlblStrings.Add(yValue?.ToString()??"");
+                        _dlblStrings.Add(yValString ?? "");
                     }
                 }
                 if (dataLabel.ShowPercent && ChartSerieDataLabelRenderer.ShowsPercent(serie._chart))
