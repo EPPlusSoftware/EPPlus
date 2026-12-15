@@ -246,7 +246,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
 
-            container.CenterRotationPoint();
+            container.CenterRotationPointOuter();
 
             Assert.AreEqual(container.BoxWidth / 2, container.RotationPoint.Left, Delta);
             Assert.AreEqual(container.BoxHeight / 2, container.RotationPoint.Top, Delta);
@@ -265,7 +265,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var expectedY = container.BoxHeight / 2;
 
             container.Rotation = 90;
-            container.CenterRotationPoint();
+            container.CenterRotationPointOuter();
 
             Assert.AreEqual(expectedX, container.RotationPoint.Left, Delta);
             Assert.AreEqual(expectedY, container.RotationPoint.Top, Delta);
@@ -279,7 +279,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
             container.Rectangle.Style.FillColor = "#ff0000";
-            container.CenterRotationPoint();
+            container.CenterRotationPointOuter();
             container.Rotation = 45;
 
             var svg = RenderSvg(parent, parent);

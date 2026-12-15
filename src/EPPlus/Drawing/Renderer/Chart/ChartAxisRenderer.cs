@@ -1074,7 +1074,7 @@ namespace EPPlusImageRenderer.Svg
                 }
 
                 var tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, availableTextLength, maxHeight + TopMargin + BottomMargin);
-                tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                tb.SetRotationAnchorInner(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
                 tb.Stacked = IsStackedLabels;
 
 
@@ -1343,7 +1343,7 @@ namespace EPPlusImageRenderer.Svg
 
                     tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
                     tbIndex = i;
-                    tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                    tb.SetRotationAnchorInner(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
                     var p = Axis.TextBody.Paragraphs.FirstOrDefault();
 
                     if (p != null)
@@ -1452,7 +1452,7 @@ namespace EPPlusImageRenderer.Svg
                     y = ticMarkY;
 
                     tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
-                    tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                    tb.SetRotationAnchorInner(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
                     if (isTopRow == false)
                     {
                         tb.TextBody.Rotation = -90;

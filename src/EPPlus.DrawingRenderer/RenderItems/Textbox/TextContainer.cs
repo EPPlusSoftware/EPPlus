@@ -387,7 +387,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
 
         //i = 0 rotation around topLeft, i = 1 rotation midPoint
-        public void SetRotation(RotationAnchor anchor)
+        public void SetRotationAnchorInner(RotationAnchor anchor)
         {
             switch (anchor)
             {
@@ -549,7 +549,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// <summary>
         /// Sets the container's rotation point to the centre of the unrotated text box.
         /// </summary>
-        public void CenterRotationPoint()
+        public void CenterRotationPointOuter()
         {
             var width = BoxWidth;
             var height = BoxHeight;

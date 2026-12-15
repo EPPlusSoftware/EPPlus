@@ -1123,7 +1123,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             if(localRotation != 0)
             {
                 //Rotate around the centre, so the text stays centred in the bounding box it was placed by.
-                _txtBox.CenterRotationPoint();
+                _txtBox.CenterRotationPointOuter();
                 _txtBox.Rotation = localRotation;
             }
             //_txtBox._contentGroup.Parent = group;
