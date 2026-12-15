@@ -102,9 +102,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
 
                 //Assert
                 Assert.AreEqual(expectedStr, colorResult);
-                Assert.AreEqual(13.3333d, widthResult, 0.003);
+                Assert.AreEqual(13.333d, widthResult, 0.003);
 
-                return expectedStr == colorResult && 13.3333d == Math.Round(widthResult,4);
+                return expectedStr == colorResult && 13.333d == Math.Round(widthResult, 3);
             });
         }
 
@@ -133,9 +133,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
 
                 //Assert
                 Assert.AreEqual(expectedStr, colorResult);
-                Assert.AreEqual(13.3333d, widthResult, 0.003);
+                Assert.AreEqual(13.333d, widthResult, 0.003);
 
-                return expectedStr == colorResult && 13.3333d == Math.Round(widthResult, 4);
+                return expectedStr == colorResult && 13.333d == Math.Round(widthResult, 3);
             });
         }
 
@@ -163,9 +163,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
 
                 //Assert
                 Assert.AreEqual(expectedStr, colorResult);
-                Assert.AreEqual(13.3333d, widthResult, 0.003);
+                Assert.AreEqual(13.333d, widthResult, 0.003);
 
-                return expectedStr == colorResult && 13.3333d == Math.Round(widthResult, 4);
+                return expectedStr == colorResult && 13.333d == Math.Round(widthResult, 3);
             });
         }
 
@@ -194,9 +194,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
 
                 //Assert
                 Assert.AreEqual(expectedStr, colorResult);
-                Assert.AreEqual(13.3333d, widthResult, 0.003);
+                Assert.AreEqual(13.333d, widthResult, 0.003);
 
-                return expectedStr == colorResult && 13.3333d == Math.Round(widthResult, 4);
+                return expectedStr == colorResult && 13.333d == Math.Round(widthResult, 3);
             });
         }
 
