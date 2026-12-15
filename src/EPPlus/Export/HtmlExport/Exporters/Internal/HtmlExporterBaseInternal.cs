@@ -169,7 +169,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                     }
                     else if (headers.Count < col)
                     {
-                        contentElement.Content = headers[col];
+                        contentElement.Content = HtmlExportEncoder.HtmlEncode(headers[col]);
                     }
 
                     rowElement.AddChildElement(th);
@@ -335,7 +335,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                     {
                         hyperlink.AddAttribute("target", settings.HyperlinkTarget);
                     }
-                    hyperlink.Content = string.IsNullOrEmpty(cell.Text) ? eurl.Display : cell.Text;
+                    hyperlink.Content = HtmlExportEncoder.HtmlEncode(string.IsNullOrEmpty(cell.Text) ? eurl.Display : cell.Text);
                     element.AddChildElement(hyperlink);
                 }
                 else
@@ -812,7 +812,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             }
             else
             {
-                contentElement.Content = ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture);
+                contentElement.Content = HtmlExportEncoder.HtmlEncode(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture));
             }
         }
     }
