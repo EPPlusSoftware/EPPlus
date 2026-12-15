@@ -64,13 +64,15 @@ namespace OfficeOpenXml.Export.HtmlExport
         } = true;
         /// <summary>
         /// If pictures that are only linked to an external file, and not embedded in the package, should be included.
-        /// When set to true, EPPlus reads the linked image file from the file system during the export.
-        /// Only absolute paths to files on a local drive are read. UNC paths, network drives, relative paths and web addresses are never read.
+        /// When set to true, EPPlus reads the linked image file during the export, from the path stored in the workbook.
+        /// This includes UNC paths and network drives. Relative paths and web addresses, like http, are not supported.
         /// A linked picture that can't be read is left out of the export.
         /// Default is false.
         /// <para>
-        /// The path of a linked picture is stored in the workbook. Only set this property to true for workbooks from a trusted source,
-        /// as a workbook can link to any file that is readable by the process, and its content will be written to the exported html.
+        /// The path of a linked picture comes from the workbook and is read without any restrictions.
+        /// Only set this property to true for workbooks from a trusted source, as a workbook can link to any file or network location
+        /// that is reachable by the process, and the content of the file will be written to the exported html.
+        /// Reading a file on a remote server may also send the credentials of the process to that server.
         /// </para>
         /// </summary>
         public bool IncludeLinkedPictures { get; set; } = false;

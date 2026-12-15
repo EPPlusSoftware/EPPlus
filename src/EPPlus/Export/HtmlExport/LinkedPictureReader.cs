@@ -18,7 +18,7 @@ namespace OfficeOpenXml.Export.HtmlExport
 {
     /// <summary>
     /// Reads the image file of a linked picture, when the user has opted in with <see cref="HtmlPictureSettings.IncludeLinkedPictures"/>.
-    /// The link target comes from the workbook, so only absolute paths on a local drive are read.
+    /// The link target comes from the workbook and is read as is. By enabling the setting, the user takes responsibility for what is read.
     /// </summary>
     internal static class LinkedPictureReader
     {
@@ -28,13 +28,13 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// <param name="linkUri">The target of the link relationship</param>
         /// <param name="imageBytes">The image data</param>
         /// <param name="type">The picture type</param>
-        /// <returns>True if the file was read, false if the link is not an allowed local path or the file can't be read.</returns>
+        /// <returns>True if the file was read, false if the link is not a file path or the file can't be read.</returns>
         internal static bool TryRead(Uri linkUri, out byte[] imageBytes, out ePictureType type)
         {
             imageBytes = null;
             type = default;
 
-            if (TryGetLocalPath(linkUri, out string path) == false)
+            if (TryGetFilePath(linkUri, out string path) == false)
             {
                 return false;
             }
@@ -69,47 +69,19 @@ namespace OfficeOpenXml.Export.HtmlExport
         }
 
         /// <summary>
-        /// Gets the local file system path of a link.
-        /// Relative links, other schemes than file, UNC paths, device paths and paths on network drives are rejected.
+        /// Gets the file system path of a link, including UNC paths and paths on network drives.
+        /// Relative links and links with other schemes than file, like http, are not supported.
         /// </summary>
-        internal static bool TryGetLocalPath(Uri linkUri, out string path)
+        internal static bool TryGetFilePath(Uri linkUri, out string path)
         {
             path = null;
-            if (linkUri == null || linkUri.IsAbsoluteUri == false || linkUri.IsFile == false || linkUri.IsUnc)
+            if (linkUri == null || linkUri.IsAbsoluteUri == false || linkUri.IsFile == false || string.IsNullOrEmpty(linkUri.LocalPath))
             {
                 return false;
             }
 
-            var localPath = linkUri.LocalPath;
-            if (string.IsNullOrEmpty(localPath) ||
-                localPath.StartsWith(@"\\", StringComparison.Ordinal) ||
-                localPath.StartsWith("//", StringComparison.Ordinal) ||
-                Path.IsPathRooted(localPath) == false ||
-                IsOnNetworkDrive(localPath))
-            {
-                return false;
-            }
-
-            path = localPath;
+            path = linkUri.LocalPath;
             return true;
-        }
-
-        private static bool IsOnNetworkDrive(string path)
-        {
-            try
-            {
-                var root = Path.GetPathRoot(path);
-                if (string.IsNullOrEmpty(root))
-                {
-                    return true;
-                }
-                return new DriveInfo(root).DriveType == DriveType.Network;
-            }
-            catch (Exception)
-            {
-                //If the drive can't be determined, the path is not read.
-                return true;
-            }
         }
     }
 }

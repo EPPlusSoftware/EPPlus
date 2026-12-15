@@ -708,27 +708,30 @@ namespace EPPlusTest.Export.HtmlExport
         }
 
         [TestMethod]
-        public void LinkedPictureReaderShouldOnlyAcceptAbsoluteLocalPaths()
+        public void LinkedPictureReaderShouldAcceptAbsoluteFilePaths()
         {
             var localFile = CopyResourceToOutput("EPPlus.png", "HtmlLinkedPictureReader.png");
-            Assert.IsTrue(LinkedPictureReader.TryGetLocalPath(new Uri(localFile.FullName), out string path));
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri(localFile.FullName), out string path));
             Assert.AreEqual(localFile.FullName, path);
             Assert.IsTrue(LinkedPictureReader.TryRead(new Uri(localFile.FullName), out byte[] bytes, out ePictureType type));
             Assert.AreEqual(ePictureType.Png, type);
             CollectionAssert.AreEqual(File.ReadAllBytes(localFile.FullName), bytes);
 
-            var rejected = new[]
+            //UNC paths are accepted, as the user has opted in. Only the path is checked here, nothing is read from the network.
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri(@"\\server\share\image.png"), out path));
+            Assert.AreEqual(@"\\server\share\image.png", path);
+            Assert.IsTrue(LinkedPictureReader.TryGetFilePath(new Uri("file://server/share/image.png"), out path));
+            Assert.AreEqual(@"\\server\share\image.png", path);
+
+            var notSupported = new[]
             {
-                new Uri(@"\\server\share\image.png"),
-                new Uri("file://server/share/image.png"),
-                new Uri("file:////server/share/image.png"),
                 new Uri("http://example.com/image.png"),
                 new Uri("https://example.com/image.png"),
                 new Uri("../images/image.png", UriKind.Relative),
             };
-            foreach (var uri in rejected)
+            foreach (var uri in notSupported)
             {
-                Assert.IsFalse(LinkedPictureReader.TryGetLocalPath(uri, out _), uri.OriginalString);
+                Assert.IsFalse(LinkedPictureReader.TryGetFilePath(uri, out _), uri.OriginalString);
                 Assert.IsFalse(LinkedPictureReader.TryRead(uri, out bytes, out _), uri.OriginalString);
                 Assert.IsNull(bytes, uri.OriginalString);
             }
