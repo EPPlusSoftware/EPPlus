@@ -1,5 +1,6 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OfficeOpenXml;
+using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Export.HtmlExport;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
 using OfficeOpenXml.Style;
@@ -640,5 +641,51 @@ namespace EPPlusTest.Export.HtmlExport
             }
         }
 
+        [DataTestMethod]
+        [DataRow(ePictureInclude.Include)]
+        [DataRow(ePictureInclude.IncludeInHtmlOnly)]
+        public void ShouldSkipLinkedPictureWithoutEmbeddedImage(ePictureInclude include)
+        {
+            var imageFile = GetResourceFile("Test1.jpg");
+            using (var p = new ExcelPackage())
+            {
+                var ws = p.Workbook.Worksheets.Add("Pictures");
+                ws.Cells["A1:C5"].Value = "x";
+                ws.Drawings.AddPicture("linked", imageFile, PictureLocation.Link).SetPosition(1, 0, 0, 0);
+                ws.Drawings.AddPicture("linkedAndEmbedded", imageFile, PictureLocation.LinkAndEmbed).SetPosition(3, 0, 1, 0);
+
+                AssertOnlyEmbeddedPictureIsExported(ws, include);
+
+                p.Save();
+                using (var p2 = new ExcelPackage(p.Stream))
+                {
+                    AssertOnlyEmbeddedPictureIsExported(p2.Workbook.Worksheets[0], include);
+                }
+            }
+        }
+
+        private static void AssertOnlyEmbeddedPictureIsExported(ExcelWorksheet ws, ePictureInclude include)
+        {
+            var exporter = ws.Cells["A1:C5"].CreateHtmlExporter();
+            exporter.Settings.Pictures.Include = include;
+            exporter.Settings.Minify = false;
+
+            var html = exporter.GetSinglePage();
+
+            Assert.AreEqual(1, CountOccurrences(html, "<img"));
+            Assert.IsTrue(html.Contains("alt=\"linkedAndEmbedded\""));
+            Assert.IsFalse(html.Contains("alt=\"linked\""));
+        }
+
+        private static int CountOccurrences(string text, string value)
+        {
+            int count = 0, ix = 0;
+            while ((ix = text.IndexOf(value, ix, StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                ix += value.Length;
+            }
+            return count;
+        }
     }
 }

@@ -57,7 +57,8 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             {
                 foreach (var d in worksheet.Drawings)
                 {
-                    if (d is ExcelPicture p)
+                    //A linked picture that is not embedded has no image part or image data, so it can't be exported.
+                    if (d is ExcelPicture p && p.Part != null && p.Image?.ImageBytes != null)
                     {
                         p.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         p.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);
