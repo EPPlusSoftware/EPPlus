@@ -646,35 +646,128 @@ namespace EPPlusTest.Export.HtmlExport
         [DataRow(ePictureInclude.IncludeInHtmlOnly)]
         public void ShouldSkipLinkedPictureWithoutEmbeddedImage(ePictureInclude include)
         {
-            var imageFile = GetResourceFile("Test1.jpg");
-            using (var p = new ExcelPackage())
+            var linkedFile = CopyResourceToOutput("EPPlus.png", "HtmlLinkedPictureSkip.png");
+            using (var p = CreatePackageWithLinkedPictures(linkedFile))
             {
-                var ws = p.Workbook.Worksheets.Add("Pictures");
-                ws.Cells["A1:C5"].Value = "x";
-                ws.Drawings.AddPicture("linked", imageFile, PictureLocation.Link).SetPosition(1, 0, 0, 0);
-                ws.Drawings.AddPicture("linkedAndEmbedded", imageFile, PictureLocation.LinkAndEmbed).SetPosition(3, 0, 1, 0);
+                var linkedBase64 = Convert.ToBase64String(File.ReadAllBytes(linkedFile.FullName));
 
-                AssertOnlyEmbeddedPictureIsExported(ws, include);
+                var html = ExportPictures(p.Workbook.Worksheets[0], include, false);
+                AssertExportedPictures(html, "linkedAndEmbedded");
+                Assert.IsFalse(html.Contains(linkedBase64));
 
                 p.Save();
                 using (var p2 = new ExcelPackage(p.Stream))
                 {
-                    AssertOnlyEmbeddedPictureIsExported(p2.Workbook.Worksheets[0], include);
+                    html = ExportPictures(p2.Workbook.Worksheets[0], include, false);
+                    AssertExportedPictures(html, "linkedAndEmbedded");
+                    Assert.IsFalse(html.Contains(linkedBase64));
                 }
             }
         }
 
-        private static void AssertOnlyEmbeddedPictureIsExported(ExcelWorksheet ws, ePictureInclude include)
+        [DataTestMethod]
+        [DataRow(ePictureInclude.Include)]
+        [DataRow(ePictureInclude.IncludeInHtmlOnly)]
+        public void ShouldIncludeLinkedPictureWhenIncludeLinkedPicturesIsSet(ePictureInclude include)
+        {
+            var linkedFile = CopyResourceToOutput("EPPlus.png", "HtmlLinkedPictureInclude.png");
+            using (var p = CreatePackageWithLinkedPictures(linkedFile))
+            {
+                var linkedBase64 = Convert.ToBase64String(File.ReadAllBytes(linkedFile.FullName));
+
+                var html = ExportPictures(p.Workbook.Worksheets[0], include, true);
+                AssertExportedPictures(html, "linked", "linkedAndEmbedded");
+                Assert.IsTrue(html.Contains(linkedBase64));
+
+                p.Save();
+                using (var p2 = new ExcelPackage(p.Stream))
+                {
+                    html = ExportPictures(p2.Workbook.Worksheets[0], include, true);
+                    AssertExportedPictures(html, "linked", "linkedAndEmbedded");
+                    Assert.IsTrue(html.Contains(linkedBase64));
+                }
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow(ePictureInclude.Include)]
+        [DataRow(ePictureInclude.IncludeInHtmlOnly)]
+        public void ShouldSkipLinkedPictureWhenLinkedFileIsMissing(ePictureInclude include)
+        {
+            var linkedFile = CopyResourceToOutput("EPPlus.png", "HtmlLinkedPictureMissing.png");
+            using (var p = CreatePackageWithLinkedPictures(linkedFile))
+            {
+                p.Save();
+                linkedFile.Delete();
+                using (var p2 = new ExcelPackage(p.Stream))
+                {
+                    var html = ExportPictures(p2.Workbook.Worksheets[0], include, true);
+                    AssertExportedPictures(html, "linkedAndEmbedded");
+                }
+            }
+        }
+
+        [TestMethod]
+        public void LinkedPictureReaderShouldOnlyAcceptAbsoluteLocalPaths()
+        {
+            var localFile = CopyResourceToOutput("EPPlus.png", "HtmlLinkedPictureReader.png");
+            Assert.IsTrue(LinkedPictureReader.TryGetLocalPath(new Uri(localFile.FullName), out string path));
+            Assert.AreEqual(localFile.FullName, path);
+            Assert.IsTrue(LinkedPictureReader.TryRead(new Uri(localFile.FullName), out byte[] bytes, out ePictureType type));
+            Assert.AreEqual(ePictureType.Png, type);
+            CollectionAssert.AreEqual(File.ReadAllBytes(localFile.FullName), bytes);
+
+            var rejected = new[]
+            {
+                new Uri(@"\\server\share\image.png"),
+                new Uri("file://server/share/image.png"),
+                new Uri("file:////server/share/image.png"),
+                new Uri("http://example.com/image.png"),
+                new Uri("https://example.com/image.png"),
+                new Uri("../images/image.png", UriKind.Relative),
+            };
+            foreach (var uri in rejected)
+            {
+                Assert.IsFalse(LinkedPictureReader.TryGetLocalPath(uri, out _), uri.OriginalString);
+                Assert.IsFalse(LinkedPictureReader.TryRead(uri, out bytes, out _), uri.OriginalString);
+                Assert.IsNull(bytes, uri.OriginalString);
+            }
+        }
+
+        private static FileInfo CopyResourceToOutput(string resourceName, string fileName)
+        {
+            var file = GetOutputFile("html", fileName);
+            GetResourceFile(resourceName).CopyTo(file.FullName, true);
+            file.Refresh();
+            return file;
+        }
+
+        private static ExcelPackage CreatePackageWithLinkedPictures(FileInfo linkedFile)
+        {
+            var p = new ExcelPackage();
+            var ws = p.Workbook.Worksheets.Add("Pictures");
+            ws.Cells["A1:C5"].Value = "x";
+            ws.Drawings.AddPicture("linked", linkedFile, PictureLocation.Link).SetPosition(1, 0, 0, 0);
+            ws.Drawings.AddPicture("linkedAndEmbedded", GetResourceFile("Test1.jpg"), PictureLocation.LinkAndEmbed).SetPosition(3, 0, 1, 0);
+            return p;
+        }
+
+        private static string ExportPictures(ExcelWorksheet ws, ePictureInclude include, bool includeLinkedPictures)
         {
             var exporter = ws.Cells["A1:C5"].CreateHtmlExporter();
             exporter.Settings.Pictures.Include = include;
+            exporter.Settings.Pictures.IncludeLinkedPictures = includeLinkedPictures;
             exporter.Settings.Minify = false;
+            return exporter.GetSinglePage();
+        }
 
-            var html = exporter.GetSinglePage();
-
-            Assert.AreEqual(1, CountOccurrences(html, "<img"));
-            Assert.IsTrue(html.Contains("alt=\"linkedAndEmbedded\""));
-            Assert.IsFalse(html.Contains("alt=\"linked\""));
+        private static void AssertExportedPictures(string html, params string[] pictureNames)
+        {
+            Assert.AreEqual(pictureNames.Length, CountOccurrences(html, "<img"));
+            foreach (var name in pictureNames)
+            {
+                Assert.AreEqual(1, CountOccurrences(html, $"alt=\"{name}\""), name);
+            }
         }
 
         private static int CountOccurrences(string text, string value)

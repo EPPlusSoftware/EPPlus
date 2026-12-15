@@ -19,7 +19,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
     {
         static internal string EncodeImage(HtmlImage p, out ePictureType? type)
         {
-            var img = p.Picture.Image;
+            var img = p.Image;
             string encodedImage;
   
             if (img.Type == ePictureType.Emz || img.Type == ePictureType.Wmz)

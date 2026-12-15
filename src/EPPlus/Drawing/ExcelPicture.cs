@@ -241,7 +241,10 @@ namespace OfficeOpenXml.Drawing
             var type = PictureStore.GetPictureType(ImageFile.Extension);
             if (ImageFile.Exists)
             {
-                LoadImageWithoutSavingToPackage(new FileStream(ImageFile.FullName, FileMode.Open, FileAccess.Read), type);
+                using (var fs = new FileStream(ImageFile.FullName, FileMode.Open, FileAccess.Read))
+                {
+                    LoadImageWithoutSavingToPackage(fs, type);
+                }
             }
             else
             {
