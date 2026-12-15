@@ -71,6 +71,14 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
         }
 
         protected HtmlExportSettings Settings;
+
+        internal override HtmlDrawingSettings DrawingSettings
+        {
+            get
+            {
+                return Settings?.Drawings;
+            }
+        }
         protected EPPlusReadOnlyList<ExcelRangeBase> _ranges = new EPPlusReadOnlyList<ExcelRangeBase>();
         internal const string TableStyleClassPrefix = "ts-";
 

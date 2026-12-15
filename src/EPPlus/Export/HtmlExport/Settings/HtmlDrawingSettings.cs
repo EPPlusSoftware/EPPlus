@@ -1,4 +1,5 @@
-﻿using OfficeOpenXml.Drawing;
+﻿using EPPlus.DrawingRenderer.Svg;
+using OfficeOpenXml.Drawing;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,17 +17,42 @@ namespace OfficeOpenXml.Export.HtmlExport
 
         }
         /// <summary>
-        /// Optional handle to set individual settings for a drawing. Returning null will use the default settings.
-        /// </summary>
-        public Func<ExcelDrawing, HtmlDrawingSettings> IndividualDrawingHandler { get; set; } = null;
-        /// <summary>
-        /// Option to handle if a drawing should be excluded or not.
+        /// Option to handle if a drawing should be excluded or not. Return true to exclude the drawing.
+        /// Applies to pictures, charts and shapes.
         /// </summary>
         public Func<ExcelDrawing, bool> ExcludeDrawingHandler { get; set; } = null;
         /// <summary>
         /// If a drawing should be included in the export or not. Only pictures and drawings with <see cref="ExcelDrawing.SupportsSvgExport"/> set to true will be included.
         /// </summary>
-        public eDrawingInclude Include = eDrawingInclude.Exclude;
+        public eDrawingInclude Include = eDrawingInclude.Include;
+        /// <summary>
+        /// If charts should be included in the export. Only applies when <see cref="Include"/> includes drawings. Default is true.
+        /// </summary>
+        public bool IncludeCharts { get; set; } = true;
+        /// <summary>
+        /// If shapes should be included in the export. Only applies when <see cref="Include"/> includes drawings. Default is true.
+        /// </summary>
+        public bool IncludeShapes { get; set; } = true;
+        /// <summary>
+        /// When true (the default), a chart type that cannot be rendered yet is rendered as the closest supported chart type,
+        /// for example a 3D column chart as a 2D column chart.
+        /// When false, such charts are not included in the export.
+        /// See <see cref="EPPlus.DrawingRenderer.Svg.SvgRenderOptions.UseFallbackForUnsupportedChartTypes"/>.
+        /// This property will be removed when all chart types are supported.
+        /// </summary>
+        public bool UseFallbackForUnsupportedChartTypes { get; set; } = true;
+        /// <summary>
+        /// Sets the options used when charts and shapes are rendered to svg, for example <see cref="SvgRenderOptions.EmbedFonts"/> or <see cref="SvgRenderOptions.CoordinateDecimals"/>.
+        /// <see cref="UseFallbackForUnsupportedChartTypes"/> of this object is used instead of the value set here.
+        /// Note that when <see cref="Include"/> is <see cref="eDrawingInclude.Include"/> or <see cref="eDrawingInclude.IncludeInCssOnly"/>, the svg is used as an image,
+        /// which cannot use the fonts of the page. Fonts are then only rendered as intended if <see cref="SvgRenderOptions.EmbedFonts"/> is true (the default).
+        /// </summary>
+        public Action<SvgRenderOptions> SvgOptions { get; set; } = null;
+        /// <summary>
+        /// If a chart or shape that fails to render should stop the export with an exception.
+        /// Default is false, which leaves the drawing out and continues the export.
+        /// </summary>
+        public bool ThrowOnDrawingRenderError { get; set; } = false;
         /// <summary>
         /// If the drawing image should be added as absolut or relative in the css.
         /// </summary>
@@ -67,7 +93,13 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// </summary>
         public void ResetToDefault()
         {
-            Include = eDrawingInclude.Exclude;
+            Include = eDrawingInclude.Include;
+            IncludeCharts = true;
+            IncludeShapes = true;
+            UseFallbackForUnsupportedChartTypes = true;
+            ExcludeDrawingHandler = null;
+            SvgOptions = null;
+            ThrowOnDrawingRenderError = false;
             Position = eDrawingPosition.Relative;
             AddMarginLeft = false;
             AddMarginTop = false;
@@ -81,6 +113,12 @@ namespace OfficeOpenXml.Export.HtmlExport
         public void Copy(HtmlDrawingSettings copy)
         {
             Include = copy.Include;
+            IncludeCharts = copy.IncludeCharts;
+            IncludeShapes = copy.IncludeShapes;
+            UseFallbackForUnsupportedChartTypes = copy.UseFallbackForUnsupportedChartTypes;
+            ExcludeDrawingHandler = copy.ExcludeDrawingHandler;
+            SvgOptions = copy.SvgOptions;
+            ThrowOnDrawingRenderError = copy.ThrowOnDrawingRenderError;
             Position = copy.Position;
             AddMarginLeft = copy.AddMarginLeft;
             AddMarginTop = copy.AddMarginTop;

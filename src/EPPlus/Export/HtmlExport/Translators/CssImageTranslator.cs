@@ -32,20 +32,36 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
             drawingId = p.Picture.Id;
         }
 
-        public CssImageTranslator(HtmlSvgDrawing d)
+        public CssImageTranslator(HtmlSvgDrawing d, HtmlDrawingSettings drawingSettings)
         {
             _p = d;
             drawingId = d.Drawing.Id;
-            var charArr = d.Drawing.ToSvg().ToCharArray();
-            var byteArr = System.Text.Encoding.UTF8.GetBytes(charArr);
-            _encodedImage = Convert.ToBase64String(byteArr);
-            type = ePictureType.Svg;
             isDrawing = true;
+            var svg = HtmlDrawingSvg.Render(d.Drawing, drawingSettings);
+            if (svg == null)
+            {
+                //The drawing failed to render. type is left null, so no css is added for it.
+                return;
+            }
+            //Percent-encoded instead of base64, which is smaller for svg.
+            _dataUri = HtmlDrawingSvg.ToCssDataUri(svg);
+            type = ePictureType.Svg;
         }
+        /// <summary>
+        /// The complete data uri of a drawing rendered to svg. Null for pictures, which use <see cref="_encodedImage"/>.
+        /// </summary>
+        string _dataUri;
 
         internal override List<Declaration> GenerateDeclarationList(TranslatorContext context)
         {
-            AddDeclaration("content", $"url('data:{GetContentType(type.Value)};base64,{_encodedImage}')");
+            if (_dataUri != null)
+            {
+                AddDeclaration("content", $"url('{_dataUri}')");
+            }
+            else
+            {
+                AddDeclaration("content", $"url('data:{GetContentType(type.Value)};base64,{_encodedImage}')");
+            }
 
             //if (context.Drawings.Position != eDrawingPosition.DontSet)
             //{

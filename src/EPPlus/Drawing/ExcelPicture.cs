@@ -23,6 +23,11 @@ using System.Globalization;
 using OfficeOpenXml.Utils.Image;
 using OfficeOpenXml.Utils.FileUtils;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
+using EPPlus.DrawingRenderer;
+using EPPlus.DrawingRenderer.Svg;
+using EPPlus.Export.Utils;
+using EPPlus.Graphics;
+using System.Collections.Generic;
 
 
 
@@ -650,7 +655,99 @@ namespace OfficeOpenXml.Drawing
         internal ZipPackageRelationship LinkedImageRel = null;
         /// <summary>
         /// Returns true if the drawing supports svg export via the <see cref="ExcelDrawing.ToSvg()"/> method.
+        /// Pictures are supported if the image is in a format browsers can show: png, jpg, gif, bmp, svg, webp or ico.
         /// </summary>
-        public override bool SupportsSvgExport => true;
+        public override bool SupportsSvgExport
+        {
+            get
+            {
+                return Image != null && Image.HasImage && GetSvgMimeType(Image.Type) != null;
+            }
+        }
+
+        /// <summary>
+        /// The mime type of an image type that can be embedded in an svg, or null if browsers cannot show it (emf, wmf, tif).
+        /// </summary>
+        private static string GetSvgMimeType(ePictureType? type)
+        {
+            switch (type)
+            {
+                case ePictureType.Png:
+                    return "image/png";
+                case ePictureType.Jpg:
+                    return "image/jpeg";
+                case ePictureType.Gif:
+                    return "image/gif";
+                case ePictureType.Bmp:
+                    return "image/bmp";
+                case ePictureType.Svg:
+                    return "image/svg+xml";
+                case ePictureType.WebP:
+                    return "image/webp";
+                case ePictureType.Ico:
+                    return "image/x-icon";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Renders the picture to svg. The image is embedded as it is, stretched to the size of the drawing,
+        /// with the rotation and flips of the picture. Cropping, borders and effects are not rendered.
+        /// </summary>
+        internal string ToSvg(SvgRenderOptions options)
+        {
+            var mimeType = GetSvgMimeType(Image?.Type);
+            if (mimeType == null || Image.HasImage == false)
+            {
+                throw new NotSupportedException("The picture format can not be rendered to svg. Supported formats are png, jpg, gif, bmp, svg, webp and ico.");
+            }
+
+            var sb = new StringBuilder();
+            //The shape renderer writes the svg element with the size options, the defs and the style, so a picture is written as a drawing of the same kind.
+            var svg = new SvgShapeRenderer(this.GetBoundingBox(), sb, options);
+            svg.Render(new List<Transform>());
+            var bounds = svg.Bounds;
+
+            var width = bounds.Width / 72D * 96D;
+            var height = bounds.Height / 72D * 96D;
+            var transform = GetSvgTransform(width / 2, height / 2);
+            var image = $"<image x=\"0\" y=\"0\" width=\"{ToSvgNumber(width)}\" height=\"{ToSvgNumber(height)}\" preserveAspectRatio=\"none\"" +
+                        (string.IsNullOrEmpty(transform) ? "" : $" transform=\"{transform}\"") +
+                        $" href=\"data:{mimeType};base64,{Convert.ToBase64String(Image.ImageBytes)}\"/>";
+
+            var result = sb.ToString();
+            var ix = result.LastIndexOf("</svg>", StringComparison.Ordinal);
+            if (ix >= 0)
+            {
+                result = result.Insert(ix, image);
+            }
+            return SvgOutputFinalizer.Complete(result, bounds, null);
+        }
+
+        /// <summary>
+        /// The rotation and flips of the picture, about the center of the drawing.
+        /// </summary>
+        private string GetSvgTransform(double cx, double cy)
+        {
+            var transform = "";
+            if (Rotation != 0)
+            {
+                transform = $"rotate({ToSvgNumber(Rotation)} {ToSvgNumber(cx)} {ToSvgNumber(cy)})";
+            }
+            if (HorizontalFlip || VerticalFlip)
+            {
+                var sx = HorizontalFlip ? "-1" : "1";
+                var sy = VerticalFlip ? "-1" : "1";
+                transform += (transform.Length > 0 ? " " : "") +
+                    $"translate({ToSvgNumber(cx)} {ToSvgNumber(cy)}) scale({sx} {sy}) translate({ToSvgNumber(-cx)} {ToSvgNumber(-cy)})";
+            }
+            return transform;
+        }
+
+        private static string ToSvgNumber(double value)
+        {
+            return Math.Round(value, 3).ToString("0.###", CultureInfo.InvariantCulture);
+        }
     }
 }
