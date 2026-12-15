@@ -28,7 +28,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
         {
             _width = image.Picture.GetPixelWidth();
             _height = image.Picture.GetPixelHeight();
-            _bounds = image.Picture.Image.Bounds;
+            _bounds = image.Image.Bounds;
             _border = image.Picture.Border;
         }
 

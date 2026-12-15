@@ -151,7 +151,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                     if ((Settings.Pictures.Include == ePictureInclude.Include) || (Settings.Pictures.Include == ePictureInclude.IncludeInHtmlOnly))
                     {
-                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol);
+                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Pictures);
                     }
 
                     AddImage(contentElement, Settings, image, cell.Value);
@@ -276,7 +276,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                         if ((Settings.Pictures.Include == ePictureInclude.Include) || (Settings.Pictures.Include == ePictureInclude.IncludeInHtmlOnly))
                         { 
-                            image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol);
+                            image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Pictures);
                         }
 
                         if (cell.Hyperlink == null)
@@ -415,7 +415,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             {
                 var child = new HTMLElement(HtmlElements.Img);
                 var name = GetPictureName(image);
-                string imageName = HtmlExportTableUtil.GetClassName(image.Picture.Name, ((IPictureContainer)image.Picture).ImageHash);
+                string imageName = HtmlExportTableUtil.GetClassName(image.Picture.Name, image.ImageHash);
                 child.AddAttribute("alt", image.Picture.Name);
                 if (settings.Pictures.AddNameAsId)
                 {
@@ -526,11 +526,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
         protected string GetPictureName(HtmlImage p)
         {
-            var hash = ((IPictureContainer)p.Picture).ImageHash;
-            var fi = new FileInfo(p.Picture.Part.Uri.OriginalString);
-            var name = fi.Name.Substring(0, fi.Name.Length - fi.Extension.Length);
-
-            return HtmlExportTableUtil.GetClassName(name, hash);
+            return HtmlExportImageUtil.GetPictureName(p);
         }
 
         protected bool InMergeCellSpan(int row, int col)

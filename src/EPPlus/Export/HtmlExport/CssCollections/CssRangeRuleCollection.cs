@@ -435,9 +435,7 @@ namespace OfficeOpenXml.Export.HtmlExport.CssCollections
 
             if (translator.type == null) return;
 
-            var pc = (IPictureContainer)p.Picture;
-
-            if (_images.Contains(pc.ImageHash) == false)
+            if (_images.Contains(p.ImageHash) == false)
             {
                 string imageFileName = HtmlExportImageUtil.GetPictureName(p);
                 var imgRule = new CssRule($"img.{_settings.StyleClassPrefix}image-{imageFileName}", int.MaxValue);
@@ -446,14 +444,14 @@ namespace OfficeOpenXml.Export.HtmlExport.CssCollections
                 _context.AddDeclarations(imgRule);
 
                 _ruleCollection.AddRule(imgRule);
-                _images.Add(pc.ImageHash);
+                _images.Add(p.ImageHash);
             }
             AddPicturePropertiesToCss(p);
         }
 
         private void AddPicturePropertiesToCss(HtmlImage image)
         {
-            string imageName = HtmlExportTableUtil.GetClassName(image.Picture.Name, ((IPictureContainer)image.Picture).ImageHash);
+            string imageName = HtmlExportTableUtil.GetClassName(image.Picture.Name, image.ImageHash);
 
             var imgProperties = new CssRule($"img.{_settings.StyleClassPrefix}image-prop-{imageName}", int.MaxValue);
             _context.SetTranslator(new CssImagePropertiesTranslator(image));
