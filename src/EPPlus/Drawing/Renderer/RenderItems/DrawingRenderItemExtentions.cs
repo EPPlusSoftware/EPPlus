@@ -117,7 +117,8 @@ namespace EPPlusImageRenderer.RenderItems
             {
                 //The node itself does not exist. It needs to check for potential fallbacks
                 //Move on to 2. StyleManager
-                fc = GetFillColorFromReference(reference, theme, itemFill);
+                //Actually it does not appear to check styleManager directly. Theme may check it or individual nodes but not as a fallback?
+                //fc = GetFillColorFromReference(reference, theme, itemFill);
 
                 if (fc.HasValue == false)
                 {
