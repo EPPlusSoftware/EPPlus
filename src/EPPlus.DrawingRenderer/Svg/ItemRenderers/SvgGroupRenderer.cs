@@ -43,7 +43,7 @@ namespace EPPlus.DrawingRenderer.Svg
                 fillPropery = $" fill=\"{item.Style.FillColor}\" ";
             }
 
-            OutputStream.Append($"<g class=\"{item.Name}\" {GetTransformOrigin(item)} transform=\"{combinedTransform}\"{fillPropery}" +
+            OutputStream.Append($"<g{GetNameAttribute(item.Name)} {GetTransformOrigin(item)} transform=\"{combinedTransform}\"{fillPropery}" +
                 $"{GetDefaultFontAttribute(item)}{SetClip(item)}>");
             foreach (var childItem in item.ChildObjects)
             {
@@ -65,7 +65,7 @@ namespace EPPlus.DrawingRenderer.Svg
         {
             if(item.ClipToBounds)
             {
-                return $" clip-path=\"url(#{item.Name}_clip)\" ";
+                return $" clip-path=\"url(#{IdPrefix}{item.Name}_clip)\" ";
             }
             return "";
         }
@@ -82,7 +82,7 @@ namespace EPPlus.DrawingRenderer.Svg
             //    positionStr = string.Format(transformTranslate, item.TranslationOffset.Left.PointToPixelString(), item.TranslationOffset.Top.PointToPixelString()) + " ";
             //}
 
-            positionStr = string.Format("translate({0}, {1})", item.Left.PointToPixelString(), item.Top.PointToPixelString()) + " ";
+            positionStr = string.Format("translate({0}, {1})", item.Left.ToSvgPixels(), item.Top.ToSvgPixels()) + " ";
 
             return positionStr + rotationStr + scalingStr;
         }
@@ -92,7 +92,7 @@ namespace EPPlus.DrawingRenderer.Svg
 
             if (item.TransformOrigin != null && (item.TransformOrigin.X == 0 && item.TransformOrigin.Y == 0) == false)
             {
-                tOrigin = $"transform-origin=\"{item.TransformOrigin.X.PointToPixelString()} {item.TransformOrigin.Y.PointToPixelString()}\"";
+                tOrigin = $"transform-origin=\"{item.TransformOrigin.X.ToSvgPixels()} {item.TransformOrigin.Y.ToSvgPixels()}\"";
             }
             return tOrigin;
         }
@@ -118,7 +118,7 @@ namespace EPPlus.DrawingRenderer.Svg
 
                 if (item.RotationPoint != null && item.RotationPoint != item.TranslationOffset)
                 {
-                    rot += $", {item.RotationPoint.Left.PointToPixelString()}, {item.RotationPoint.Top.PointToPixelString()}" + " ";
+                    rot += $", {item.RotationPoint.Left.ToSvgPixels()}, {item.RotationPoint.Top.ToSvgPixels()}" + " ";
                 }
 
                 return string.Format(transformRotate, rot);
@@ -129,7 +129,7 @@ namespace EPPlus.DrawingRenderer.Svg
 
                 if (item.RotationPoint != null && item.RotationPoint != item.TranslationOffset)
                 {
-                    rot += $", {item.RotationPoint.Left.PointToPixelString()}, {item.RotationPoint.Top.PointToPixelString()}" + " ";
+                    rot += $", {item.RotationPoint.Left.ToSvgPixels()}, {item.RotationPoint.Top.ToSvgPixels()}" + " ";
                 }
 
                 return string.Format(transformRotate, rot);
@@ -148,7 +148,7 @@ namespace EPPlus.DrawingRenderer.Svg
             if (font != null && string.IsNullOrEmpty(font.Family) == false)
             {
                 defFontAttributes = $" font-family=\"{FontPlan.GetFontFamilyAttributeValue(font)}\" " +
-                $"font-size=\"{font.Size.ToString(CultureInfo.InvariantCulture)}px\" ";
+                $"font-size=\"{SvgNumberFormat.ToSvgNumber(font.Size)}px\" ";
 
                 if (font.Italic)
                 {

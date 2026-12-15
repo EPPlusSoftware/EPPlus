@@ -103,7 +103,7 @@ namespace OfficeOpenXml.Drawing
             var sb = new StringBuilder();
             var svg = new SvgShapeRenderer(this.GetBoundingBox(), sb, options, sr.RenderContext);
             svg.Render(sr.RenderItems);
-            return sb.ToString();
+            return SvgOutputFinalizer.Complete(sb.ToString(), svg.Bounds, sr.RenderContext);
         }
         /// <summary>
         /// Returns true if the drawing supports svg export via the <see cref="ExcelDrawing.ToSvg()"/> method.

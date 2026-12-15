@@ -53,8 +53,8 @@ namespace EPPlus.DrawingRenderer.Svg
                     var gapOffset = 5 * (style.BorderWidth??1D) / 16;
                     name = $"triple-stroke-{guid}";
                     sb.Append($"<defs>");
-                    sb.Append($"<filter id=\"gap-left-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\"><feOffset dx=\"0\" dy=\"-{gapOffset.PointToPixel().ToString(CultureInfo.InvariantCulture)}\" /></filter>");
-                    sb.Append($"<filter id=\"gap-right-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\"><feOffset dx=\"0\" dy=\"{gapOffset.PointToPixel().ToString(CultureInfo.InvariantCulture)}\" /></filter>");
+                    sb.Append($"<filter id=\"gap-left-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\"><feOffset dx=\"0\" dy=\"-{gapOffset.ToSvgPixels()}\" /></filter>");
+                    sb.Append($"<filter id=\"gap-right-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\"><feOffset dx=\"0\" dy=\"{gapOffset.ToSvgPixels()}\" /></filter>");
                     sb.Append($"<mask id=\"{name}\">");
                     RenderPathItem(path, style.BorderWidth, "white", null);
                     RenderPathItem(path, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-left-{guid})\"");
@@ -86,7 +86,7 @@ namespace EPPlus.DrawingRenderer.Svg
                 }
                 else
                 {
-                    s = pc.Coordinates[i].PointToPixelString();
+                    s = pc.Coordinates[i].ToSvgPixels();
                 }
                 OutputStream.AppendFormat("{0} ", s);
             }
@@ -102,7 +102,7 @@ namespace EPPlus.DrawingRenderer.Svg
             var name = $"double-thick-thin-stroke-{guid}";
             string gapFilterName = $"f-gap-shift-{guid}";
             OutputStream.Append("<defs>");
-            OutputStream.Append($"<filter id=\"{gapFilterName}\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\"><feOffset in=\"SourceGraphic\" dy=\"{gapOffset.PointToPixel().ToString(CultureInfo.InvariantCulture)}\"/></filter>");
+            OutputStream.Append($"<filter id=\"{gapFilterName}\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\"><feOffset in=\"SourceGraphic\" dy=\"{gapOffset.ToSvgPixels()}\"/></filter>");
             OutputStream.Append($"<mask id=\"{name}\">");
             RenderPathItem(path, path.Style.BorderWidth, "white", null);
             RenderPathItem(path, path.Style.BorderWidth * (1 / 4D), "black", $"filter=\"url(#{gapFilterName})\"");

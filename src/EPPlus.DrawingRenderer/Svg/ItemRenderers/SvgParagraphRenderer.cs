@@ -33,9 +33,9 @@ namespace EPPlus.DrawingRenderer.Svg
         public override void Render(ParagraphRenderItem item)
         {
             var sb = OutputStream;
-            var fontSize = item.DefaultParagraphFont.Size.PointToPixel().ToString(CultureInfo.InvariantCulture);
+            var fontSize = SvgNumberFormat.ToSvgPixels(item.DefaultParagraphFont.Size);
 
-            sb.AppendLine($"<g class=\"{item.Name}\" transform=\"translate({item.Left.PointToPixelString()},{item.Top.PointToPixelString()})\" >");
+            sb.AppendLine($"<g{GetNameAttribute(item.Name)} transform=\"translate({item.Left.ToSvgPixels()},{item.Top.ToSvgPixels()})\" >");
 
             sb.AppendLine("<title>paragraph</title> ");
 

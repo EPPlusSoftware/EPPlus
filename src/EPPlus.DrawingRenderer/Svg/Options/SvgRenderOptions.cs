@@ -60,6 +60,64 @@ namespace EPPlus.DrawingRenderer.Svg
         /// This property will be removed when all chart types are supported.
         /// </summary>
         public bool UseFallbackForUnsupportedChartTypes { get; set; } = true;
+
+        int _coordinateDecimals = 3;
+        /// <summary>
+        /// The number of decimals for coordinates, sizes and other numbers in the svg. Default is 3, which is far below what is visible at any normal zoom.
+        /// Fewer decimals give a smaller svg, especially for charts with many points. Trailing zeros are not written.
+        /// Allowed values are 0 to 15.
+        /// </summary>
+        /// <exception cref="System.ArgumentOutOfRangeException">If the value is less than 0 or greater than 15.</exception>
+        public int CoordinateDecimals
+        {
+            get
+            {
+                return _coordinateDecimals;
+            }
+            set
+            {
+                if (value < 0 || value > 15)
+                {
+                    throw new System.ArgumentOutOfRangeException(nameof(CoordinateDecimals), "The number of decimals must be between 0 and 15.");
+                }
+                _coordinateDecimals = value;
+            }
+        }
+
+        string _idPrefix = null;
+        /// <summary>
+        /// A prefix added to the ids in the svg (clip paths, gradients, patterns, filters and shared elements),
+        /// so several svgs can be inlined in the same html page without their ids clashing.
+        /// When null (the default), a unique prefix is created for each svg.
+        /// Set a prefix to get the same ids every time, for example when comparing output in tests. An empty string writes the ids without a prefix.
+        /// The prefix must start with a letter and may only contain letters, digits, '-' and '_'.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">If the prefix contains invalid characters.</exception>
+        public string IdPrefix
+        {
+            get
+            {
+                return _idPrefix;
+            }
+            set
+            {
+                if (string.IsNullOrEmpty(value) == false && IsValidIdPrefix(value) == false)
+                {
+                    throw new System.ArgumentException("The id prefix must start with a letter and may only contain letters, digits, '-' and '_'.", nameof(IdPrefix));
+                }
+                _idPrefix = value;
+            }
+        }
+
+        private static bool IsValidIdPrefix(string prefix)
+        {
+            if (char.IsLetter(prefix[0]) == false) return false;
+            foreach (var c in prefix)
+            {
+                if (char.IsLetterOrDigit(c) == false && c != '-' && c != '_') return false;
+            }
+            return true;
+        }
     }
     
 }

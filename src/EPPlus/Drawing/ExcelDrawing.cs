@@ -2642,7 +2642,7 @@ namespace OfficeOpenXml.Drawing
                 var shapeRenderer = new SvgShapeRenderer(this.GetBoundingBox(), sb, o, cr.RenderContext);
                 shapeRenderer.Render(cr.RenderItems);
 
-                var str = sb.ToString();
+                var str = SvgOutputFinalizer.Complete(sb.ToString(), shapeRenderer.Bounds, cr.RenderContext);
 
                 return str;
             }
