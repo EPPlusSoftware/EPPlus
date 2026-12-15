@@ -2622,7 +2622,7 @@ namespace OfficeOpenXml.Drawing
         }
         /// <summary>
         /// Converts the drawing to a SVG image. 
-        /// This is currently only supported for shapes, line-, column-, bar- and pie- charts.
+        /// This is currently only supported for shapes, pictures, line-, column-, bar- and pie- charts.
         /// 3D line-, column-, bar- and pie charts are rendered as 2D charts.
         /// Please use <see cref="SupportsSvgExport"/> to verify svg export is supported.
         /// </summary>
@@ -2634,7 +2634,7 @@ namespace OfficeOpenXml.Drawing
         }
         /// <summary>
         /// Converts the drawing to a SVG image. 
-        /// This is currently only supported for shapes, line-, column-, bar- and pie- charts.
+        /// This is currently only supported for shapes, pictures, line-, column-, bar- and pie- charts.
         /// 3D line-, column-, bar- and pie charts are rendered as 2D charts.
         /// Please use <see cref="SupportsSvgExport"/> to verify svg export is supported.
         /// </summary>
@@ -2648,6 +2648,10 @@ namespace OfficeOpenXml.Drawing
             if (this.DrawingType == eDrawingType.Shape)
             {
                 return ((ExcelShape)this).ToSvg(o);
+            }
+            else if (this.DrawingType == eDrawingType.Picture && SupportsSvgExport)
+            {
+                return ((ExcelPicture)this).ToSvg(o);
             }
             else if (this.DrawingType == eDrawingType.Chart && SupportsSvgExport)
             {
@@ -2667,7 +2671,7 @@ namespace OfficeOpenXml.Drawing
 
                 return str;
             }
-            throw new NotSupportedException("Only line-, column-, bar- and pie charts (3D charts are rendered as 2D) and shapes can be rendered to svg");
+            throw new NotSupportedException("Only line-, column-, bar- and pie charts (3D charts are rendered as 2D), shapes and pictures in png, jpg, gif, bmp, svg, webp or ico format can be rendered to svg");
         }
     }
 }
