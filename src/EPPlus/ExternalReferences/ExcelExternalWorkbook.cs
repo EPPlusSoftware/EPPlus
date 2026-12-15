@@ -268,7 +268,7 @@ namespace OfficeOpenXml.ExternalReferences
                             }
                         }                        
                         _file = new FileInfo(filePath);
-                        if(!_file.Exists && _wb.ExternalLinks.Directories.Count>0)
+                        if (_wb.ExternalLinks.Directories.Count > 0 && !_file.Exists)
                         {
                             SetDirectoryIfExists();
                         }
@@ -346,7 +346,7 @@ namespace OfficeOpenXml.ExternalReferences
                 SetPackage(packageFile);
                 return true;
             }
-            _errors.Add($"Loaded file does not exists {packageFile.FullName}");
+            _errors.Add($"Loaded file does not exists {packageFile?.FullName ?? Relation?.Target}");
 
             return false;
         }
@@ -734,13 +734,21 @@ namespace OfficeOpenXml.ExternalReferences
             {
                 throw new InvalidOperationException($"External reference with Index {Index} has no File or Uri set");
             }
-            //If sheet names is 0, no update has been performed. Update the cache.
-            if(_sheetNames.Count==0)
+            //If sheet names is 0, no update has been performed. Update the cache, but only if the external package has been supplied or loaded by the user.
+            //Never load the external file implicitly on save, as the link target comes from the (possibly untrusted) package.
+            if (_sheetNames.Count==0 && _package != null)
             {
                 if(UpdateCache()==false || _sheetNames.Count == 0)
                 {
-                    throw (new InvalidDataException($"External reference {File.FullName} can't be updated saved. Make sure it contains at least one worksheet. For any errors please check the ErrorLog property of the object after UpdateCache has been called."));
+                    throw (new InvalidDataException($"External reference {File?.FullName ?? Relation?.Target} can't be updated saved. Make sure it contains at least one worksheet. For any errors please check the ErrorLog property of the object after UpdateCache has been called."));
                 }
+            }
+            
+            if (_sheetNames.Count == 0)
+            {
+                //No cache available. Write the link without cached data.
+                sw.Write($"<externalBook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{Relation.Id}\"/>");
+                return;
             }
 
             sw.Write($"<externalBook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{Relation.Id}\">");
