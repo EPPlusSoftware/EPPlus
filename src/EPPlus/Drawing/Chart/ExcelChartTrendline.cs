@@ -192,11 +192,11 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
-                return ExistsElement(DISPLAYEQUATIONPATH) && GetXmlNodeBool(DISPLAYRSQUAREDVALUEPATH, true);
+                return ExistsElement(DISPLAYRSQUAREDVALUEPATH) && GetXmlNodeBool(DISPLAYRSQUAREDVALUEPATH, true);
             }
             set
             {
-                SetXmlNodeBool(DISPLAYRSQUAREDVALUEPATH, value, true);
+                SetXmlNodeBool(DISPLAYRSQUAREDVALUEPATH, value, false);
             }
         }
         const string DISPLAYEQUATIONPATH = "c:dispEq/@val";
@@ -211,7 +211,7 @@ namespace OfficeOpenXml.Drawing.Chart
             }
             set
             {
-                SetXmlNodeBool(DISPLAYEQUATIONPATH, value, true);
+                SetXmlNodeBool(DISPLAYEQUATIONPATH, value, false);
             }
         }
         ExcelDrawingFill _fill = null;
