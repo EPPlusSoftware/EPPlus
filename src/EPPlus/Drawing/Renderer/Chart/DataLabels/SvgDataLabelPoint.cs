@@ -28,6 +28,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
+using static OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions.RoundingHelper;
 
 namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 {
@@ -922,18 +923,19 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
 
                         ////TODO: make input parameter in pie chart
-                        //bool canFitInCenter = false;
-                        //if (canFitInCenter)
-                        //{
-                        //    _contentGroup.Left += centerPoint.LocalPosition.X;
-                        //    _contentGroup.Top += centerPoint.LocalPosition.Y;
-                        //}
-                        //else
-                        //{
-                        //    //Set inside End
-                        //    SetInOut(endToBaseVector, endPoint.LocalPosition, false);
-                        //    //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
-                        //}
+                        bool canFitInCenter = false;
+                        if (canFitInCenter)
+                        {
+                            _contentGroup.Left += centerPoint.LocalPosition.X;
+                            _contentGroup.Top += centerPoint.LocalPosition.Y;
+                        }
+                        else
+                        {
+                            //Set inside End
+                            //SetInOut(endToBaseVector, endPoint.LocalPosition, false);
+                            SetAdjustedTextBoxPosition(endToBaseVector, false);
+                            //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
+                        }
                     }
                     else
                     {
