@@ -36,6 +36,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             StringBuilder sb = new StringBuilder();
             var svgShapeRenderer = new SvgShapeRenderer(bounds, sb, new SvgRenderOptions());
 
+            svgShapeRenderer.Bounds.Width = 500;
+            svgShapeRenderer.Bounds.Height = 500;
 
             var baseGroup = new GroupRenderItem(bounds);
 

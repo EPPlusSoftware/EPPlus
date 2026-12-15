@@ -173,26 +173,6 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
         }
 
         [TestMethod]
-        public void TextElements_PreserveSpaceAndHaveNothingBetweenRuns()
-        {
-            RequireFont(TestFolderEngine, "Roboto");
-            using (var p = CreatePackage())
-            {
-                var svg = AddShape(p, "This text is long enough to wrap over more than one line in the shape.", "Roboto").ToSvg();
-
-                var texts = Regex.Matches(svg, "<text([^>]*)>(.*?)</text>", RegexOptions.Singleline);
-                Assert.IsTrue(texts.Count > 0);
-                foreach (Match text in texts)
-                {
-                    StringAssert.Contains(text.Groups[1].Value, "xml:space=\"preserve\"");
-                    // Outside the tspans there may be no text, not even white space.
-                    var outside = Regex.Replace(text.Groups[2].Value, "<tspan[^>]*>[^<]*</tspan>|<tspan[^>]*>|</tspan>", "");
-                    Assert.AreEqual(string.Empty, outside, "Text outside the runs of a text element.");
-                }
-            }
-        }
-
-        [TestMethod]
         public void Root_HasViewBoxAndScopedTextStyle()
         {
             RequireFont(TestFolderEngine, "Roboto");

@@ -791,6 +791,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     //bool CanFitWidth = _txtBox.Width < Math.Abs(endToBaseVector.X);
                     //bool CanFitHeight = _txtBox.Height < Math.Abs(endToBaseVector.Y);
 
+                    var sizeFactor = endToBaseVector.Length / maxBoundsPieSlice.Circle.Radius;
+
                     if (localRotation != 0)
                     {
                         //A rotated label is fitted by the bounding box of its rotated text and placed by its centre,
@@ -819,6 +821,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                     double maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit);
 
+                    maxW *= sizeFactor;
+                    
                     if (!res.Fits)
                     {
                         if (maxW > 0)
@@ -841,11 +845,15 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                             var maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit2);
 
+                            maxH *= sizeFactor;
 
                             if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
                             {
                                 //try another iteration
                                 maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit3);
+
+                                maxW *= sizeFactor;
+
                                 //Excel fix
                                 maxW += 2d;
 
@@ -855,6 +863,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                 _txtBox.TextBody.RecalculateParagraphs();
 
                                 maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit4);
+
+                                maxH *= sizeFactor;
 
                                 netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
                             }
@@ -877,6 +887,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                 {
                                     maxW = maxW - (_seriesIcon.Width + 0.75d + LeftMargin + _txtBox.RightMargin);
 
+                                    maxW *= sizeFactor;
+
                                     _txtBox.TextBody.MaxWidth = maxW;
                                     //Setting horizontalAlignment forces recalc of wrap
                                     _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
@@ -885,10 +897,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                                     maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit5);
 
+                                    maxH *= sizeFactor;
+
+
                                     if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
                                     {
                                         //try another iteration
                                         maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit6);
+                                        maxW *= sizeFactor;
 
                                         _txtBox.TextBody.MaxWidth = maxW;
                                         //Setting horizontalAlignment forces recalc of wrap
@@ -896,6 +912,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                         _txtBox.TextBody.RecalculateParagraphs();
 
                                         maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit7);
+                                        maxH *= sizeFactor;
 
                                         netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
                                     }

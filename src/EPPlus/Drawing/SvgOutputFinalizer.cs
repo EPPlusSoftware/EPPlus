@@ -61,7 +61,7 @@ namespace OfficeOpenXml.Drawing
             var x = Margin;
             var y = bounds.Height - Margin - size * 0.25;   //Baseline, above the descenders
 
-            var element = $"<text x=\"{ToPixels(x)}\" y=\"{ToPixels(y)}\" " +
+            var element = $"<text xml:space=\"preserve\" x=\"{ToPixels(x)}\" y=\"{ToPixels(y)}\" " +
                           $"font-family=\"{FontFamilyAttribute}\" font-size=\"{ToPixels(size)}px\" fill=\"{TextColor}\" " +
                           $"textLength=\"{ToPixels(textWidth)}\" lengthAdjust=\"spacingAndGlyphs\">{text}</text>";
             return svg.Insert(ix, element);
