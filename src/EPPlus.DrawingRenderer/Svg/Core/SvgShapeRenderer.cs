@@ -96,6 +96,22 @@ namespace EPPlus.DrawingRenderer
 
         public BoundingBox Bounds { get; }
         public string ViewBox { get; set; }
+        /// <summary>
+        /// The items that are measured for content outside the drawing when <see cref="SvgRenderOptions.ExpandToContent"/> is set.
+        /// When null, all items are measured. A chart only measures its chart area, as the elements of a chart are clipped to the chart.
+        /// </summary>
+        public List<Transform>? OverflowItems { get; set; }
+        /// <summary>
+        /// How far the content reaches outside the drawing, in points. Set by <see cref="Render(List{Transform})"/>.
+        /// The svg is this much larger than the drawing on each side, with the drawing at 0,0 in the coordinates of the svg.
+        /// Always empty when <see cref="SvgRenderOptions.ExpandToContent"/> is false.
+        /// </summary>
+        public SvgOverflow Overflow { get; private set; } = new SvgOverflow();
+        /// <summary>
+        /// The filter region for the effects that reach outside the item, set when the svg is larger than the drawing.
+        /// Empty when the default region is used.
+        /// </summary>
+        string _filterRegion = "";
         public bool Render(List<Transform> items)
         {
             //All numbers in the svg are rounded to the decimals of the options while rendering.
@@ -108,7 +124,8 @@ namespace EPPlus.DrawingRenderer
         private bool RenderItems(List<Transform> items)
         {
             OutputStream.Clear();
-            OutputStream.Append($"<svg {_options.SvgSize.Width.ToAttributeString("width", Math.Round(Bounds.Width.PointToPixel()))} {_options.SvgSize.Height.ToAttributeString("height", Math.Round(Bounds.Height.PointToPixel()))} xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xml:space=\"default\" overflow=\"hidden\"{GetViewBoxAttr()} class=\"{RootClass}\">");
+            SetOverflow(items);
+            OutputStream.Append($"<svg {_options.SvgSize.Width.ToAttributeString("width", GetSvgWidth())} {_options.SvgSize.Height.ToAttributeString("height", GetSvgHeight())} xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xml:space=\"default\" overflow=\"hidden\"{GetViewBoxAttr()} class=\"{RootClass}\">");
             PreRender(items);
             foreach (var item in items)
             {
@@ -150,8 +167,50 @@ namespace EPPlus.DrawingRenderer
             return "e" + Guid.NewGuid().ToString("N").Substring(0, 8) + "_";
         }
 
+        /// <summary>
+        /// Measures the content outside the drawing and sets the filter region for it.
+        /// </summary>
+        private void SetOverflow(List<Transform> items)
+        {
+            Overflow = _options.ExpandToContent ? SvgContentBounds.GetOverflow(OverflowItems ?? items, Bounds.Width, Bounds.Height) : new SvgOverflow();
+            _filterRegion = "";
+            if (Overflow.IsEmpty == false)
+            {
+                //A filter in user space gets a region of -10% to 110% of the viewport by default, counted from 0,0 and not from the start of the viewBox.
+                //The region is moved to cover the overflow on the left and top as well, keeping the 10% for items inside groups.
+                var w = GetSvgWidth();
+                var h = GetSvgHeight();
+                var x = -(Overflow.Left.PointToPixel() / w + 0.1) * 100;
+                var y = -(Overflow.Top.PointToPixel() / h + 0.1) * 100;
+                _filterRegion = $" x=\"{x.ToString("0.###", CultureInfo.InvariantCulture)}%\" y=\"{y.ToString("0.###", CultureInfo.InvariantCulture)}%\" width=\"120%\" height=\"120%\"";
+            }
+        }
+
+        /// <summary>
+        /// The width of the svg in pixels. When the svg is expanded to its content, the width is rounded up, and the viewBox has the same width, so one unit is one pixel.
+        /// </summary>
+        private double GetSvgWidth()
+        {
+            if (_options.ExpandToContent == false) return Math.Round(Bounds.Width.PointToPixel());
+            return Math.Ceiling((Bounds.Width + Overflow.Left + Overflow.Right).PointToPixel() - 0.001);
+        }
+
+        /// <summary>
+        /// The height of the svg in pixels, see <see cref="GetSvgWidth"/>.
+        /// </summary>
+        private double GetSvgHeight()
+        {
+            if (_options.ExpandToContent == false) return Math.Round(Bounds.Height.PointToPixel());
+            return Math.Ceiling((Bounds.Height + Overflow.Top + Overflow.Bottom).PointToPixel() - 0.001);
+        }
+
         private string GetViewBoxAttr()
         {
+            if (string.IsNullOrEmpty(ViewBox) && _options.ExpandToContent)
+            {
+                //The drawing stays at 0,0. The viewBox starts at the overflow on the left and top, and has the size of the svg in pixels.
+                return $" viewBox=\"{(-Overflow.Left).ToSvgPixels()} {(-Overflow.Top).ToSvgPixels()} {SvgNumberFormat.ToSvgNumber(GetSvgWidth())} {SvgNumberFormat.ToSvgNumber(GetSvgHeight())}\"";
+            }
             if (string.IsNullOrEmpty(ViewBox)) return $" viewBox=\"0 0 {Math.Round(Bounds.Width + 1,0).ToSvgPixels()} {Math.Round(Bounds.Height + 1).ToSvgPixels()}\""; // +1 here is to make sure outer borders are not clipped. This should be fixed for when the full calculation for the viewbox is implemented. For now, we just add 1 pixel to the width and height to make sure the outer border is not clipped.
             return $" viewBox=\"{ViewBox}\"";
         }
@@ -307,7 +366,7 @@ namespace EPPlus.DrawingRenderer
                 {
                     blurName = $"{_idPrefix}ShadowBlur{ix}";
                     _defsCache[blurKey] = blurName;
-                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"><feGaussianBlur stdDeviation=\"{blur.ToSvgPixels()}\"/></filter>");
+                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"{_filterRegion}><feGaussianBlur stdDeviation=\"{blur.ToSvgPixels()}\"/></filter>");
                 }
                 shadow.BlurFilterName = blurName;
             }
@@ -323,7 +382,7 @@ namespace EPPlus.DrawingRenderer
                     name = _idPrefix + GetFilterName(ix);
                     _defsCache[key] = name;
                     style.FilterName = $"Url(#{name})";
-                    filter = GetEffectFilter(name, style, drawShadowSeparately == false);
+                    filter = GetEffectFilter(name, style, drawShadowSeparately == false, _filterRegion);
                 }
             }
             if (string.IsNullOrEmpty(filter) == false)
@@ -337,14 +396,14 @@ namespace EPPlus.DrawingRenderer
         /// Gets the filter for the bevel, inner shadow, glow and outer shadow of an item, without the end tag.
         /// The bevel shades the source graphic first, then the inner shadow is drawn inside its edges. The glow and outer shadow are applied to the result.
         /// </summary>
-        private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow)
+        private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow, string filterRegion)
         {
             var sb = new StringBuilder();
             //A glow or shadow reaches outside the item. The default filter region (10% around the bounding box) clips it,
             //which cuts the blur off on the sides of narrow items such as columns. userSpaceOnUse uses the whole viewport instead.
             //The inner shadow is made from the inverted alpha, which must cover the area its offset and blur move into the item,
-            //so it also uses the whole viewport.
-            sb.Append(style.GlowColor != null || style.InnerShadowEffect != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
+            //so it also uses the whole viewport. When the svg is larger than the drawing, the region is set to cover the whole svg (see SetOverflow).
+            sb.Append(style.GlowColor != null || style.InnerShadowEffect != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\"{filterRegion}>" : $"<filter id=\"{name}\">");
             var source = "SourceGraphic";
             if (style.TopBevel != null)
             {

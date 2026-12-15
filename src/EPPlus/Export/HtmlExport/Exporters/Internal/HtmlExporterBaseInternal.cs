@@ -466,7 +466,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                 if (settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly)
                 {
                     //The svg is inlined in a div. No css is written in this mode, so the position and size are set in a style attribute.
-                    var svg = HtmlDrawingSvg.Render(d.Drawing, settings.Drawings);
+                    var svg = HtmlDrawingSvg.Render(d, settings.Drawings);
                     if (svg == null) return;
                     child = new HTMLElement(HtmlElements.Svg);
                     child.ElementName = "div";
@@ -504,13 +504,16 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             {
                 sb.Append(declaration.Name).Append(':').Append(declaration.ValuesToString()).Append(';');
             }
-            if (d.FromColumnOff != 0 && drawings.AddMarginLeft)
+            //An svg that reaches outside the drawing is moved left and up by the overflow, so the drawing stays in place.
+            var marginLeft = HtmlDrawingSvg.GetMargin(d.FromColumnOff, drawings.AddMarginLeft, d.Overflow?.Left ?? 0D);
+            if (marginLeft != null)
             {
-                sb.Append($"margin-left:{d.FromColumnOff / ExcelPicture.EMU_PER_PIXEL}px;");
+                sb.Append($"margin-left:{marginLeft};");
             }
-            if (d.FromRowOff != 0 && drawings.AddMarginTop)
+            var marginTop = HtmlDrawingSvg.GetMargin(d.FromRowOff, drawings.AddMarginTop, d.Overflow?.Top ?? 0D);
+            if (marginTop != null)
             {
-                sb.Append($"margin-top:{d.FromRowOff / ExcelPicture.EMU_PER_PIXEL}px;");
+                sb.Append($"margin-top:{marginTop};");
             }
             sb.Append($"z-index:{d.Drawing.Id};");
             return sb.ToString();

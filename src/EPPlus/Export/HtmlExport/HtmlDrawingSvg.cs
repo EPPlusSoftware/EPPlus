@@ -10,8 +10,11 @@
  *************************************************************************************************
   15/12/2026         EPPlus Software AB           EPPlus 9
  *************************************************************************************************/
+using EPPlus.DrawingRenderer.Svg;
+using EPPlus.Fonts.OpenType.Utils;
 using OfficeOpenXml.Drawing;
 using System;
+using System.Globalization;
 using System.Net;
 using System.Text;
 
@@ -23,24 +26,55 @@ namespace OfficeOpenXml.Export.HtmlExport
     internal static class HtmlDrawingSvg
     {
         /// <summary>
-        /// Renders the drawing to svg with <see cref="HtmlDrawingSettings.SvgOptions"/> and <see cref="HtmlDrawingSettings.UseFallbackForUnsupportedChartTypes"/>.
+        /// Renders the drawing to svg with <see cref="HtmlDrawingSettings.SvgOptions"/> and <see cref="HtmlDrawingSettings.UseFallbackForUnsupportedChartTypes"/>,
+        /// and sets <see cref="HtmlSvgDrawing.Overflow"/> to how far the svg reaches outside the drawing.
         /// Returns null if the drawing fails to render, unless <see cref="HtmlDrawingSettings.ThrowOnDrawingRenderError"/> is set.
         /// </summary>
-        internal static string Render(ExcelDrawing drawing, HtmlDrawingSettings settings)
+        internal static string Render(HtmlSvgDrawing d, HtmlDrawingSettings settings)
         {
+            d.Overflow = new SvgOverflow();
             try
             {
-                return drawing.ToSvg(o =>
+                var o = new SvgRenderOptions();
+                if (settings != null)
                 {
-                    if (settings == null) return;
                     settings.SvgOptions?.Invoke(o);
                     o.UseFallbackForUnsupportedChartTypes = settings.UseFallbackForUnsupportedChartTypes;
-                });
+                }
+                var svg = d.Drawing.ToSvg(o, out SvgOverflow overflow);
+                d.Overflow = overflow ?? new SvgOverflow();
+                return svg;
             }
             catch (Exception) when (settings == null || settings.ThrowOnDrawingRenderError == false)
             {
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Gets the value of the margin-left or margin-top declaration of a drawing: the offset of the drawing in its cell when margins are added,
+        /// minus the part of the svg that is outside the drawing on that side, so the drawing itself stays in place.
+        /// Returns null when the margin is zero.
+        /// </summary>
+        /// <param name="offsetEmu">The offset of the drawing in its first cell, in EMU</param>
+        /// <param name="addMargin">If the offset is added as a margin</param>
+        /// <param name="overflowPoints">How far the svg reaches outside the drawing on the side, in points</param>
+        internal static string GetMargin(int offsetEmu, bool addMargin, double overflowPoints)
+        {
+            double px = addMargin ? offsetEmu / ExcelDrawing.EMU_PER_PIXEL : 0;
+            px -= overflowPoints.PointToPixel();
+            if (Math.Abs(px) < 0.0005) return null;
+            return px.ToString("0.###", CultureInfo.InvariantCulture) + "px";
+        }
+
+        /// <summary>
+        /// The size of the svg of a drawing in pixels when it reaches outside the drawing, as the svg renderer writes its width and height.
+        /// </summary>
+        /// <param name="sizePoints">The width or height of the drawing in points</param>
+        /// <param name="overflowPoints">The overflow on both sides in points</param>
+        internal static double GetExpandedSize(double sizePoints, double overflowPoints)
+        {
+            return Math.Ceiling((sizePoints + overflowPoints).PointToPixel() - 0.001);
         }
 
         /// <summary>

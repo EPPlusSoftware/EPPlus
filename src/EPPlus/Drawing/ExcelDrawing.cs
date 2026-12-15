@@ -2645,9 +2645,21 @@ namespace OfficeOpenXml.Drawing
         {
             var o = new SvgRenderOptions();
             if(options != null) options.Invoke(o);
+            return ToSvg(o, out _);
+        }
+
+        /// <summary>
+        /// Converts the drawing to a SVG image, and returns how far the svg reaches outside the drawing (see <see cref="SvgRenderOptions.ExpandToContent"/>).
+        /// </summary>
+        /// <param name="o">The options</param>
+        /// <param name="overflow">How far the svg reaches outside the drawing on each side, in points. The drawing is at 0,0 in the svg's coordinates.</param>
+        /// <returns>The svg image.</returns>
+        internal string ToSvg(SvgRenderOptions o, out SvgOverflow overflow)
+        {
+            overflow = new SvgOverflow();
             if (this.DrawingType == eDrawingType.Shape)
             {
-                return ((ExcelShape)this).ToSvg(o);
+                return ((ExcelShape)this).RenderSvg(o, out overflow);
             }
             else if (this.DrawingType == eDrawingType.Picture && SupportsSvgExport)
             {
@@ -2665,7 +2677,10 @@ namespace OfficeOpenXml.Drawing
                 var sb = new StringBuilder();
 
                 var shapeRenderer = new SvgShapeRenderer(this.GetBoundingBox(), sb, o, cr.RenderContext);
+                //The elements of a chart are drawn within the chart, so only the chart area (its border, shadow and glow) can reach outside it.
+                shapeRenderer.OverflowItems = new List<EPPlus.Graphics.Transform>() { cr.ChartArea.Rectangle };
                 shapeRenderer.Render(cr.RenderItems);
+                overflow = shapeRenderer.Overflow;
 
                 var str = SvgOutputFinalizer.Complete(sb.ToString(), shapeRenderer.Bounds, cr.RenderContext);
 

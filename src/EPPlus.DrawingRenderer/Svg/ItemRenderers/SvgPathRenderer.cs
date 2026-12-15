@@ -40,7 +40,7 @@ namespace EPPlus.DrawingRenderer.Svg
 
                     RenderPathItem(path, style.BorderWidth, "white", null);
                     RenderPathItem(path, style.BorderWidth * (3D / 7D), "black", null);
-                    sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
+                    sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
                     break;
                 case CompoundLineStyle.DoubleThickThin:
                     WriteThickThin(path, (style.BorderWidth ?? 1D) * 1D / 7D);
@@ -59,7 +59,7 @@ namespace EPPlus.DrawingRenderer.Svg
                     RenderPathItem(path, style.BorderWidth, "white", null);
                     RenderPathItem(path, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-left-{guid})\"");
                     RenderPathItem(path, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-right-{guid})\"");
-                    sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
+                    sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
                     break;
             }
         }
@@ -106,7 +106,7 @@ namespace EPPlus.DrawingRenderer.Svg
             OutputStream.Append($"<mask id=\"{name}\">");
             RenderPathItem(path, path.Style.BorderWidth, "white", null);
             RenderPathItem(path, path.Style.BorderWidth * (1 / 4D), "black", $"filter=\"url(#{gapFilterName})\"");
-            OutputStream.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{path.Style.BorderColor}\" mask=\"url(#{name})\" />");
+            OutputStream.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{path.Style.BorderColor}\" mask=\"url(#{name})\" />");
         }
     } 
 }

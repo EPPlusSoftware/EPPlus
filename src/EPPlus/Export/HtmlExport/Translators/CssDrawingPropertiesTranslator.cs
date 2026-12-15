@@ -31,6 +31,13 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
             _height = d.Drawing.GetPixelHeight();
             _bounds = d.Drawing.GetBoundingBox();
             _drawing = d;
+            var overflow = d.Overflow;
+            if (overflow != null && overflow.IsEmpty == false)
+            {
+                //The svg is larger than the drawing where its content reaches outside it, see HtmlSvgDrawing.Overflow.
+                _width = HtmlDrawingSvg.GetExpandedSize(_bounds.Width, overflow.Left + overflow.Right);
+                _height = HtmlDrawingSvg.GetExpandedSize(_bounds.Height, overflow.Top + overflow.Bottom);
+            }
         }
 
         internal override List<Declaration> GenerateDeclarationList(TranslatorContext context)
