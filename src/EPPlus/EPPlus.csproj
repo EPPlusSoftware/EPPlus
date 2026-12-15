@@ -1,9 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFrameworks>net8.0;net9.0;net10.0;netstandard2.1;netstandard2.0;net462;net35</TargetFrameworks>
-		<AssemblyVersion>8.7.3.0</AssemblyVersion>
-		<FileVersion>8.7.3.0</FileVersion>
-		<Version>8.7.3</Version>
+		<AssemblyVersion>8.7.4.0</AssemblyVersion>
+		<FileVersion>8.7.4.0</FileVersion>
+		<Version>8.7.4</Version>
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 		<PackageProjectUrl>https://epplussoftware.com</PackageProjectUrl>
 		<Authors>EPPlus Software AB</Authors>
@@ -26,8 +26,12 @@
 			Commercial licenses can be purchased from https://epplussoftware.com
 			This applies to EPPlus version 5 and later. Earlier versions are still licensed LGPL.
 
-			## Version 8.7.3
+			## Version 8.7.4
+			* Fix for security advisory GHSA-jxpr-x56x-3cv, GHSA-j5x7-g4rr-q465, GHSA-rm3x-hx62-f85q and GHSA-x78q-5xm8-77c9.
 			* Minor bug fixes. See https://epplussoftware.com/Developers/MinorFeaturesAndIssues
+
+			## Version 8.7.3
+			* Minor bug fixes. 
 
 			## Version 8.7.2
 			* Fix for security advisory GHSA-f4h2-2r6m-w59r.
@@ -601,7 +605,8 @@
 			A list of fixed issues can be found here https://epplussoftware.com/docs/8.6/articles/fixedissues.html
 
 			Version history
-			8.7.3			20261123 Minor bug fixes. https://epplussoftware.com/Developers/MinorFeaturesAndIssues
+			8.7.4			20261215 Updated references for security vulnerabilities. Minor bug fixes. https://epplussoftware.com/Developers/MinorFeaturesAndIssues
+			8.7.3			20261123 Minor bug fixes.
 			8.7.2			20261015 Updated references for security vulnerabilities. Minor bug fixes.
 			8.7.1			20260922 Minor bug fixes.
 			8.7.0			20260820 Save as template. Minor bug fixes.
