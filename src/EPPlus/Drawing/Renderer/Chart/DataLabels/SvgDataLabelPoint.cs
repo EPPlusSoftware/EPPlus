@@ -25,6 +25,7 @@ using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 
@@ -306,7 +307,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     //Default font size for an item within a drawing is 10pt if unspecified
                     var rtItem = new RichTextFormatSimple(finalString, "Aptos Narrow", 10f);
-                    rtItem.FontColor = Color.Black;
+                    TypeConverter converter = TypeDescriptor.GetConverter(typeof(Color));
+                    rtItem.FontColor = (Color)converter.ConvertFromString(txtBox.TextBody.Style.FillColor);
+                    //rtItem.FontColor = Color.Black;
                     txtBox.TextBody.AddParagraph(rtItem);
                     txtBox.TextBody.Paragraphs[0].HorizontalAlignment = TextAlignment.Center;
                 }
