@@ -149,9 +149,10 @@ namespace OfficeOpenXml.Drawing
         {
             if (excelDrawingsType == 0)
             {
-                _column = GetXmlNodeInt(colPath);
+                //Anchor indexes come from the file. Clamp them to the worksheet limits, as the position calculation iterates over every column/row up to the anchor.
+                _column = ClampIndex(GetXmlNodeInt(colPath), ExcelPackage.MaxColumns - 1);
                 _columnOff = GetXmlNodeInt(colOffPath);
-                _row = GetXmlNodeInt(rowPath);
+                _row = ClampIndex(GetXmlNodeInt(rowPath), ExcelPackage.MaxRows - 1);
                 _rowOff = GetXmlNodeInt(rowOffPath);
             }
             else if (excelDrawingsType == 1)
@@ -159,6 +160,12 @@ namespace OfficeOpenXml.Drawing
                 _x = GetXmlNodeDouble(xPath);
                 _y = GetXmlNodeDouble(yPath);
             }
+        }
+        internal static int ClampIndex(int value, int maxValue)
+        {
+            if (value < 0) return 0;
+            if (value > maxValue) return maxValue;
+            return value;
         }
         /// <summary>
         /// Update xml data
