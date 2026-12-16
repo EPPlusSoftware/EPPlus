@@ -150,11 +150,28 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             }
         }
 
+        private HtmlWebFonts _richTextWebFonts;
+
+        /// <summary>
+        /// The html of a rich text cell, with the font of each run written with its fallback fonts, and
+        /// substituted for the web when <see cref="HtmlExportSettings.SubstituteWebFonts"/> is set.
+        /// </summary>
+        internal string GetRichTextHtml(ExcelRangeBase cell, HtmlExportSettings settings)
+        {
+            var workbook = cell.Worksheet.Workbook;
+            var substitute = settings != null && settings.SubstituteWebFonts;
+            if (_richTextWebFonts == null || _richTextWebFonts.Workbook != workbook || _richTextWebFonts.Substitute != substitute)
+            {
+                _richTextWebFonts = new HtmlWebFonts(workbook, substitute);
+            }
+            return cell.RichText.GetHtmlText(_richTextWebFonts.GetCssFontFamily);
+        }
+
         protected string GetCellText(ExcelRangeBase cell, HtmlExportSettings settings)
         {
             if (cell.IsRichText)
             {
-                return cell.RichText.HtmlText;
+                return GetRichTextHtml(cell, settings);
             }
             else
             {

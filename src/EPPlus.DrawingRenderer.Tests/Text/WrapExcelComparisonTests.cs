@@ -86,7 +86,7 @@ namespace EPPlus.DrawingRenderer.Tests.Text
 
                 foreach (var shape in cases)
                 {
-                    var svg = shape.ToSvg(o => o.FontTarget = FontRenderTarget.Document);
+                    var svg = shape.ToSvg(o => { o.EmbedFonts = false; o.SubstituteWebFonts = false; });
                     var svgFile = GetOutputFile(OutputFolder, shape.Name + ".svg");
                     File.WriteAllText(svgFile.FullName, svg);
 

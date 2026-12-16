@@ -42,6 +42,27 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
 
         internal HashSet<eExcelconditionalFormattingCustomIcon> AddedIcons = new HashSet<eExcelconditionalFormattingCustomIcon>();
 
+        /// <summary>
+        /// The workbook whose font configuration substitutes fonts for the web. Null disables substitution.
+        /// </summary>
+        internal ExcelWorkbook Workbook;
+
+        private HtmlWebFonts _webFonts;
+
+        /// <summary>
+        /// The css font-family value for a font name: the font, or its web substitute when
+        /// <see cref="HtmlExportSettings.SubstituteWebFonts"/> is set, followed by its fallback fonts
+        /// and a generic family. See <see cref="HtmlWebFonts.GetCssFontFamily"/>.
+        /// </summary>
+        internal string GetCssFontFamily(string fontName)
+        {
+            if (_webFonts == null)
+            {
+                _webFonts = new HtmlWebFonts(Workbook, Drawings != null && Drawings.SubstituteWebFonts);
+            }
+            return _webFonts.GetCssFontFamily(fontName);
+        }
+
         public TranslatorContext(CssExportSettings settings)
         {
             Settings = settings;

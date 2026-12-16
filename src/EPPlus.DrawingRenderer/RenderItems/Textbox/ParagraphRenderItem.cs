@@ -268,7 +268,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
 
             //This is highly innefficent. Really, LayoutSystem should be 
             //Holding the fragments from the start/wrapping should only be done when textFragments are fully complete
-            _layoutSystem = new LayoutSystem(RenderContext.FontEngine, _textFragments);
+            _layoutSystem = new LayoutSystem(RenderContext.FontEngine, _textFragments, RenderContext.ResolutionMode);
             _layoutSystem.AdditionalWrappingChars = _additionalWrappingChars;
 
             if (ParentTextBody != null && ParentTextBody.Stacked)
@@ -408,6 +408,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
                         }
 
                         var run = CreateTextRun(this, displayText, rtIdx);
+                        // Spacing and small caps come from the fragment the text was measured with.
+                        // Stacked text has one character per line, where layout does not apply them.
+                        if (rtIdx >= 0 && (ParentTextBody == null || ParentTextBody.Stacked == false))
+                        {
+                            run.ImportCharacterLayout(_layoutSystem.InputFragments[rtIdx].RichTextOptions as ITextCharacterLayout);
+                        }
                         //Potentially we could import styling here instead but that leads to multiple issues.
                         //We may need to move it back here for auto-size reasons
                         if (string.IsNullOrEmpty(displayText))

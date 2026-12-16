@@ -96,8 +96,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         //var parentHolder = dataPoints[j].Parent;
 
                         var globalDPBounds = dataPoints[j].GetGlobalBoundingbox();
-                        //chartBaseY is in the plot area's coordinates, as are the local bounds of the bar.
-                        //Compare it with those, and place the base and end points from the global bounds only,
+                        //chartBaseY and the local bounds are in plot area coordinates. The base and end points use the global bounds,
                         //so both points are in the same coordinates.
                         var localDPBounds = dataPoints[j];
 

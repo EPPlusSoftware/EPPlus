@@ -24,6 +24,13 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 {
     internal static class LegendIconRenderer
     {
+        /// <summary>
+        /// The fill for the key texts. Uses the chart font when the chart has no legend, for example for the keys in a data table.
+        /// </summary>
+        private static OfficeOpenXml.Drawing.ExcelDrawingFill GetKeyTextFill(ChartRenderer chart)
+        {
+            return chart.Chart.HasLegend ? chart.Chart.Legend.Font.Fill : chart.Chart.Font.Fill;
+        }
         const float MarginIconText = 1.5f;
         const float MarginHeight = 7.5f;
         const float LineLength = 21;
@@ -67,7 +74,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-                sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, chart.Chart.Legend.Font.Fill, chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
+                sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
                 //sls.Textbox.Bounds.Left = si.Bottom + MarginIconText;
 
                 var headerText = cv.ToString();
@@ -122,7 +129,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
             var tbHeight = tm.Height;
             sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-            sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, chart.Chart.Legend.Font.Fill, chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
+            sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
 
             var headerText = s.GetHeaderText(index);
             if (chart.Chart.HasLegend)
@@ -171,7 +178,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
             var tbHeight = entryHeight;
             sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-            sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, chart.Chart.Legend.Font.Fill, chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
+            sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
             var headerText = s.GetHeaderText(index);
             var entry = parent.Entries?.FirstOrDefault(x => x.Index == index);
             if (entry == null || entry.Font.IsEmpty)
@@ -237,7 +244,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
             }
 
-            chart.Chart.Legend.TextBody.GetInsetsOrDefaults(out double lDefMargin, out double tDefMarg, out double rDefMargin, out double bDefMarg);
+            parent.TextBody.GetInsetsOrDefaults(out double lDefMargin, out double tDefMarg, out double rDefMargin, out double bDefMarg);
 
             var widestEntry = entryWidth;
 
@@ -280,11 +287,11 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-                sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, chart.Chart.Legend.Font.Fill, chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
+                sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
 
-                if (chart.Chart.Legend.TextBody.HasParagraphs && (chart.Chart.Legend.TextBody.Paragraphs.Any()))
+                if (parent.TextBody.HasParagraphs && (parent.TextBody.Paragraphs.Any()))
                 {
-                    sls.Textbox.ImportParagraph(chart.Chart.Legend.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
+                    sls.Textbox.ImportParagraph(parent.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
                 }
                 else
                 {

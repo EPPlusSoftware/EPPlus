@@ -391,7 +391,13 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }
             var styleFormat = DefaultChartBorder.GetDefaulDataPoint2d(theme, chart, serieIndex);
-            style.SetDrawingPropertiesBorder(theme, cStandardSerie.Border, chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.Fill.Style != eFillStyle.NoFill || styleFormat.width>0, () => styleFormat.color, 0.75);
+            var serieBorder = cStandardSerie.Border;
+            if (serieBorder.IsEmpty == false && serieBorder.Fill.IsEmpty && styleFormat.width <= 0)
+            {
+                //An a:ln without a fill (for example only a:prstDash) uses the color from the chart style. This style has no series outline, so draw none.
+                serieBorder = null;
+            }
+            style.SetDrawingPropertiesBorder(theme, serieBorder, chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.Fill.Style != eFillStyle.NoFill || styleFormat.width>0, () => styleFormat.color, 0.75);
         }
 
         internal static Color? GetVaryColor(ExcelTheme theme, ExcelChartStyleManager? styleManager, int index, int legacyVariationCount, bool isSingleSeries)

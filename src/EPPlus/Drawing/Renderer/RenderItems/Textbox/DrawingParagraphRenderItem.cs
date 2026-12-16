@@ -27,7 +27,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
       : base(renderContext, parent, textBody)
         {
             DefaultParagraphFont = new FontFormatBase(textBody._defaultFont);
-            ParagraphLineSpacing = GetParagraphLineSpacingInPoints(100, (ITextShaper)RenderContext.FontEngine.GetShaperForFont(DefaultParagraphFont), DefaultParagraphFont.Size);
+            ParagraphLineSpacing = GetParagraphLineSpacingInPoints(100, RenderContext.GetMeasurementShaperForFamily(DefaultParagraphFont.Family, DefaultParagraphFont.SubFamily), DefaultParagraphFont.Size);
         }
 
         /// <summary>
@@ -140,6 +140,11 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             if(font != null)
             {
                 defaults = new RichTextFormatSimple();
+
+                //Capitalization and character spacing of the default run properties, e.g. cap="all" spc="100" from a chart style.
+                textIfEmpty = font.GetCapitalizedText(textIfEmpty);
+                defaults.SmallCaps = font.Capitalization == eTextCapsType.Small;
+                defaults.Spacing = font.Spacing;
 
                 defaults.Bold = font.Bold;
                 defaults.Italic = font.Italic;

@@ -15,6 +15,7 @@ using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Export.Utils;
 using EPPlus.Fonts.OpenType.Integration;
+using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Graphics;
 using EPPlusImageRenderer.RenderItems;
 using OfficeOpenXml.Core;
@@ -61,7 +62,9 @@ namespace EPPlusImageRenderer.Svg
         {
 
             var mf = Chart.Font.GetMeasureFont(DefaultFonts2007Style.Legend);
-            var shaper = RenderContext.FontEngine.GetShaperForFont(mf);
+            // Through the render context, so the family is substituted for the target and resolved
+            // with the context's resolution mode, as the legend text itself is.
+            var shaper = RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
             var _ttMeasurer = new OpenTypeFontTextMeasurer(shaper);
 
             if (sc.Chart.HasLegend == false && sc.Chart.Series.Count == 0)
@@ -540,7 +543,7 @@ namespace EPPlusImageRenderer.Svg
 
             if (_ttMeasurer == null)
             {
-                _ttMeasurer = new OpenTypeFontTextMeasurer(RenderContext.FontEngine.GetShaperForFont(mf));
+                _ttMeasurer = new OpenTypeFontTextMeasurer(RenderContext.GetMeasurementShaper(new FontFormatBase(mf)));
             }
 
             TextMeasurement tm;

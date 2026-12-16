@@ -71,7 +71,7 @@ namespace EPPlusImageRenderer
         internal Color? InbuiltStyleFontColor => GetDefaultFontColor();
 
         public ChartRenderer(ExcelChart chart, SvgRenderOptions options)
-            : base(chart, options.FontTarget, options.FontTarget == FontRenderTarget.Web && !options.EmbedFonts)
+            : base(chart, options)
         {
             SetChartArea(options);
 

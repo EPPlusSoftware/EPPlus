@@ -45,9 +45,17 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// Sets the options used when charts and shapes are rendered to svg, for example <see cref="SvgRenderOptions.EmbedFonts"/> or <see cref="SvgRenderOptions.CoordinateDecimals"/>.
         /// <see cref="UseFallbackForUnsupportedChartTypes"/> of this object is used instead of the value set here.
         /// Note that when <see cref="Include"/> is <see cref="eDrawingInclude.Include"/> or <see cref="eDrawingInclude.IncludeInCssOnly"/>, the svg is used as an image,
-        /// which cannot use the fonts of the page. Fonts are then only rendered as intended if <see cref="SvgRenderOptions.EmbedFonts"/> is true (the default).
+        /// which can use the fonts installed on the viewer's machine but not the web fonts of the page.
+        /// With <see cref="SvgRenderOptions.EmbedFonts"/> false (the default) the text is drawn with the fonts the viewer has installed.
+        /// Set it to true to embed the fonts the text is measured with, so the output does not depend on the viewer's fonts.
         /// </summary>
         public Action<SvgRenderOptions> SvgOptions { get; set; } = null;
+
+        /// <summary>
+        /// The value of <see cref="HtmlExportSettings.SubstituteWebFonts"/>. Kept here because the svg
+        /// rendering and the css translators only get the drawing settings of the export.
+        /// </summary>
+        internal bool SubstituteWebFonts { get; set; } = true;
         /// <summary>
         /// If a chart or shape that fails to render should stop the export with an exception.
         /// Default is false, which leaves the drawing out and continues the export.

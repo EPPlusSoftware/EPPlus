@@ -230,11 +230,12 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
         }
 
         // -----------------------------------------------------------------------------------------
-        // Font that may not be embedded: name first, then the safety net
+        // Font that may not be embedded: the first embeddable font of the chain is measured and
+        // embedded, otherwise Archivo Narrow (FontResolutionMode.WebEmbedded)
         // -----------------------------------------------------------------------------------------
 
         [TestMethod]
-        public void SkippedFont_NoChain_SafetyNetIsArchivoNarrow()
+        public void SkippedFont_NoChain_ArchivoNarrowIsMeasuredAndEmbedded()
         {
             using (var engine = CreateEngine(cfg =>
                 cfg.OnFontEmbedding(info => info.FontName.StartsWith("Roboto") ? FontEmbeddingDecision.Skip : FontEmbeddingDecision.Default)))
@@ -245,13 +246,13 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
                 var archivo = SingleFace(plan, "Archivo Narrow");
                 Assert.IsTrue(HasGlyph(Parse(archivo), 'H'));
 
-                CollectionAssert.AreEqual(new[] { "Roboto", archivo.FamilyName },
+                CollectionAssert.AreEqual(new[] { archivo.FamilyName, "Roboto" },
                     plan.GetFamilyNames("Roboto", FontSubFamily.Regular).ToArray());
             }
         }
 
         [TestMethod]
-        public void SkippedFont_WithChain_SafetyNetIsFirstEmbeddableChainFont()
+        public void SkippedFont_WithChain_FirstEmbeddableChainFontIsMeasuredAndEmbedded()
         {
             using (var engine = CreateEngine(cfg =>
             {
@@ -263,64 +264,14 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
 
                 var openSans = SingleFace(plan, "Open Sans");
                 Assert.IsFalse(plan.Faces.Any(f => f.SourceFamily == "Archivo Narrow"));
-                CollectionAssert.AreEqual(new[] { "Roboto", openSans.FamilyName, "Not Installed", "Open Sans" },
+                Assert.IsFalse(plan.Faces.Any(f => f.SourceFamily == "Roboto"));
+                CollectionAssert.AreEqual(new[] { openSans.FamilyName, "Roboto", "Not Installed", "Open Sans" },
                     plan.GetFamilyNames("Roboto", FontSubFamily.Regular).ToArray());
             }
         }
 
         [TestMethod]
-        public void EmbedWhole_IsNotEmbedded()
-        {
-            using (var engine = CreateEngine(cfg =>
-                cfg.OnFontEmbedding(info => info.FontName.StartsWith("Roboto") ? FontEmbeddingDecision.EmbedWhole : FontEmbeddingDecision.Default)))
-            {
-                var plan = Plan(engine, ("Roboto", FontSubFamily.Regular, "Hello"));
-
-                Assert.IsFalse(plan.Faces.Any(f => f.SourceFamily == "Roboto"));
-                Assert.AreEqual("Roboto", plan.GetFamilyNames("Roboto", FontSubFamily.Regular)[0]);
-            }
-        }
-
-        [TestMethod]
-        public void CffFont_IsNotEmbedded()
-        {
-            using (var engine = CreateEngine())
-            {
-                RequireFont(engine, "Source Sans 3");
-                var plan = Plan(engine, ("Source Sans 3", FontSubFamily.Regular, "Hello"));
-
-                Assert.IsFalse(plan.Faces.Any(f => f.SourceFamily == "Source Sans 3"));
-                var archivo = SingleFace(plan, "Archivo Narrow");
-                CollectionAssert.AreEqual(new[] { "Source Sans 3", archivo.FamilyName },
-                    plan.GetFamilyNames("Source Sans 3", FontSubFamily.Regular).ToArray());
-            }
-        }
-
-        // -----------------------------------------------------------------------------------------
-        // Font not installed
-        // -----------------------------------------------------------------------------------------
-
-        [TestMethod]
-        public void MissingFont_MeasuredFromMetrics_IsWrittenByName()
-        {
-            using (var engine = CreateEngine(cfg => cfg.MetricsFallback = MetricsFallbackMode.WhenFontMissing))
-            {
-                if (engine.GetMeasurementShaper("Calibri").HasGlyphIds)
-                    Assert.Inconclusive("Test setup: Calibri is expected to be measured from serialized metrics.");
-
-                var plan = Plan(engine, ("Calibri", FontSubFamily.Regular, "Hello"));
-                var archivo = SingleFace(plan, "Archivo Narrow");
-
-                // The last-resort safety net comes after the chain, so a viewer with Carlito, Arial or
-                // Helvetica uses that font rather than the condensed Archivo Narrow.
-                CollectionAssert.AreEqual(
-                    new[] { "Calibri", "Carlito", "Liberation Sans", "Arial", "Helvetica", archivo.FamilyName },
-                    plan.GetFamilyNames("Calibri", FontSubFamily.Regular).ToArray());
-            }
-        }
-
-        [TestMethod]
-        public void SkippedFont_ChainNotEmbeddable_LastResortComesAfterChain()
+        public void SkippedFont_ChainNotInstalled_ArchivoNarrowIsMeasuredAndFirst()
         {
             using (var engine = CreateEngine(cfg =>
             {
@@ -331,17 +282,16 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
                 var plan = Plan(engine, ("Roboto", FontSubFamily.Regular, "Hello"));
 
                 var archivo = SingleFace(plan, "Archivo Narrow");
-                CollectionAssert.AreEqual(new[] { "Roboto", "Not Installed", "Also Not Installed", archivo.FamilyName },
+                CollectionAssert.AreEqual(new[] { archivo.FamilyName, "Roboto", "Not Installed", "Also Not Installed" },
                     plan.GetFamilyNames("Roboto", FontSubFamily.Regular).ToArray());
             }
         }
 
         [TestMethod]
-        public void SkippedFont_LastResort_EmbeddedFallbackGetsOwnCodePointStack()
+        public void LastResortPrimary_EmbeddedFallback_HasNoOwnCodePointStack()
         {
-            // With the chain by name ahead of the glyph fallbacks, a chain font could draw a code point
-            // that measurement routed to an embedded fallback. Such code points get a stack that starts
-            // with the fallback's subset; the other code points keep the font's stack.
+            // Archivo Narrow is measured and embedded, so its subset comes first and only has the code
+            // points routed to it. The emoji subset needs no stack of its own.
             using (var engine = CreateEngine(cfg =>
             {
                 cfg.FontFallbacks["Roboto"] = new[] { "Not Installed" };
@@ -354,14 +304,9 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
                 var emoji = plan.Faces.Single(f => f.SourceFamily.Contains("Emoji"));
                 var fontStack = plan.GetFamilyNames("Roboto", FontSubFamily.Regular);
 
-                CollectionAssert.AreEqual(new[] { "Roboto", "Not Installed", archivo.FamilyName, emoji.FamilyName },
+                CollectionAssert.AreEqual(new[] { archivo.FamilyName, emoji.FamilyName, "Roboto", "Not Installed" },
                     fontStack.ToArray());
-                Assert.AreSame(fontStack, plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 'S'));
-
-                var emojiStack = plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 0x1F4C8);
-                Assert.AreNotSame(fontStack, emojiStack);
-                CollectionAssert.AreEqual(new[] { emoji.FamilyName, "Roboto", "Not Installed", archivo.FamilyName },
-                    emojiStack.ToArray());
+                Assert.AreSame(fontStack, plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 0x1F4C8));
             }
         }
 
@@ -374,6 +319,74 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
 
                 Assert.AreSame(plan.GetFamilyNames("Roboto", FontSubFamily.Regular),
                     plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 0x1F4C8));
+            }
+        }
+
+        [TestMethod]
+        public void EmbedWhole_IsNotEmbedded_ArchivoNarrowIsMeasuredInstead()
+        {
+            using (var engine = CreateEngine(cfg =>
+                cfg.OnFontEmbedding(info => info.FontName.StartsWith("Roboto") ? FontEmbeddingDecision.EmbedWhole : FontEmbeddingDecision.Default)))
+            {
+                var plan = Plan(engine, ("Roboto", FontSubFamily.Regular, "Hello"));
+
+                Assert.IsFalse(plan.Faces.Any(f => f.SourceFamily == "Roboto"));
+                var archivo = SingleFace(plan, "Archivo Narrow");
+                var stack = plan.GetFamilyNames("Roboto", FontSubFamily.Regular);
+                Assert.AreEqual(archivo.FamilyName, stack[0]);
+                Assert.AreEqual("Roboto", stack[1]);
+            }
+        }
+
+        [TestMethod]
+        public void CffFont_IsNotEmbedded_ArchivoNarrowIsMeasuredInstead()
+        {
+            using (var engine = CreateEngine())
+            {
+                RequireFont(engine, "Source Sans 3");
+                var plan = Plan(engine, ("Source Sans 3", FontSubFamily.Regular, "Hello"));
+
+                Assert.IsFalse(plan.Faces.Any(f => f.SourceFamily == "Source Sans 3"));
+                var archivo = SingleFace(plan, "Archivo Narrow");
+                CollectionAssert.AreEqual(new[] { archivo.FamilyName, "Source Sans 3" },
+                    plan.GetFamilyNames("Source Sans 3", FontSubFamily.Regular).ToArray());
+            }
+        }
+
+        // -----------------------------------------------------------------------------------------
+        // Font not installed
+        // -----------------------------------------------------------------------------------------
+
+        [TestMethod]
+        public void MissingFont_EmbedFonts_IgnoresMetrics_ArchivoNarrowIsMeasuredAndEmbedded()
+        {
+            using (var engine = CreateEngine(cfg => cfg.MetricsFallback = MetricsFallbackMode.WhenFontMissing))
+            {
+                var plan = Plan(engine, ("Calibri", FontSubFamily.Regular, "Hello"));
+                var archivo = SingleFace(plan, "Archivo Narrow");
+
+                CollectionAssert.AreEqual(
+                    new[] { archivo.FamilyName, "Calibri", "Carlito", "Liberation Sans", "Arial", "Helvetica" },
+                    plan.GetFamilyNames("Calibri", FontSubFamily.Regular).ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void MissingFont_NoEmbedFonts_MeasuredFromMetrics_IsWrittenByName()
+        {
+            using (var engine = CreateEngine(cfg => cfg.MetricsFallback = MetricsFallbackMode.WhenFontMissing))
+            {
+                if (engine.GetMeasurementShaper("Calibri", FontSubFamily.Regular, FontResolutionMode.WebByName).HasGlyphIds)
+                    Assert.Inconclusive("Test setup: Calibri is expected to be measured from serialized metrics.");
+
+                var planner = new WebFontSubsetPlanner(engine, false);
+                planner.AddText("Calibri", FontSubFamily.Regular, "Hello");
+                var plan = planner.Build();
+
+                Assert.AreEqual(0, plan.Faces.Count);
+                CollectionAssert.AreEqual(
+                    new[] { "Calibri", "Carlito", "Liberation Sans", "Arial", "Helvetica" },
+                    plan.GetFamilyNames("Calibri", FontSubFamily.Regular).ToArray());
             }
         }
 

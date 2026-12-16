@@ -38,6 +38,8 @@ namespace OfficeOpenXml.Export.HtmlExport
                 var o = new SvgRenderOptions();
                 if (settings != null)
                 {
+                    // The export-wide setting first, so SvgOptions can still change it for drawings.
+                    o.SubstituteWebFonts = settings.SubstituteWebFonts;
                     settings.SvgOptions?.Invoke(o);
                     o.UseFallbackForUnsupportedChartTypes = settings.UseFallbackForUnsupportedChartTypes;
                 }

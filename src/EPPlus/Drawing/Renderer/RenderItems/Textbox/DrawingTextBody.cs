@@ -252,7 +252,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
                    ? style.DefaultRunProperties.GetMeasureFont(_defaultFont) : _defaultFont;
             var font = new FontFormatBase(mf);
             font.Family = RenderContext.GetFamilyForTarget(font.Family);
-            var shaper = (ITextShaper)RenderContext.FontEngine.GetShaperForFont(font);
+            var shaper = RenderContext.GetMeasurementShaperForFamily(font.Family, font.SubFamily);
 
             string chosen = null;
             foreach (var s in NumberFitFormatter.GetCandidates(value, nf))
@@ -274,7 +274,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             if (_nf != null)
             {
                 var font = Paragraphs[0].DefaultParagraphFont;
-                var shaper = (ITextShaper)RenderContext.FontEngine.GetShaperForFont(font);
+                var shaper = RenderContext.GetMeasurementShaperForFamily(font.Family, font.SubFamily);
 
                 string chosen = null;
                 foreach (var s in NumberFitFormatter.GetCandidates(_numberValue, _nf))

@@ -101,11 +101,11 @@ namespace EPPlus.Export.ImageRenderer.Tests.Fonts
         }
 
         [TestMethod]
-        public void Shape_DocumentTarget_KeepsOriginalFont()
+        public void Shape_NoSubstitution_KeepsOriginalFont()
         {
             using (var p = CreatePackage())
             {
-                var svg = AddShapeWithText(p, "Aptos Narrow").ToSvg(o => { o.FontTarget = FontRenderTarget.Document; o.EmbedFonts = false; });
+                var svg = AddShapeWithText(p, "Aptos Narrow").ToSvg(o => { o.SubstituteWebFonts = false; o.EmbedFonts = false; });
 
                 AssertAllFamilies(svg, "Aptos Narrow");
             }
@@ -203,7 +203,7 @@ namespace EPPlus.Export.ImageRenderer.Tests.Fonts
             }
             using (var p = CreatePackage(Deterministic))
             {
-                documentSvg = AddShapeWithText(p, "Calibri").ToSvg(o => { o.FontTarget = FontRenderTarget.Document; o.EmbedFonts = false; });
+                documentSvg = AddShapeWithText(p, "Calibri").ToSvg(o => { o.SubstituteWebFonts = false; o.EmbedFonts = false; });
             }
 
             var webLines = GetRunTexts(webSvg);
@@ -223,7 +223,7 @@ namespace EPPlus.Export.ImageRenderer.Tests.Fonts
             }
             using (var p = CreatePackage(Deterministic))
             {
-                documentSvg = AddShapeWithText(p, "Verdana").ToSvg(o => { o.FontTarget = FontRenderTarget.Document; o.EmbedFonts = false; });
+                documentSvg = AddShapeWithText(p, "Verdana").ToSvg(o => { o.SubstituteWebFonts = false; o.EmbedFonts = false; });
             }
 
             CollectionAssert.AreNotEqual(GetRunTexts(documentSvg), GetRunTexts(webSvg));
@@ -239,7 +239,7 @@ namespace EPPlus.Export.ImageRenderer.Tests.Fonts
             }
             using (var p = CreatePackage(Deterministic))
             {
-                documentSvg = AddChartWithFont(p, "Calibri").ToSvg(o => { o.FontTarget = FontRenderTarget.Document; o.EmbedFonts = false; });
+                documentSvg = AddChartWithFont(p, "Calibri").ToSvg(o => { o.SubstituteWebFonts = false; o.EmbedFonts = false; });
             }
 
             //Covers title wrapping, axis label selection and legend. Any text path that measures

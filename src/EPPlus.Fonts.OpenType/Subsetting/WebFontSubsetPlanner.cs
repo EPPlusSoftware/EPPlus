@@ -25,9 +25,16 @@ namespace EPPlus.Fonts.OpenType.Subsetting
     /// and the font-family stack for each font the text was measured with.
     ///
     /// For every added font R (the measured family) the planner finds the font M that measurement
-    /// used, routes each code point with <see cref="DefaultFontProvider"/> exactly as measurement
-    /// does, decides per font whether it may be embedded (web policy and OnFontEmbedding callback),
-    /// and subsets every embedded font once with the union of the code points routed to it.
+    /// used (<see cref="OpenTypeFontEngine.ResolveWebFont"/>, with <see cref="FontResolutionMode.WebEmbedded"/>
+    /// or <see cref="FontResolutionMode.WebByName"/>), routes each code point with the same
+    /// <see cref="DefaultFontProvider"/> as measurement, decides per font whether it may be embedded
+    /// (web policy and OnFontEmbedding callback), and subsets every embedded font once with the
+    /// union of the code points routed to it.
+    ///
+    /// With embedding, M is the first font of R and its fallback chain that is installed and may be
+    /// embedded, otherwise the bundled Archivo Narrow, and the script fallbacks prefer fonts that may
+    /// be embedded. M is therefore embedded, unless subsetting it fails; the safety net below is only
+    /// needed then.
     ///
     /// The stack for R:
     ///   M may be embedded:                    subset(M), glyph fallbacks, R, R's fallback chain
@@ -46,8 +53,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
     ///
     /// A font is not embedded when the policy skips it, when it has CFF outlines, when the policy or
     /// callback asks for the whole font (whole fonts are never embedded in web output), or when
-    /// subsetting it fails. When measurement used serialized metrics because R is not installed,
-    /// M is R itself and is written by name.
+    /// subsetting it fails.
     ///
     /// Glyph fallbacks are the fonts the provider routed code points to, in priority order (Noto
     /// Emoji, Noto Math, then script fonts). A fallback that may not be embedded is written by name,
@@ -67,8 +73,9 @@ namespace EPPlus.Fonts.OpenType.Subsetting
     /// well, starting with the fallback's subset.
     /// 
     /// A planner created with embedFonts false embeds nothing: every font is written by name, there is
-    /// no safety net, and the stack starts with R rather than M. Stacks and the stacks per code point
-    /// are planned the same way, so text can still be split where measurement used a glyph fallback.
+    /// no safety net, and the stack starts with R rather than M. When measurement used the serialized
+    /// metrics of R, M is R itself. Stacks and the stacks per code point are planned the same way, so
+    /// text can still be split where measurement used a glyph fallback.
     ///
     ///
     /// One instance plans one output. Not thread-safe.
@@ -78,6 +85,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         private const string LastResortFamily = "Archivo Narrow";
         private readonly OpenTypeFontEngine _engine;
         private readonly bool _embedFonts;
+        private readonly FontResolutionMode _resolutionMode;
         private readonly List<Request> _requests = new List<Request>();
         private readonly Dictionary<string, Request> _requestByKey = new Dictionary<string, Request>(StringComparer.Ordinal);
 
@@ -108,6 +116,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
                 throw new ArgumentNullException("engine");
             _engine = engine;
             _embedFonts = embedFonts;
+            _resolutionMode = embedFonts ? FontResolutionMode.WebEmbedded : FontResolutionMode.WebByName;
         }
 
         /// <summary>
@@ -186,21 +195,25 @@ namespace EPPlus.Fonts.OpenType.Subsetting
 
         private void Route(Request request)
         {
-            // Measurement uses serialized metrics, not a font file, when R is not installed and
-            // resolution fell through to the last-resort font. M is then R itself.
-            var shaper = _engine.GetMeasurementShaper(request.Family, request.SubFamily);
-            request.MeasuredFromMetrics = shaper == null || !shaper.HasGlyphIds;
+            // The font is resolved as measurement resolved it (see FontResolutionMode), so M is the
+            // font the text was measured with. With embedding, M may always be embedded: it is the
+            // first font of R and its chain that may be, or the bundled Archivo Narrow. Without
+            // embedding, measurement may have used the serialized metrics of R; M is then R itself.
+            var resolution = _engine.ResolveWebFont(request.Family, request.SubFamily, _resolutionMode);
+            request.MeasuredFromMetrics = resolution.UseMetrics;
 
             // Routing needs a real font even when measurement used metrics: the code points that
             // stay with the primary are the ones M (or its safety net) must carry.
-            request.Primary = _engine.LoadFont(request.Family, request.SubFamily);
+            request.Primary = resolution.Font;
             if (request.Primary == null)
             {
                 request.PrimaryCodePoints.UnionWith(request.CodePoints);
                 return;
             }
 
-            var provider = new DefaultFontProvider(_engine, request.Primary);
+            // The provider measurement used, so script fallbacks go to the same fonts. With
+            // embedding it prefers script fonts that may be embedded.
+            var provider = _engine.CreateFontProvider(request.Primary, _resolutionMode);
             var sorted = new List<int>(request.CodePoints);
             sorted.Sort();
 
@@ -269,7 +282,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
                     if (IsLastResort(request.Primary.GetEnglishFontFamilyName()) && !IsLastResort(request.Family))
                     {
                         LogWarning(request.Family, LastResortFamily, string.Format(
-                            "'{0}' {1} and its fallback chain are not installed; the text was measured with the last-resort font '{2}', which is embedded in the web output.",
+                            "Neither '{0}' {1} nor a font of its fallback chain is installed and may be embedded in web output; the text was measured with the last-resort font '{2}', which is embedded.",
                             request.Family, request.SubFamily, LastResortFamily));
                     }
                 }
@@ -345,25 +358,8 @@ namespace EPPlus.Fonts.OpenType.Subsetting
             if (_embeddable.TryGetValue(id, out embeddable))
                 return embeddable;
 
-            if (font.Format != FontFormat.Ttf)
-            {
-                LogInformation(id.Family, string.Format(
-                    "'{0}' {1} has CFF outlines, which are not subsetted for web output; it is referenced by name.",
-                    id.Family, id.SubFamily));
-                embeddable = false;
-            }
-            else
-            {
-                var decision = _engine.ResolveEmbeddingDecision(font, FontRenderTarget.Web);
-                if (decision == FontEmbeddingDecision.EmbedWhole)
-                {
-                    LogInformation(id.Family, string.Format(
-                        "'{0}' {1}: EmbedWhole was requested, but whole fonts are never embedded in web output; it is referenced by name. Return Subset from OnFontEmbedding to embed it.",
-                        id.Family, id.SubFamily));
-                }
-                embeddable = decision == FontEmbeddingDecision.Subset;
-            }
-
+            // The engine decides once per font, as measurement does, and logs the reason.
+            embeddable = _engine.IsWebEmbeddable(font);
             _embeddable[id] = embeddable;
             return embeddable;
         }
@@ -592,13 +588,6 @@ namespace EPPlus.Fonts.OpenType.Subsetting
             var logger = _engine.Logger;
             if (FontLog.IsEnabled(logger, FontLogSeverity.Warning))
                 FontLog.Write(logger, FontLogSeverity.Warning, FontLogEventType.EmbeddingDecision, message, requested, resolved);
-        }
-
-        private void LogInformation(string requested, string message)
-        {
-            var logger = _engine.Logger;
-            if (FontLog.IsEnabled(logger, FontLogSeverity.Information))
-                FontLog.Write(logger, FontLogSeverity.Information, FontLogEventType.EmbeddingDecision, message, requested, null);
         }
 
         // -----------------------------------------------------------------------------------------

@@ -26,11 +26,11 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             ExcelPackage.License.SetNonCommercialOrganization("EPPlus Project");
         }
 
-        private Action<SvgRenderOptions> GetRenderOptions(FontRenderTarget target = FontRenderTarget.Document)
+        private Action<SvgRenderOptions> GetRenderOptions(bool substituteWebFonts = false)
         {
             return o =>
             {
-                o.FontTarget = target;
+                o.SubstituteWebFonts = substituteWebFonts;
                 o.EmbedFonts = false;
             };
         }
@@ -123,25 +123,25 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
         }
 
         [TestMethod]
-        public void Shape_WebTarget_StackStartsWithSubstitute()
+        public void Shape_Substitution_StackStartsWithSubstitute()
         {
             using (var p = CreatePackage())
             {
                 // Aptos Narrow is substituted with Calibri for the web before measurement, so the
                 // stack is Calibri's.
-                var svg = AddShape(p, "Aptos Narrow").ToSvg(GetRenderOptions(FontRenderTarget.Web));
+                var svg = AddShape(p, "Aptos Narrow").ToSvg(GetRenderOptions(substituteWebFonts: true));
                 Assert.AreEqual("'Calibri', " + CalibriChain + ", sans-serif", GetSingleTspanFontFamily(svg));
             }
         }
 
         [TestMethod]
-        public void Shape_DocumentTarget_StackStartsWithRequestedFont()
+        public void Shape_NoSubstitution_StackStartsWithRequestedFont()
         {
             using (var p = CreatePackage())
             {
                 var svg = AddShape(p, "Aptos Narrow").ToSvg(GetRenderOptions());
                 Assert.AreEqual(
-                    "'Aptos Narrow', 'Liberation Sans Narrow', 'Arial Narrow', 'Carlito', 'Liberation Sans', 'Arial', sans-serif",
+                    "'Aptos Narrow', 'Carlito', 'Calibri', 'Liberation Sans Narrow', 'Arial Narrow', 'Liberation Sans', 'Arial', sans-serif",
                     GetSingleTspanFontFamily(svg));
             }
         }
@@ -165,7 +165,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
         {
             using (var p = CreatePackage())
             {
-                var svg = AddShape(p, "Calibri").ToSvg(GetRenderOptions(FontRenderTarget.Web));
+                var svg = AddShape(p, "Calibri").ToSvg(GetRenderOptions(substituteWebFonts: true));
                 Assert.IsFalse(svg.Contains("_MSFontService"), "The svg still contains _MSFontService.");
             }
         }

@@ -46,7 +46,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage())
             {
-                var svg = AddShape(p, "Hello", "Roboto").ToSvg();
+                var svg = AddShape(p, "Hello", "Roboto").ToSvg(o => o.EmbedFonts = true);
 
                 var m = Regex.Match(svg,
                     "<defs><style>@font-face\\{font-family:'([A-Z]{6}\\+Roboto)';src:url\\(data:font/ttf;base64,([A-Za-z0-9+/=]+)\\) format\\('truetype'\\);font-weight:400;font-style:normal;\\}");
@@ -65,7 +65,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto", FontSubFamily.Bold);
             using (var p = CreatePackage())
             {
-                var svg = AddShape(p, "Hello", "Roboto", bold: true).ToSvg();
+                var svg = AddShape(p, "Hello", "Roboto", bold: true).ToSvg(o => o.EmbedFonts = true);
 
                 StringAssert.Contains(svg, "font-weight:700;font-style:normal;}");
                 var run = TextTspans(svg)[0].Groups[1].Value;
@@ -81,7 +81,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage())
             {
-                var svg = AddShape(p, "Hello", "Roboto").ToSvg();
+                var svg = AddShape(p, "Hello", "Roboto").ToSvg(o => o.EmbedFonts = true);
                 var subsetName = FontFaceFamilies(svg).Single();
 
                 var families = Families(SvgStyle.Property(TextTspans(svg)[0].Groups[1].Value, "font-family")!);
@@ -124,15 +124,15 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
                 chart.XAxis.Font.LatinFont = "Roboto";
                 chart.YAxis.Font.LatinFont = "Roboto";
 
-                var svg = chart.ToSvg();
+                var svg = chart.ToSvg(o => o.EmbedFonts = true);
                 var faces = FontFaceFamilies(svg);
                 Assert.IsTrue(faces.Any(f => f.EndsWith("+Roboto")), "Roboto is not embedded.");
 
                 var runs = TextTspans(svg);
                 Assert.IsTrue(runs.Count > 0);
-                // A font that is not installed (here the title's Aptos Narrow) is measured from metrics and
-                // written by name, followed by an embedded safety net. Every stack therefore has a subset,
-                // and every subset a stack names is declared.
+                // A font that is not installed (here the title's Aptos Narrow) is measured with the first
+                // font of its chain that may be embedded, here the bundled Archivo Narrow, which is embedded.
+                // Every stack therefore has a subset, and every subset a stack names is declared.
                 foreach (Match run in runs)
                 {
                     var fontFamily = Attribute(run.Groups[1].Value, "font-family");
@@ -156,7 +156,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage())
             {
-                var svg = AddShape(p, "This text is long enough to wrap over more than one line in the shape.", "Roboto").ToSvg();
+                var svg = AddShape(p, "This text is long enough to wrap over more than one line in the shape.", "Roboto").ToSvg(o => o.EmbedFonts = true);
 
                 var runs = TextTspans(svg);
                 Assert.IsTrue(runs.Count > 1, "Expected the text to wrap.");
@@ -178,7 +178,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage())
             {
-                var svg = AddShape(p, "Hello", "Roboto").ToSvg();
+                var svg = AddShape(p, "Hello", "Roboto").ToSvg(o => o.EmbedFonts = true);
                 var root = Regex.Match(svg, "<svg[^>]*>").Value;
 
                 StringAssert.Contains(root, " viewBox=\"");
@@ -207,7 +207,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: true)))
             {
-                var svg = AddShape(p, JapaneseText, "Roboto").ToSvg();
+                var svg = AddShape(p, JapaneseText, "Roboto").ToSvg(o => o.EmbedFonts = true);
 
                 var faces = FontFaceFamilies(svg);
                 Assert.AreEqual(2, faces.Count, string.Join(", ", faces));
@@ -228,7 +228,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: false)))
             {
-                var svg = AddShape(p, JapaneseText, "Roboto").ToSvg();
+                var svg = AddShape(p, JapaneseText, "Roboto").ToSvg(o => o.EmbedFonts = true);
 
                 // Only Roboto is embedded; BIZ UDGothic is written by name.
                 var faces = FontFaceFamilies(svg);
@@ -267,7 +267,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             RequireFont(TestFolderEngine, "Roboto");
             using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: false)))
             {
-                var svg = AddShape(p, JapaneseText, "Roboto").ToSvg();
+                var svg = AddShape(p, JapaneseText, "Roboto").ToSvg(o => o.EmbedFonts = true);
 
                 var outer = Regex.Match(svg, "<tspan([^>]*)><tspan");
                 var families = Families(SvgStyle.Property(outer.Groups[1].Value, "font-family")!).ToList();
@@ -318,7 +318,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             using (var p = CreatePackage())
             {
                 // Calibri is not in the test folder. Without embedding there is no Archivo Narrow subset.
-                var svg = AddShape(p, "Hello", "Calibri").ToSvg(o => { o.EmbedFonts = false; o.FontTarget = FontRenderTarget.Document; });
+                var svg = AddShape(p, "Hello", "Calibri").ToSvg(o => { o.EmbedFonts = false; o.SubstituteWebFonts = false; });
 
                 Assert.IsFalse(svg.Contains("@font-face"));
                 Assert.IsFalse(svg.Contains("Archivo Narrow"), "Archivo Narrow is only ever used embedded.");
@@ -338,7 +338,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
                 AddShape(p, "Hello", "Roboto").ToSvg(o => o.EmbedFonts = false);
                 Assert.AreEqual(0, calls);
 
-                AddShape(p, "Hello", "Roboto").ToSvg();
+                AddShape(p, "Hello", "Roboto").ToSvg(o => o.EmbedFonts = true);
                 Assert.IsTrue(calls > 0, "Test setup: the callback runs when fonts are embedded.");
             }
         }
