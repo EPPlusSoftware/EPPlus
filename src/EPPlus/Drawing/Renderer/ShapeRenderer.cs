@@ -20,6 +20,7 @@ using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
+using Vector2 = EPPlus.Graphics.Geometry.Vector2;
 using OfficeOpenXml;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
@@ -59,11 +60,12 @@ namespace OfficeOpenXml.Drawing.Renderer
             var style = shape.Style;
 
             var parentBounds = shape.GetBoundingBox();
-            var shapeGroup = new GroupRenderItem(parentBounds, shape.Rotation);
-            //A shape is rotated around its center. Without a rotation point the group is rotated around its top left corner.
-            shapeGroup.RotationPoint = new TranformPoint(parentBounds.Width / 2, parentBounds.Height / 2);
+            var shapeGroup = new GroupRenderItem(parentBounds, 0);
             shapeGroup.Name = "ShapeGroup";
             shapeGroup.GroupDefaultFont = ShapeDefaultFont;
+            //A shape is rotated around its center: a group at the centre holds the rotation, and the paths are added to the group under it.
+            var rotatedShape = LiveGroupRenderItem.CreatePivot(shapeGroup, () => new Vector2(parentBounds.Width / 2, parentBounds.Height / 2), out var shapeRotation, "ShapeRotation");
+            shapeRotation.LocalRotation = shape.Rotation;
 
             RenderItems.Add(shapeGroup);
 
@@ -71,7 +73,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             {
                 foreach (var path in shape.CustomGeom.DrawingPaths)
                 {
-                    shapeGroup.ChildObjects.Add(AddFromPaths(Bounds, path));
+                    rotatedShape.ChildObjects.Add(AddFromPaths(Bounds, path));
                 }
             }
             else
@@ -91,7 +93,7 @@ namespace OfficeOpenXml.Drawing.Renderer
                 {
                     if (path.Fill != PathFillMode.None)
                     {
-                        shapeGroup.ChildObjects.Add(AddFromPaths(parentBounds, path, true, false));
+                        rotatedShape.ChildObjects.Add(AddFromPaths(parentBounds, path, true, false));
                     }
                 }
 
@@ -100,7 +102,7 @@ namespace OfficeOpenXml.Drawing.Renderer
                 {
                     if (path.Stroke)
                     {
-                        shapeGroup.ChildObjects.Add(AddFromPaths(parentBounds, path, false, true));
+                        rotatedShape.ChildObjects.Add(AddFromPaths(parentBounds, path, false, true));
                     }
                 }
 
@@ -273,14 +275,16 @@ namespace OfficeOpenXml.Drawing.Renderer
             insetGrp.Left = InsetTextBox.Left;
             insetGrp.Top = InsetTextBox.Top;
             insetGrp.Name = $"{Drawing.Name}_InsetTextBox_Pos";
-            if (Drawing is ExcelShape rotatedShape && rotatedShape.Rotation != 0)
+            //The text is rotated with the shape, around the center of the shape: a group at the centre holds the rotation.
+            var shapeRotationAngle = Drawing is ExcelShape textShape ? textShape.Rotation : 0;
+            BoundingBox textParent = insetGrp;
+            if (shapeRotationAngle != 0)
             {
-                //The text is rotated with the shape, around the center of the shape.
-                insetGrp.LocalRotation = rotatedShape.Rotation;
-                insetGrp.RotationPoint = new TranformPoint(Bounds.Width / 2 - InsetTextBox.Left, Bounds.Height / 2 - InsetTextBox.Top);
+                textParent = LiveGroupRenderItem.CreatePivot(insetGrp, () => new Vector2(Bounds.Width / 2 - InsetTextBox.Left, Bounds.Height / 2 - InsetTextBox.Top), out var textRotation, "TextRotation");
+                textRotation.LocalRotation = shapeRotationAngle;
             }
 
-            var marginGroup = new GroupRenderItem(insetGrp);
+            var marginGroup = new GroupRenderItem(textParent);
             marginGroup.Left = MarginTextBox.Left;
             marginGroup.Top = MarginTextBox.Top;
             marginGroup.Name = $"{Drawing.Name}_MarginTextbox_Pos";

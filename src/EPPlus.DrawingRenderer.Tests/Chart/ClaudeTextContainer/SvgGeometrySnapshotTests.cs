@@ -37,6 +37,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         [DataRow("PieRotatedLabels")]
         [DataRow("PieRotatedLabelsRotatedText")]
         [DataRow("PieRotatedExploded")]
+        [DataRow("ShapeRotatedText")]
+        [DataRow("ShapeRotatedArrowText")]
         public void Svg_MatchesSnapshot(string scenario)
         {
             var svg = RenderSvg(scenario);
@@ -69,8 +71,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             {
                 var ws = p.Workbook.Worksheets.Add("Sheet1");
                 ChartScenarios.FillData(ws);
-                var chart = ChartScenarios.CreateChart(ws, scenario);
-                return chart.ToSvg();
+                var drawing = ChartScenarios.CreateDrawing(ws, scenario);
+                return drawing.ToSvg();
             }
         }
         #endregion

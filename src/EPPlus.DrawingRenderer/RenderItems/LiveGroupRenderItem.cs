@@ -25,6 +25,25 @@ namespace EPPlus.DrawingRenderer.RenderItems
         }
 
         /// <summary>
+        /// Creates the parent-pivot pattern: a group at the pivot that holds the rotation, and a group under it that moves back by the pivot.
+        /// Content added to the returned group turns around the pivot, in the model and in the SVG alike.
+        /// Both groups read the pivot when their position is read, so it is never stale.
+        /// </summary>
+        /// <param name="parent">The parent. The pivot is in its coordinates.</param>
+        /// <param name="pivot">Computes the point to turn around</param>
+        /// <param name="rotationGroup">The group at the pivot: set its rotation</param>
+        /// <param name="name">The name prefix of the two groups</param>
+        /// <returns>The group to add the content to</returns>
+        public static LiveGroupRenderItem CreatePivot(BoundingBox parent, Func<Vector2> pivot, out LiveGroupRenderItem rotationGroup, string name = "Pivot")
+        {
+            rotationGroup = new LiveGroupRenderItem(parent, pivot);
+            rotationGroup.Name = name;
+            var content = new LiveGroupRenderItem(rotationGroup, () => -pivot());
+            content.Name = name + "Offset";
+            return content;
+        }
+
+        /// <summary>
         /// The stored position plus the computed offset. Setting it stores the value minus the current offset.
         /// </summary>
         public override Vector2 LocalPosition

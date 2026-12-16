@@ -9,10 +9,40 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
     /// The charts the SVG geometry snapshots and the model and SVG consistency tests are made from.
     /// They cover every place that sets a rotation point: text boxes (titles, axis titles, rotated
     /// axis labels, rotated data labels, trendline labels), rotated and exploded pie charts, and the
-    /// counter-rotated data labels inside them. (Doughnut charts cannot be rendered to SVG.)
+    /// counter-rotated data labels inside them, plus rotated shapes with text. (Doughnut charts cannot be rendered to SVG.)
     /// </summary>
     internal static class ChartScenarios
     {
+        /// <summary>
+        /// Creates the drawing of a scenario: a rotated shape for the scenarios starting with "Shape", otherwise a chart.
+        /// </summary>
+        internal static ExcelDrawing CreateDrawing(ExcelWorksheet ws, string scenario)
+        {
+            switch (scenario)
+            {
+                case "ShapeRotatedText":
+                    {
+                        var shape = ws.Drawings.AddShape("Shape1", eShapeStyle.RoundRect);
+                        shape.SetPosition(1, 0, 1, 0);
+                        shape.SetSize(240, 110);
+                        shape.Rotation = 30;
+                        shape.Text = "Rotated shape with some text";
+                        return shape;
+                    }
+                case "ShapeRotatedArrowText":
+                    {
+                        var shape = ws.Drawings.AddShape("Shape1", eShapeStyle.RightArrow);
+                        shape.SetPosition(1, 0, 1, 0);
+                        shape.SetSize(300, 140);
+                        shape.Rotation = -65;
+                        shape.Text = "Arrow text, a little longer so it wraps";
+                        return shape;
+                    }
+                default:
+                    return CreateChart(ws, scenario);
+            }
+        }
+
         internal static void FillData(ExcelWorksheet ws)
         {
             ws.Cells["A1"].Value = "Category";
