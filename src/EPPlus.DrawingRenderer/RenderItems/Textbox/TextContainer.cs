@@ -140,7 +140,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             //and the group under it moves the box back by the same amount. Unrotated, the box is where it would be without the pivot.
             _rotationGroup = new LiveGroup(_innerGroup, GetRotationPivot);
             _rotationGroup.Name = "Rotation";
-            _pivotOffsetGroup = new LiveGroup(_rotationGroup, () => Graphics.Geometry.Vector2.Zero - GetRotationPivot());
+            _pivotOffsetGroup = new LiveGroup(_rotationGroup, () => -GetRotationPivot());
             _pivotOffsetGroup.Name = "RotationOffset";
 
             //The fill covers the whole text box (margins included) and is the text box background (see Rectangle).
