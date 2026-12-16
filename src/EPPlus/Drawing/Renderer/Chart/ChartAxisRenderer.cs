@@ -1724,7 +1724,8 @@ namespace EPPlusImageRenderer.Svg
         {
             var rad = MathHelper.Radians(tb.InnerRotation);
             var cos = Math.Cos(rad);
-            var bboxHeight = w * Math.Abs(Math.Sin(rad)) + h * Math.Abs(cos);
+            //The container's size is the turned box.
+            var bboxHeight = tb.Height;
             var isTop = LabelsAbove;
 
             //Text direction is (cos, sin) in screen coordinates. On a bottom axis, negative rotation reads upwards,
@@ -1733,7 +1734,7 @@ namespace EPPlusImageRenderer.Svg
             var centerX = endIsNearest ? anchorX - (w / 2) * cos : anchorX + (w / 2) * cos;
             var gap = GetLabelGap();
             var centerY = isTop ? Rectangle.Height - gap - bboxHeight / 2 : gap + bboxHeight / 2;            
-            var bboxWidth = w * Math.Abs(cos) + h * Math.Abs(Math.Sin(rad));
+            var bboxWidth = tb.Width;
             LabelOverflowLeft = Math.Max(LabelOverflowLeft, -(centerX - bboxWidth / 2));
 
             _bandLeft = Math.Min(_bandLeft, centerX - bboxWidth / 2);

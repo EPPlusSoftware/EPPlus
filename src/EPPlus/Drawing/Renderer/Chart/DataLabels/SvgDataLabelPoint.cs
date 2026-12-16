@@ -73,6 +73,21 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
         private GroupRenderItem _contentGroup { get; set; }
 
+        //The counter-rotation (CounterRotation) turns the content around the text box centre. A Transform turns around
+        //its own origin, so a group at the centre holds the rotation and the group under it moves the content back.
+        //Everything drawn in the label is a child of _rotatedContent; with no counter-rotation both groups are at 0,0.
+        GroupRenderItem _counterRotationGroup;
+        GroupRenderItem _rotatedContent;
+
+        Vector2 GetCounterRotationPivot()
+        {
+            if (double.IsNaN(CounterRotation) || _txtBox == null)
+            {
+                return Vector2.Zero;
+            }
+            return _txtBox.BoxCenterInParent;
+        }
+
         //public SvgChartDataLabelStandard(DrawingChart chart, string dataLabelText) : base(chart)
         //{
         //    var txtBox = new SvgTextBox(chart, chart.Bounds, chart.Bounds);
@@ -93,8 +108,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             _contentGroup = new GroupRenderItem(DataLabelPointContainer);
             _contentGroup.Name = "ContentGrp";
+            _counterRotationGroup = new LiveGroupRenderItem(_contentGroup, GetCounterRotationPivot);
+            _counterRotationGroup.Name = "CounterRotation";
+            _rotatedContent = new LiveGroupRenderItem(_counterRotationGroup, () => -GetCounterRotationPivot());
+            _rotatedContent.Name = "CounterRotationOffset";
 
-            Rectangle = new RectRenderItem(_contentGroup);
+            Rectangle = new RectRenderItem(_rotatedContent);
             Rectangle.Name = "Datapoint_Rect";
             Rectangle.Style.FillColor = "none";
 
@@ -302,7 +321,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 finalString = dataLabel.Text;
             }
 
-            var txtBox = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
+            var txtBox = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, _rotatedContent, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
             txtBox.Name = "Textbox_Group";
             txtBox.HasBackground = true;
 
@@ -373,10 +392,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             //txtBox.Top += txtBox.TopMargin;
 
             //Center the label at the origin point. A rotated label is placed by the bounding box of the rotated
-            //text box, as Excel does, and the text box rotates around its centre (see PrepareForRenderAndAddToParent).
-            var boxWidth = txtBox.Rectangle.Width;
-            var boxHeight = txtBox.Rectangle.Height;
-            GetRotatedSize(boxWidth, boxHeight, localRotation, out _labelWidth, out _labelHeight);
+            //text box, as Excel does. The text box turns around its centre, and its size is the turned box.
+            if (localRotation != 0)
+            {
+                txtBox.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
+                txtBox.InnerRotation = localRotation;
+            }
+            _labelWidth = txtBox.Width;
+            _labelHeight = txtBox.Height;
             _contentGroup.Left -= _labelWidth / 2;
             _contentGroup.Top -= _labelHeight / 2;
 
@@ -384,9 +407,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             _contentGroup.Width = _labelWidth;
             _contentGroup.Height = _labelHeight;
 
-            //Centre the unrotated text box in the rotated bounding box.
-            txtBox.Left += (_labelWidth - boxWidth) / 2;
-            txtBox.Top += (_labelHeight - boxHeight) / 2;
+            //Move the text box so the turned box starts at the label's top left.
+            txtBox.Left -= txtBox.ContentOffset.X;
+            txtBox.Top -= txtBox.ContentOffset.Y;
 
             _txtBox = txtBox;
             _txtBox.Rectangle.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dataLabel.Fill, null, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
@@ -493,6 +516,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         }
         /// <summary>
         /// The size of the bounding box of a rectangle rotated around its centre.
+        /// Only used for the text body without its margins, which no container measures; the label itself reads its container's size.
         /// </summary>
         private static void GetRotatedSize(double width, double height, double rotation, out double rotatedWidth, out double rotatedHeight)
         {
@@ -677,7 +701,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     var cPoints = new ConnectionPointsMiddle(0, 0, _contentGroup.Width, _contentGroup.Height);
 
                     //Ready to draw the lines so that we can visualize the distances to each point
-                    _connectionPointLines = new PointLines(ChartRenderer, _contentGroup, cPoints);
+                    _connectionPointLines = new PointLines(ChartRenderer, _rotatedContent, cPoints);
 
                     //Adjust if there is a margin
                     _connectionPointLines.Rectangle.Left += LeftMargin;
@@ -1060,7 +1084,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
         private void AppendDebugBounds(List<Transform> renderItems)
         {
-            var rect = new RectRenderItem(_contentGroup);
+            var rect = new RectRenderItem(_rotatedContent);
             rect.Left = LeftMargin;
             rect.Top = 0;
             rect.Width = _contentGroup.Width;
@@ -1109,25 +1133,18 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             Rectangle.Height = _contentGroup.Height;
 
             var titleItem = new TitleRenderItem("DataLabel size adjustment + margin");
-            _contentGroup.AddChildItem(titleItem);
+            _rotatedContent.AddChildItem(titleItem);
 
             //parentPointGroup.ChildObjects.Add(group);
 
-            _contentGroup.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.BoxWidth / 2), _txtBox.Top + (_txtBox.BoxHeight / 2));
+            //Turns around the text box centre (GetCounterRotationPivot), in the model as in the SVG.
             if(double.IsNaN(CounterRotation) == false)
             {
-                _contentGroup.Rotation = CounterRotation;
+                _counterRotationGroup.Rotation = CounterRotation;
             }
             //_txtBox._contentGroup.Parent = group;
             //_txtBox.TextBody.Parent = group;
             //_txtBox.AppendRenderItems(_contentGroup.ChildObjects);
-            if(localRotation != 0)
-            {
-                //Rotate around the centre, so the text stays centred in the bounding box it was placed by.
-                //InnerRotation turns the text and its background (Rectangle) together.
-                _txtBox.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
-                _txtBox.InnerRotation = localRotation;
-            }
             //_txtBox._contentGroup.Parent = group;
             //group.AddChild(_txtBox._contentGroup);
             //_txtBox.TextBody.Parent = group;
@@ -1137,7 +1154,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 if (_connectionPointLines != null)
                 {
-                    _connectionPointLines.AppendRenderItems(_contentGroup.ChildObjects);
+                    _connectionPointLines.AppendRenderItems(_rotatedContent.ChildObjects);
                 }
             }
 
@@ -1149,7 +1166,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     height = _txtBox.BoxHeight;
                 }
                 //Currently series icon always has a y1 y2 of 2
-                var iconGrp = new GroupRenderItem(_contentGroup);
+                var iconGrp = new GroupRenderItem(_rotatedContent);
                 iconGrp.Name = "iconGrp_" + DataLabelPointContainer.Name;
                 iconGrp.Left = _seriesIcon.Left;
 
@@ -1188,7 +1205,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 foreach (var line in _leaderLines)
                 {
-                    line.Parent = _contentGroup;
+                    line.Parent = _rotatedContent;
                     //group.ChildObjects.Add(line);
                 }
             }

@@ -150,7 +150,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _innerGroup = new GroupRenderItem(this);
             _innerGroup.Name = "innerGroup/Position adjust";
 
-            //The parts below compute their position or size when read (see LiveRect and LiveGroup), so they are never stale.
+            //The parts below compute their position or size when read (see LiveRect and LiveGroupRenderItem), so they are never stale.
 
             //The axis-aligned bounds of the turned box: the container's Size, drawn. Only filled when the owner asks for it
             //(e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
@@ -159,9 +159,9 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
             //A Transform turns around its own origin, so InnerRotation is held by a group placed at the rotation point,
             //and the group under it moves the box back by the same amount. Unrotated, the box is where it would be without the pivot.
-            _rotationGroup = new LiveGroup(_innerGroup, GetRotationPivot);
+            _rotationGroup = new LiveGroupRenderItem(_innerGroup, GetRotationPivot);
             _rotationGroup.Name = "Rotation";
-            _pivotOffsetGroup = new LiveGroup(_rotationGroup, () => -GetRotationPivot());
+            _pivotOffsetGroup = new LiveGroupRenderItem(_rotationGroup, () => -GetRotationPivot());
             _pivotOffsetGroup.Name = "RotationOffset";
 
             //The fill covers the whole text box (margins included) and is the text box background (see Rectangle).
@@ -173,7 +173,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             SetHelperFill();
 
             //Placed at the left and top margins, read when its position is read.
-            _marginGroup = new LiveGroup(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
+            _marginGroup = new LiveGroupRenderItem(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
             _marginGroup.Name = "MarginGroup";
         }
 
@@ -399,6 +399,20 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
+        /// The centre of the text box in the parent's coordinates, computed when read.
+        /// It includes the container's position and <see cref="InnerRotation"/>, so with <see cref="RotationAnchor.Middle"/>
+        /// it does not move when the box turns. Use it as the rotation point of a parent-pivot group that turns the container with its siblings.
+        /// </summary>
+        public Vector2 BoxCenterInParent
+        {
+            get
+            {
+                var toParent = _pivotOffsetGroup.GetLocalMatrix() * _rotationGroup.GetLocalMatrix() * _innerGroup.GetLocalMatrix() * GetLocalMatrix();
+                return BoxCenter * toParent;
+            }
+        }
+
+        /// <summary>
         /// The unturned width of the text box: the margins plus the text body.
         /// Unlike <see cref="Width"/> it does not include <see cref="InnerRotation"/>.
         /// </summary>
@@ -455,25 +469,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
         }
 
-        /// <summary>
-        /// A group whose position is computed when read: the function is added to the stored position.
-        /// </summary>
-        sealed class LiveGroup : GroupRenderItem
-        {
-            readonly Func<Vector2> _positionOffset;
-
-            public LiveGroup(BoundingBox parent, Func<Vector2> positionOffset) : base(parent)
-            {
-                _positionOffset = positionOffset;
-            }
-
-            public override Vector2 LocalPosition
-            {
-                //The function is null while the base constructor runs.
-                get { return _positionOffset == null ? base.LocalPosition : base.LocalPosition + _positionOffset(); }
-                set { base.LocalPosition = _positionOffset == null ? value : value - _positionOffset(); }
-            }
-        }
         #endregion
     }
 }

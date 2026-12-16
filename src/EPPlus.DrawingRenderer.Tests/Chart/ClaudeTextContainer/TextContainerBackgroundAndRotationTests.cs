@@ -674,6 +674,46 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         [TestMethod]
+        [DataRow(RotationAnchor.TopLeft, 0d)]
+        [DataRow(RotationAnchor.TopLeft, 60d)]
+        [DataRow(RotationAnchor.Middle, -45d)]
+        public void BoxCenterInParent_IsTheBoxCentre_InTheParentsCoordinates(RotationAnchor anchor, double rotation)
+        {
+            var parent = CreateParent();
+            parent.Left = 30;
+            parent.Rotation = 20;
+            var container = CreateTextBox(parent);
+            container.Left = 100;
+            container.Top = 40;
+            container.InnerRotationAnchor = anchor;
+            container.InnerRotation = rotation;
+
+            var centreInWorld = GetBoxGroup(container).TransformPointToWorld(container.BoxCenter);
+            var expected = centreInWorld * parent.GetWorldMatrix().Inverse();
+
+            Assert.AreEqual(expected.X, container.BoxCenterInParent.X, Delta);
+            Assert.AreEqual(expected.Y, container.BoxCenterInParent.Y, Delta);
+        }
+
+        [TestMethod]
+        public void BoxCenterInParent_DoesNotMove_WhenTurnedAroundTheMiddle()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.Left = 100;
+            container.Top = 40;
+            container.InnerRotationAnchor = RotationAnchor.Middle;
+            var before = container.BoxCenterInParent;
+
+            container.InnerRotation = 75;
+
+            Assert.AreEqual(before.X, container.BoxCenterInParent.X, Delta);
+            Assert.AreEqual(before.Y, container.BoxCenterInParent.Y, Delta);
+            Assert.AreEqual(100 + container.BoxWidth / 2, before.X, Delta);
+            Assert.AreEqual(40 + container.BoxHeight / 2, before.Y, Delta);
+        }
+
+        [TestMethod]
         public void ContentOffset_IsZero_WhenNotTurned()
         {
             var parent = CreateParent();
