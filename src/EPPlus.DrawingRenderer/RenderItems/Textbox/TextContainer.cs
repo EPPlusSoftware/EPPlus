@@ -119,8 +119,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
         }
 
-        public event PropertyChangedEventHandler? PropertyChanged;
-
         private void Init()
         {
             Name = "TextContainer";
