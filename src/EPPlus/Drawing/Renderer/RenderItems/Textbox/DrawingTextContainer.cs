@@ -45,8 +45,7 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
 
         private void Init(RenderContext renderContext, ExcelDrawing drawing, double maxWidth, double maxHeight, MeasurementFont defaultFont)
         {
-            if (renderContext == null)
-                throw new ArgumentNullException("renderContext");
+            //A null render context is refused by the TextContainer constructor.
             //The context must come from the renderer, not the workbook, so the render target is preserved.
             TextBody = new DrawingTextBody(renderContext, drawing, _marginGroup, defaultFont, true)
             {

@@ -39,6 +39,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         [DataRow("PieRotatedExploded")]
         [DataRow("ShapeRotatedText")]
         [DataRow("ShapeRotatedArrowText")]
+        [DataRow("BarCategoryLabelsMinus45")]
+        [DataRow("ColumnValueLabels30")]
         public void Svg_MatchesSnapshot(string scenario)
         {
             var svg = RenderSvg(scenario);

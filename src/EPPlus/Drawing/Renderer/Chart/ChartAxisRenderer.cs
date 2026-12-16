@@ -1132,9 +1132,10 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
                     tb.AlignTopWithYPos();
-                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90) && tb.Stacked == false)
+                    //On a vertical axis the labels are right-aligned by Left + Width (see the IsVertical block that uses widest),
+                    //which is the turned box's right edge only once it starts at Left. Unrotated labels already do (ContentOffset is 0).
+                    if (Axis.IsVertical && tb.Stacked == false)
                     {
                         tb.AlignLeftWithXPos();
                     }

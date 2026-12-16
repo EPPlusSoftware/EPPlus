@@ -159,10 +159,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
             //A Transform turns around its own origin, so InnerRotation is held by a group placed at the rotation point,
             //and the group under it moves the box back by the same amount. Unrotated, the box is where it would be without the pivot.
-            _rotationGroup = new LiveGroupRenderItem(_innerGroup, GetRotationPivot);
-            _rotationGroup.Name = "Rotation";
-            _pivotOffsetGroup = new LiveGroupRenderItem(_rotationGroup, () => -GetRotationPivot());
-            _pivotOffsetGroup.Name = "RotationOffset";
+            _pivotOffsetGroup = LiveGroupRenderItem.CreatePivot(_innerGroup, GetRotationPivot, out var rotationGroup, "Rotation");
+            _rotationGroup = rotationGroup;
 
             //The fill covers the whole text box (margins included) and is the text box background (see Rectangle).
             //It is the first child of the offset group, at 0,0: it is drawn below the text, turns with both

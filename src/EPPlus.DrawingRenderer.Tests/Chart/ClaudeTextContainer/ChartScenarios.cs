@@ -131,6 +131,21 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                         chart.YAxis.TextBody.Rotation = 30;
                         return chart;
                     }
+                case "BarCategoryLabelsMinus45":
+                    {
+                        //Rotated labels on a vertical (category) axis.
+                        var chart = ws.Drawings.AddBarChart("Chart1", eBarChartType.BarClustered);
+                        Setup(chart);
+                        chart.XAxis.TextBody.Rotation = -45;
+                        return chart;
+                    }
+                case "ColumnValueLabels30":
+                    {
+                        //Rotated labels on a vertical (value) axis.
+                        var chart = AddColumn(ws);
+                        chart.YAxis.TextBody.Rotation = 30;
+                        return chart;
+                    }
                 case "LineTrendline":
                     {
                         var chart = ws.Drawings.AddLineChart("Chart1", eLineChartType.Line);
