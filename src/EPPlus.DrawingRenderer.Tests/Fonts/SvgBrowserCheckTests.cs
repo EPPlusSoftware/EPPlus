@@ -65,11 +65,11 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
                     () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Office, affluent, waffle", "Roboto").ToSvg(); } }),
 
                 new BrowserCase("calibri-by-name", "Calibri, by name with safety net",
-                    "Calibri may not be embedded. With Calibri installed (Windows) it is drawn with Calibri; without it (Mac, Linux) with the embedded safety net, normally Carlito or Archivo Narrow. The width is the same either way.",
+                    "Calibri may not be embedded. With Calibri installed (Windows) it is drawn with Calibri. Without it, with an embedded Carlito if the server has Carlito, otherwise with the first font of Calibri's chain the browser has (Carlito, Liberation Sans, Arial, Helvetica); the embedded Archivo Narrow only when it has none of them. The width is the same either way.",
                     () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Calibri", "Calibri").ToSvg(); } }),
 
                 new BrowserCase("aptos-narrow-embedded", "Aptos Narrow, EmbedFonts = true",
-                    "Measured as Aptos Narrow (from .fmtr metrics if it is not installed on the server). Written by name, followed by an embedded safety net. Browsers without Aptos Narrow use the safety net.",
+                    "Measured as Aptos Narrow (from .fmtr metrics if it is not installed on the server). Written by name, followed by its chain (Liberation Sans Narrow, Arial Narrow, Carlito, Liberation Sans, Arial) and an embedded safety net. Browsers without Aptos Narrow use the first chain font they have, and the safety net only when they have none.",
                     () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Aptos Narrow", "Aptos Narrow").ToSvg(); } }),
 
                 new BrowserCase("aptos-narrow-no-embed", "Aptos Narrow, EmbedFonts = false",

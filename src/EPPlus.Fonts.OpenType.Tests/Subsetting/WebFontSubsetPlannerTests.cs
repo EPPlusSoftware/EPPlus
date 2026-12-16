@@ -311,9 +311,69 @@ namespace EPPlus.Fonts.OpenType.Tests.Subsetting
                 var plan = Plan(engine, ("Calibri", FontSubFamily.Regular, "Hello"));
                 var archivo = SingleFace(plan, "Archivo Narrow");
 
+                // The last-resort safety net comes after the chain, so a viewer with Carlito, Arial or
+                // Helvetica uses that font rather than the condensed Archivo Narrow.
                 CollectionAssert.AreEqual(
-                    new[] { "Calibri", archivo.FamilyName, "Carlito", "Liberation Sans", "Arial", "Helvetica" },
+                    new[] { "Calibri", "Carlito", "Liberation Sans", "Arial", "Helvetica", archivo.FamilyName },
                     plan.GetFamilyNames("Calibri", FontSubFamily.Regular).ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void SkippedFont_ChainNotEmbeddable_LastResortComesAfterChain()
+        {
+            using (var engine = CreateEngine(cfg =>
+            {
+                cfg.FontFallbacks["Roboto"] = new[] { "Not Installed", "Also Not Installed" };
+                cfg.OnFontEmbedding(info => info.FontName.StartsWith("Roboto") ? FontEmbeddingDecision.Skip : FontEmbeddingDecision.Default);
+            }))
+            {
+                var plan = Plan(engine, ("Roboto", FontSubFamily.Regular, "Hello"));
+
+                var archivo = SingleFace(plan, "Archivo Narrow");
+                CollectionAssert.AreEqual(new[] { "Roboto", "Not Installed", "Also Not Installed", archivo.FamilyName },
+                    plan.GetFamilyNames("Roboto", FontSubFamily.Regular).ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void SkippedFont_LastResort_EmbeddedFallbackGetsOwnCodePointStack()
+        {
+            // With the chain by name ahead of the glyph fallbacks, a chain font could draw a code point
+            // that measurement routed to an embedded fallback. Such code points get a stack that starts
+            // with the fallback's subset; the other code points keep the font's stack.
+            using (var engine = CreateEngine(cfg =>
+            {
+                cfg.FontFallbacks["Roboto"] = new[] { "Not Installed" };
+                cfg.OnFontEmbedding(info => info.FontName.StartsWith("Roboto") ? FontEmbeddingDecision.Skip : FontEmbeddingDecision.Default);
+            }))
+            {
+                var plan = Plan(engine, ("Roboto", FontSubFamily.Regular, "Sales " + ChartIncreasing));
+
+                var archivo = SingleFace(plan, "Archivo Narrow");
+                var emoji = plan.Faces.Single(f => f.SourceFamily.Contains("Emoji"));
+                var fontStack = plan.GetFamilyNames("Roboto", FontSubFamily.Regular);
+
+                CollectionAssert.AreEqual(new[] { "Roboto", "Not Installed", archivo.FamilyName, emoji.FamilyName },
+                    fontStack.ToArray());
+                Assert.AreSame(fontStack, plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 'S'));
+
+                var emojiStack = plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 0x1F4C8);
+                Assert.AreNotSame(fontStack, emojiStack);
+                CollectionAssert.AreEqual(new[] { emoji.FamilyName, "Roboto", "Not Installed", archivo.FamilyName },
+                    emojiStack.ToArray());
+            }
+        }
+
+        [TestMethod]
+        public void EmbeddedPrimary_EmbeddedFallback_HasNoOwnCodePointStack()
+        {
+            using (var engine = CreateEngine())
+            {
+                var plan = Plan(engine, ("Roboto", FontSubFamily.Regular, "Sales " + ChartIncreasing));
+
+                Assert.AreSame(plan.GetFamilyNames("Roboto", FontSubFamily.Regular),
+                    plan.GetFamilyNames("Roboto", FontSubFamily.Regular, 0x1F4C8));
             }
         }
 
