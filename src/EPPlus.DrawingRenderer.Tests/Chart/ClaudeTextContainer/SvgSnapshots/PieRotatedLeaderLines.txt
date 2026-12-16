@@ -1,0 +1,27 @@
+# SVG geometry snapshot of the chart scenario 'PieRotatedLeaderLines'.
+# One line per drawn element, in drawing order, in canvas pixels after all transforms. See SvgGeometrySnapshot.
+# To accept a new output on purpose, run the tests with the environment variable EPPLUS_UPDATE_SNAPSHOTS=1.
+# Text after a tab and # is a label and is not compared.
+canvas width=602 height=402 viewBox=(-0.67,-0.67,602,402)
+rect (0,0) (600,0) (600,400) (0,400) r=12 fill=#ffffff stroke=#898989/1.33	# ChartArea
+rect (14,14) (586,14) (586,386) (14,386) fill=#ffffff	# PlotArea_Rectangle
+path M(300,200) L(439.06,119.72) A[160.57,160.57,60,0,1](458.77,223.93) Z fill=#156082	# Inner_Items
+path M(300,200) L(458.77,223.93) A[160.57,160.57,60,0,1](347.33,353.43) Z fill=#e97132	# Inner_Items
+path M(300,200) L(347.33,353.43) A[160.57,160.57,60,0,1](146.57,247.33) Z fill=#196b24	# Inner_Items
+path M(300,200) L(146.57,247.33) A[160.57,160.57,60,0,1](323.93,41.23) Z fill=#0f9ed5	# Inner_Items
+path M(300,200) L(323.93,41.23) A[160.57,160.57,60,0,1](439.04,119.69) Z fill=#a02b93	# Inner_Items
+text "North region" at (476.29,131.64) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=65.5 fill=#000000	# TextRun
+text "3" at (505.66,147.92) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 fill=#000000	# TextRun
+line (465.13,135.4) (458.13,135.4) stroke=gray/0.67	# CounterRotationOffset
+line (458.13,135.4) (457.77,170.15) stroke=gray/0.67	# CounterRotationOffset
+text "South region" at (263.49,324.94) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=66.57 fill=#000000	# TextRun
+text "5" at (293.39,341.22) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 fill=#000000	# TextRun
+line (341.21,328.7) (348.21,328.7) stroke=gray/0.67	# CounterRotationOffset
+line (348.21,328.7) (421.71,304.74) stroke=gray/0.67	# CounterRotationOffset
+text "East region" at (207.8,308.04) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=58.44 fill=#000000	# TextRun
+text "7" at (233.64,324.32) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 fill=#000000	# TextRun
+text "West region" at (173.59,114.19) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=62.1 fill=#000000	# TextRun
+text "9" at (201.27,130.46) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 fill=#000000	# TextRun
+text "Central region" at (334.6,90.86) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=74.48 fill=#000000	# TextRun
+text "4" at (368.46,107.13) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 fill=#000000	# TextRun
+text "Created with EPPlus under a non-commercial license. Purchase a commercial license at epplussoftware.com to remove this notice." at (4,393.67) size=9.33 family=Calibri,Carlito,'Liberation Sans',Arial,sans-serif weight=normal length=492.66 fill=#808080	# 
