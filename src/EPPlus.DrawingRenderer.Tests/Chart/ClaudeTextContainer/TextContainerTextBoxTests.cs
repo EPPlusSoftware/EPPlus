@@ -108,6 +108,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             var boxGroup = (BoundingBox)container.TextBody.Parent.Parent;
+            container.HasBackground = true;
 
             var first = container.Rectangle;
             var second = container.Rectangle;
@@ -365,6 +366,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             //The container is reached through its parent like any other child, so nothing has to add it or prepare it.
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
+            container.HasBackground = true;
             container.Rectangle.Style.FillColor = "#F9F6C4";
 
             Assert.IsTrue(parent.ChildObjects.Contains(container));
@@ -375,6 +377,44 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         #endregion
 
         #region TextBody setter
+        [TestMethod]
+        public void Constructor_WithContext_LeavesAUsableTextBody()
+        {
+            var parent = CreateParent();
+            var container = new TextContainer(parent, TestFolderContext);
+
+            Assert.IsNotNull(container.TextBody);
+            container.AddText("Made by the constructor");
+
+            Assert.IsTrue(container.BoxWidth > 0);
+            var svg = RenderSvg(parent, parent);
+            Assert.AreEqual(1, CountOf(svg, "Made by the constructor"));
+        }
+
+        [TestMethod]
+        public void Constructor_RequiresAContext()
+        {
+            var parent = CreateParent();
+            Assert.ThrowsExactly<ArgumentNullException>(() => new TextContainer(parent, null));
+        }
+
+        [TestMethod]
+        public void TextBodySetter_TakesTheReplacedBodyOut()
+        {
+            var parent = CreateParent();
+            var container = new TextContainer(parent, TestFolderContext);
+            var first = container.TextBody;
+            first.AddParagraph(new RichTextFormatSimple("FirstBody", "Roboto", 11f));
+
+            container.TextBody = new SvgTextBodyRenderItem(TestFolderContext, parent, true);
+            container.TextBody.AddParagraph(new RichTextFormatSimple("SecondBody", "Roboto", 11f));
+
+            Assert.IsNull(first.Parent, "The replaced body must leave the margin group.");
+            var svg = RenderSvg(parent, parent);
+            Assert.AreEqual(0, CountOf(svg, "FirstBody"));
+            Assert.AreEqual(1, CountOf(svg, "SecondBody"));
+        }
+
         [TestMethod]
         public void TextBodySetter_MovesBodyIntoMarginGroup()
         {
@@ -429,6 +469,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
+            container.HasBackground = true;
             container.Rectangle.Style.FillColor = "#F9F6C4";
 
             var svg = RenderSvg(parent, parent);
@@ -450,6 +491,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var plain = CreateTextBox(parent, "PlainLabel");
             var boxed = CreateTextBox(parent, "BoxedLabel");
             boxed.Top = 100;
+            boxed.HasBackground = true;
             boxed.Rectangle.Style.FillColor = "none";
 
             var svg = RenderSvg(parent, parent);

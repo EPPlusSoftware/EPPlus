@@ -16,32 +16,50 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
     public class TextContainer : GroupRenderItem
     {
-        RenderContext? _renderContext = null;
+        RenderContext _renderContext;
 
-        public TextContainer(BoundingBox parent, RenderContext context) : base(parent)
+        /// <summary>
+        /// Creates a container with an empty text body that wraps at the parent's size.
+        /// </summary>
+        /// <param name="parent">The parent</param>
+        /// <param name="context">The render context fonts are measured with. Required: share one between containers, so the fonts are loaded once.</param>
+        public TextContainer(BoundingBox parent, RenderContext context) : this(parent, context, true)
         {
-            _renderContext = context;
-            Init();
         }
 
-        public TextContainer(BoundingBox parent) : base(parent)
+        /// <summary>
+        /// Creates a container, with or without a text body. A subclass that sets its own <see cref="TextBody"/> passes false.
+        /// </summary>
+        /// <param name="parent">The parent</param>
+        /// <param name="context">The render context fonts are measured with. Required.</param>
+        /// <param name="createTextBody">Whether to create an empty text body</param>
+        protected TextContainer(BoundingBox parent, RenderContext context, bool createTextBody) : base(parent)
         {
+            _renderContext = context ?? throw new ArgumentNullException(nameof(context));
             Init();
-            TextBody = new SvgTextBodyRenderItem(_renderContext, _marginGroup, true);
-            TextBody.MaxWidth = Parent.Size.X;
-            TextBody.MaxHeight = Parent.Size.Y;
+            if (createTextBody)
+            {
+                TextBody = new SvgTextBodyRenderItem(_renderContext, _marginGroup, true);
+                TextBody.MaxWidth = Parent.Size.X;
+                TextBody.MaxHeight = Parent.Size.Y;
+            }
         }
 
         protected RenderTextBody _textBody;
 
         /// <summary>
         /// The text. Any text body can be set; it is moved into the margin group, so the margins place it.
+        /// The body it replaces is taken out of the margin group, so it is no longer drawn.
         /// </summary>
         public RenderTextBody TextBody
         {
             get { return _textBody; }
             set
             {
+                if (_textBody != null && _textBody != value && _textBody.Parent == _marginGroup)
+                {
+                    _textBody.Parent = null;
+                }
                 _textBody = value;
                 //Margins should affect the text body's global position in real-time.
                 //A no-op when the body was already created inside the margin group.
@@ -152,22 +170,11 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             //BoxWidth/BoxHeight read the margins from the margin group, which is created next.
             marginGroupFill = new LiveRect(_pivotOffsetGroup, null,
                 () => _marginGroup == null ? Vector2.Zero : new Vector2(BoxWidth, BoxHeight));
-            marginGroupFill.Style.FillColor = "blue";
-            marginGroupFill.Style.FillOpacity = 0d;
-            marginGroupFill.Name = "MarginGroupFill";
+            SetHelperFill();
 
             //Placed at the left and top margins, read when its position is read.
             _marginGroup = new LiveGroup(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
             _marginGroup.Name = "MarginGroup";
-
-            if (_renderContext == null)
-            {
-                var engine = new OpenTypeFontEngine(x =>
-                {
-                    x.SearchSystemDirectories = true;
-                });
-                _renderContext = new RenderContext(() => engine);
-            }
         }
 
         /// <summary>
@@ -319,43 +326,64 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         #region Text box layout
         //The text box: its background rectangle and its unrotated size.
 
-        bool _rectangleInUse = false;
+        bool _hasBackground = false;
 
         /// <summary>
         /// The background rectangle of the text box, used for fill, border and effects.
         /// It is sized to <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, sits at 0,0 where the box starts
         /// and turns with both <see cref="Transform.Rotation"/> and <see cref="InnerRotation"/>.
-        /// It is the always-present margin fill. Reading it switches it on (see <see cref="UseRectangle"/>),
-        /// so containers that never read it (e.g. axis labels, which fill <see cref="GetStyleBg"/> instead)
-        /// keep the invisible helper fill.
+        /// It is always there; it is only drawn as a background when <see cref="HasBackground"/> is true.
+        /// Reading it changes nothing, so it can be read for its size.
         /// </summary>
         public RectRenderItem Rectangle
         {
             get
             {
-                UseRectangle();
                 //No sizing needed: the fill's size is always BoxWidth x BoxHeight.
                 return marginGroupFill;
             }
         }
 
         /// <summary>
-        /// Switches the background rectangle on: the margin fill gets the name "Textbox_BG" and the style a new rectangle gets.
-        /// Only the first call changes anything, so a style set on <see cref="Rectangle"/> afterwards is kept.
+        /// Whether <see cref="Rectangle"/> is the text box background.
+        /// Setting it to true names the rectangle "Textbox_BG" and gives it the fill a new rectangle gets, so a style set on it is drawn.
+        /// Set it before styling <see cref="Rectangle"/>: switching resets the fill colour and opacity.
+        /// False (the default) keeps it an invisible helper, e.g. for axis labels, which fill <see cref="GetStyleBg"/> instead.
         /// </summary>
-        void UseRectangle()
+        public bool HasBackground
         {
-            if (_rectangleInUse)
+            get
             {
-                return;
+                return _hasBackground;
             }
-            _rectangleInUse = true;
-            marginGroupFill.Name = "Textbox_BG";
-            //The helper fill is blue at opacity 0. Use the style a new rectangle gets instead,
-            //or pattern and picture fills, which do not set the opacity, would stay invisible.
-            var defaults = new RenderItemStyle();
-            marginGroupFill.Style.FillColor = defaults.FillColor;
-            marginGroupFill.Style.FillOpacity = defaults.FillOpacity;
+            set
+            {
+                if (_hasBackground == value)
+                {
+                    return;
+                }
+                _hasBackground = value;
+                if (value)
+                {
+                    marginGroupFill.Name = "Textbox_BG";
+                    //The helper fill is blue at opacity 0. Use the style a new rectangle gets instead,
+                    //or pattern and picture fills, which do not set the opacity, would stay invisible.
+                    var defaults = new RenderItemStyle();
+                    marginGroupFill.Style.FillColor = defaults.FillColor;
+                    marginGroupFill.Style.FillOpacity = defaults.FillOpacity;
+                }
+                else
+                {
+                    SetHelperFill();
+                }
+            }
+        }
+
+        void SetHelperFill()
+        {
+            marginGroupFill.Name = "MarginGroupFill";
+            marginGroupFill.Style.FillColor = "blue";
+            marginGroupFill.Style.FillOpacity = 0d;
         }
 
         /// <summary>

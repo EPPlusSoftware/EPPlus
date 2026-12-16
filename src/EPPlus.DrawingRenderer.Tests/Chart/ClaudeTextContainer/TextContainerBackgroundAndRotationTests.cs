@@ -122,6 +122,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
+            container.HasBackground = true;
             container.Rectangle.Style.FillColor = "#F9F6C4";
             container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = -45;
@@ -175,14 +176,29 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
         #region Style of the reused helper fill
         [TestMethod]
-        public void Rectangle_FirstRead_ReplacesInvisibleHelperStyle()
+        public void Rectangle_Read_ChangesNothing()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+
+            var rect = container.Rectangle;
+            var width = rect.Width;
+
+            Assert.IsFalse(container.HasBackground);
+            Assert.AreEqual(0d, rect.Style.FillOpacity, "Reading the rectangle, e.g. for its size, must keep the helper fill invisible.");
+            Assert.AreEqual("MarginGroupFill", rect.Name);
+        }
+
+        [TestMethod]
+        public void HasBackground_ReplacesInvisibleHelperStyle()
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             var helper = (RectRenderItem)GetBoxGroup(container).ChildObjects[0];
-            Assert.AreEqual(0d, helper.Style.FillOpacity, "Precondition: the helper fill is invisible before Rectangle is read.");
-            Assert.AreNotEqual("Textbox_BG", helper.Name, "Precondition: the helper fill is not named Textbox_BG before Rectangle is read.");
+            Assert.AreEqual(0d, helper.Style.FillOpacity, "Precondition: the helper fill is invisible before the background is switched on.");
+            Assert.AreNotEqual("Textbox_BG", helper.Name, "Precondition: the helper fill is not named Textbox_BG before the background is switched on.");
 
+            container.HasBackground = true;
             var rect = container.Rectangle;
             var defaults = new RenderItemStyle();
 
@@ -198,13 +214,31 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
+            container.HasBackground = true;
             container.Rectangle.Style.FillColor = "#123456";
             container.Rectangle.Style.FillOpacity = 0.5;
 
             LayOutRepeatedly(container);
+            container.HasBackground = true;
 
-            Assert.AreEqual("#123456", container.Rectangle.Style.FillColor);
+            Assert.AreEqual("#123456", container.Rectangle.Style.FillColor, "Setting HasBackground to true again must keep the style.");
             Assert.AreEqual(0.5, container.Rectangle.Style.FillOpacity);
+        }
+
+        [TestMethod]
+        public void HasBackground_False_RestoresTheInvisibleHelper()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.HasBackground = true;
+            container.Rectangle.Style.FillColor = "#123456";
+
+            container.HasBackground = false;
+
+            Assert.AreEqual(0d, container.Rectangle.Style.FillOpacity);
+            Assert.AreEqual("MarginGroupFill", container.Rectangle.Name);
+            var svg = RenderSvg(parent, parent);
+            Assert.AreEqual(-1, svg.IndexOf("Textbox_BG", StringComparison.Ordinal));
         }
 
         [TestMethod]

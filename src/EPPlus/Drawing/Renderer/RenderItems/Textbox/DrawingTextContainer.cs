@@ -30,7 +30,7 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
             MeasurementFont defaultFont,
             double left, double top,
             double maxWidth, double maxHeight
-          ):base(parent, renderContext)
+          ):base(parent, renderContext, false)
         {
             Init(renderContext, drawing, maxWidth, maxHeight, defaultFont);
             Left = left;
@@ -38,7 +38,7 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
         }
 
         internal DrawingTextContainer(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, MeasurementFont defaultFont, double maxWidth, double maxHeight)
-            : base(parent, renderContext)
+            : base(parent, renderContext, false)
         {
             Init(renderContext, drawing, maxWidth, maxHeight, defaultFont);
         }

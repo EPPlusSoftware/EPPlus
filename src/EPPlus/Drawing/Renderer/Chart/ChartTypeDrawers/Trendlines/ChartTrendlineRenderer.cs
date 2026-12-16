@@ -194,12 +194,14 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 DataLabel = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, ChartRenderer.ChartArea.Rectangle, DefaultFonts2007Style.DataLabels, x, y, double.NaN, double.NaN);
                 DataLabel.Name = "Textbox_Group";
+                DataLabel.HasBackground = true;
                 DataLabel.TextBody.AutoSize = false;
             }
             else
             {
                 DataLabel = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, ChartRenderer.Bounds, DefaultFonts2007Style.DataLabels, ChartRenderer.Bounds.Width, ChartRenderer.Bounds.Height);
                 DataLabel.Name = "Textbox_Group";
+                DataLabel.HasBackground = true;
                 if (x > 0)
                 {
                     DataLabel.Left = x;

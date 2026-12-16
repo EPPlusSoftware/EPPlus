@@ -304,6 +304,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             var txtBox = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
             txtBox.Name = "Textbox_Group";
+            txtBox.HasBackground = true;
 
             txtBox.TextBody.Style.SetDrawingPropertiesFill(Chart.GetRenderTheme(), dataLabel.TextSettings.Fill, Chart.StyleManager.Style?.DataLabel.FontReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartRenderer.GetDefaultFontColor());
 

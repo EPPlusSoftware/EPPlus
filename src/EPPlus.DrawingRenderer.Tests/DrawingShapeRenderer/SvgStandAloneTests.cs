@@ -484,7 +484,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
         {
             SvgCanvas canvas = new SvgCanvas(400, 400);
 
-            TextContainer container = new TextContainer(canvas);
+            var engine = new OpenTypeFontEngine(x => x.SearchSystemDirectories = true);
+            TextContainer container = new TextContainer(canvas, new RenderContext(() => engine));
 
             container.AddText("My Text");
             var rtItem = new RichTextFormatSimple("Second paragraph", "Archivo Narrow", 16f, true);

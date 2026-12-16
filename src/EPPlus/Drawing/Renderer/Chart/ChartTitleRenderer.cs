@@ -221,6 +221,7 @@ namespace EPPlusImageRenderer.Svg
         internal void InitTextBox(double maxWidth, double maxHeight, MeasurementFont defaultFont)
         {
             TextBox = new DrawingTextContainer(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
+            TextBox.HasBackground = true;
             TextBox.TextBody.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
 
             TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing()
