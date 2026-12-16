@@ -402,6 +402,31 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
         }
 
+        [TestMethod]
+        public void TextContainerWithAllMarginsRotated()
+        {
+            var textbox = GenerateTextBox(out GroupRenderItem group);
+
+            double delta = 0.001;
+
+            textbox.LeftMargin = 10d;
+            textbox.TopMargin = 10d;
+            textbox.RightMargin = 10d;
+            textbox.BottomMargin = 10d;
+
+            textbox.SetRotationAnchorInner(RotationAnchor.Middle);
+            textbox.SetRotationPointToCenterOfGroup(90);
+            textbox.InnerRotation = 45;
+
+            textbox.PrepareForRender();
+
+            GenerateSvgFile("AllMarginsTextContainerRotated", group, group);
+
+            //Assert width and height changed by margins
+            Assert.AreEqual(135.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
+        }
+
 
         /// <summary>
         /// TODO: Discuss. Should it really work like this?

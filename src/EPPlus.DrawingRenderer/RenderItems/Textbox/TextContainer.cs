@@ -14,7 +14,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         Middle = 2
     }
 
-    public class TextContainer : GroupRenderItem, INotifyPropertyChanged
+    public class TextContainer : GroupRenderItem
     {
         RenderContext? _renderContext = null;
 
