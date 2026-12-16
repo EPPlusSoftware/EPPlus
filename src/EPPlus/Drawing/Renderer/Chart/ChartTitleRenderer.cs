@@ -320,7 +320,7 @@ namespace EPPlusImageRenderer.Svg
                 //Default is actually NoLine
                 TextBox.Rectangle.Style.SetDrawingPropertiesBorder(_svgChart.Theme, _title.Border, _svgChart.Chart.StyleManager.Style?.Title.BorderReference.Color, _title.Border.Fill.Style != eFillStyle.NoFill, () => DefaultBorderColor, 0.75);
             }
-            TextBox.AppendRenderItems(renderItems);
+            renderItems.Add(TextBox);
         }
 
         internal override Color? GetDefaultFillColor()

@@ -297,15 +297,13 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
         #endregion
 
-        #region PrepareForRender / AppendRenderItems
+        #region Background rectangle without preparation
         [TestMethod]
-        public void PrepareForRender_SizesRectangleAndContainer()
+        public void Rectangle_IsSizedToTheBox_WithoutPreparation()
         {
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
             container.TextBody.AutoSize = false;
-
-            container.PrepareForRender();
 
             var rect = container.Rectangle;
             Assert.AreEqual(0d, rect.Left, Delta);
@@ -314,64 +312,32 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             Assert.AreEqual(container.BoxHeight, rect.Height, Delta);
             Assert.AreEqual(container.BoxWidth, container.Size.X, Delta);
             Assert.AreEqual(container.BoxHeight, container.Size.Y, Delta);
-            Assert.AreEqual("start", container.TextAnchor);
         }
 
         [TestMethod]
-        public void PrepareForRender_AppliesAutoSize_BeforeSizingRectangle()
-        {
-            var parent = CreateParent();
-            var container = CreateTextBoxWithMargins(parent);
-            container.TextBody.AutoSize = true;
-            container.TextBody.Width = 999; //Auto size must replace this with the paragraph width.
-
-            container.PrepareForRender();
-
-            Assert.IsTrue(container.TextBody.Width < 999, "Auto size was not applied.");
-            Assert.AreEqual(container.BoxWidth, container.Rectangle.Width, Delta, "The rectangle must be sized after auto size.");
-            Assert.AreEqual(container.LeftMargin + container.TextBody.Width + container.RightMargin, container.BoxWidth, Delta);
-        }
-
-        [TestMethod]
-        public void PrepareForRender_KeepsWidth_WhenAutoSizeIsOff()
+        public void Rectangle_FollowsTheTextBody_WhenAutoSizeIsOff()
         {
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent, 3, 1.5, 4, 2.5);
             container.TextBody.AutoSize = false;
             container.TextBody.Width = 200;
 
-            container.PrepareForRender();
-
             Assert.AreEqual(200d, container.TextBody.Width, Delta);
             Assert.AreEqual(207d, container.Rectangle.Width, Delta);
         }
 
         [TestMethod]
-        public void PrepareForRender_AddsTitleItems()
+        public void Container_IsDrawnWithItsParent_WithoutBeingAddedToARenderList()
         {
+            //The container is reached through its parent like any other child, so nothing has to add it or prepare it.
             var parent = CreateParent();
-            var container = CreateTextBox(parent);
+            var container = CreateTextBoxWithMargins(parent);
+            container.Rectangle.Style.FillColor = "#F9F6C4";
 
-            container.PrepareForRender();
-
-            Assert.AreEqual(1, container.ChildObjects.OfType<TitleRenderItem>().Count(t => t.Title == "TextBox group"));
-            var marginGroup = container.TextBody.Parent;
-            Assert.AreEqual(1, marginGroup.ChildObjects.OfType<TitleRenderItem>().Count(t => t.Title == "TextBox Margin Group"));
-        }
-
-        [TestMethod]
-        public void AppendRenderItems_AddsTheContainerOnce()
-        {
-            var parent = CreateParent();
-            var container = CreateTextBox(parent);
-            var items = new List<Transform>();
-
-            container.AppendRenderItems(items);
-
-            Assert.AreEqual(1, items.Count);
-            Assert.AreSame(container, items[0]);
-            var boxGroup = (BoundingBox)container.TextBody.Parent.Parent;
-            Assert.AreEqual("Textbox_BG", boxGroup.ChildObjects[0].Name, "AppendRenderItems should take the background rectangle into use.");
+            Assert.IsTrue(parent.ChildObjects.Contains(container));
+            var svg = RenderSvg(parent, parent);
+            Assert.AreEqual(1, CountOf(svg, "data-name=\"Textbox_BG\""));
+            Assert.AreEqual(0, CountOf(svg, "<title>TextBox group</title>"), "The annotation titles are no longer added.");
         }
         #endregion
 
@@ -431,8 +397,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
             container.Rectangle.Style.FillColor = "#F9F6C4";
-            var items = new List<Transform>();
-            container.AppendRenderItems(items);
 
             var svg = RenderSvg(parent, parent);
 
@@ -454,7 +418,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var boxed = CreateTextBox(parent, "BoxedLabel");
             boxed.Top = 100;
             boxed.Rectangle.Style.FillColor = "none";
-            boxed.PrepareForRender();
 
             var svg = RenderSvg(parent, parent);
 

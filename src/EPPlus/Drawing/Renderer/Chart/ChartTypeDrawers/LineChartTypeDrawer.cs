@@ -285,7 +285,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             {
                 if (tr.DataLabel != null)
                 {
-                    tr.DataLabel.AppendRenderItems(ChartAreaRenderItems);
+                    ChartAreaRenderItems.Add(tr.DataLabel);
                 }
             }
 

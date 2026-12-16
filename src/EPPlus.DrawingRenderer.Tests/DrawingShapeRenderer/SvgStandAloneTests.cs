@@ -342,7 +342,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
         public void BasicTextBox()
         {
             var textbox = GenerateTextBox(out GroupRenderItem group);
-            textbox.PrepareForRender();
 
             double delta = 0.001;
 
@@ -362,7 +361,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.LeftMargin = 10d;
             textbox.TopMargin = 10d;
 
-            textbox.PrepareForRender();
 
             //Assert local position unchanged
             Assert.AreEqual(0d, textbox.TextBody.Left);
@@ -393,7 +391,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.RightMargin = 10d;
             textbox.BottomMargin = 10d;
 
-            textbox.PrepareForRender();
 
             GenerateSvgFile("AllMarginsTextBox", group, group);
 
@@ -418,7 +415,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.SetRotationPointToCenterOfGroup(90);
             textbox.InnerRotation = 45;
 
-            textbox.PrepareForRender();
 
             GenerateSvgFile("AllMarginsTextContainerRotated", group, group);
 
@@ -451,7 +447,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.RightMargin = 10d;
             textbox.BottomMargin = 10d;
 
-            textbox.PrepareForRender();
 
             //Assert width and height changed by margins and textbody
             Assert.AreEqual(150.2d, textbox.BoxWidth, delta);

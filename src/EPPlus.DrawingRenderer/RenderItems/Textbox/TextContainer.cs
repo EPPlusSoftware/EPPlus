@@ -214,6 +214,17 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
+        /// The size of the unrotated text box, <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, computed when read so it is never stale.
+        /// A value set is stored but not used once the margin group exists.
+        /// </summary>
+        public override Graphics.Geometry.Vector2 Size
+        {
+            //The margin group is null while the base constructor and Init run.
+            get { return _marginGroup == null ? base.Size : new Graphics.Geometry.Vector2(BoxWidth, BoxHeight); }
+            set { base.Size = value; }
+        }
+
+        /// <summary>
         /// The width of the turned box's axis-aligned bounds in world coordinates, so the container's own Rotation is included.
         /// Use <see cref="BoxWidth"/> for the unrotated width.
         /// </summary>
@@ -343,7 +354,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// It is sized to <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, sits at 0,0 where the box starts
         /// and turns with both <see cref="Transform.Rotation"/> and <see cref="InnerRotation"/>.
         /// It is the always-present margin fill. Reading it switches it on (see <see cref="UseRectangle"/>),
-        /// so containers that never read it and are not prepared with <see cref="PrepareForRender"/> (e.g. axis labels)
+        /// so containers that never read it (e.g. axis labels, which fill <see cref="GetStyleBg"/> instead)
         /// keep the invisible helper fill.
         /// </summary>
         public RectRenderItem Rectangle
@@ -429,37 +440,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         public double GetRotatedBoxHeight()
         {
             return marginGroupFill.GetGlobalBoundingbox().Height;
-        }
-
-        /// <summary>
-        /// Sizes the container and the background <see cref="Rectangle"/> to the text box and applies auto size on the text body.
-        /// </summary>
-        public void PrepareForRender()
-        {
-            base.Width = BoxWidth;
-            base.Height = BoxHeight;
-            TextAnchor = eTextAnchor.Start.ToEnumString();
-
-            //Switches the background on. Its size follows the text body, so auto size needs no resizing afterwards.
-            UseRectangle();
-
-            if (TextBody.AutoSize)
-            {
-                TextBody.ApplyAutoSize();
-            }
-
-            ChildObjects.Add(new TitleRenderItem("TextBox group"));
-            _marginGroup.AddChildItem(new TitleRenderItem("TextBox Margin Group"));
-        }
-
-        /// <summary>
-        /// Prepares the text box for rendering and adds the container to <paramref name="renderItems"/>.
-        /// </summary>
-        /// <param name="renderItems">The list to add the container to</param>
-        public void AppendRenderItems(List<Transform> renderItems)
-        {
-            PrepareForRender();
-            renderItems.Add(this);
         }
         #endregion
 

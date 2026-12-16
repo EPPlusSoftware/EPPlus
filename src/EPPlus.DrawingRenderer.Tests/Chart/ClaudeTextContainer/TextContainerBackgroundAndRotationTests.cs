@@ -83,7 +83,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         /// <summary>
-        /// Reads the overridden Width/Height a few times. Each read lays the box out again (CalculateMargin).
+        /// Reads the overridden Width/Height a few times. None of the reads may change the layout.
         /// </summary>
         private static void LayOutRepeatedly(TextContainer container)
         {
@@ -126,7 +126,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.SetRotationAnchorInner(RotationAnchor.Middle);
             container.InnerRotation = -45;
             LayOutRepeatedly(container);
-            container.PrepareForRender();
 
             var svg = RenderSvg(parent, parent);
 
@@ -172,22 +171,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             Assert.AreEqual(container.Position.X, rect.GlobalLeft, Delta, "The margins must not move the background.");
             Assert.AreEqual(container.Position.Y, rect.GlobalTop, Delta, "The margins must not move the background.");
         }
-
-        [TestMethod]
-        public void PrepareForRender_DoesNotMoveRectangle()
-        {
-            var parent = CreateParent();
-            var container = CreateTextBox(parent);
-            container.Left = 100;
-            container.Top = 40;
-            var globalLeft = container.Rectangle.GlobalLeft;
-            var globalTop = container.Rectangle.GlobalTop;
-
-            container.PrepareForRender();
-
-            Assert.AreEqual(globalLeft, container.Rectangle.GlobalLeft, Delta);
-            Assert.AreEqual(globalTop, container.Rectangle.GlobalTop, Delta);
-        }
         #endregion
 
         #region Style of the reused helper fill
@@ -219,7 +202,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.Rectangle.Style.FillOpacity = 0.5;
 
             LayOutRepeatedly(container);
-            container.PrepareForRender();
 
             Assert.AreEqual("#123456", container.Rectangle.Style.FillColor);
             Assert.AreEqual(0.5, container.Rectangle.Style.FillOpacity);
@@ -378,13 +360,30 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         [TestMethod]
         public void Live_ContainerWidth_FollowsTextBodyWidth()
         {
-            //The overridden Width/Height (rotated bounds) must follow too.
+            //The overridden Width/Height (rotated bounds) and the live Size must follow too.
             var parent = CreateParent();
             var container = CreateFixedWidthTextBox(parent);
 
             container.TextBody.Width = 200;
 
             Assert.AreEqual(3 + 200 + 4, container.Width, 0.001);
+            Assert.AreEqual(3 + 200 + 4, container.Size.X, 0.001);
+        }
+
+        [TestMethod]
+        public void Live_ContainerSize_IsTheBox_AndFollowsItsChanges()
+        {
+            //The size used to be stored by a preparation call, so it was 0 before it and stale after any later change.
+            var parent = CreateParent();
+            var container = CreateFixedWidthTextBox(parent);
+
+            Assert.AreEqual(container.BoxWidth, container.Size.X, 0.001);
+            Assert.AreEqual(container.BoxHeight, container.Size.Y, 0.001);
+
+            container.TextBody.Width = 150;
+
+            Assert.AreEqual(container.BoxWidth, container.Size.X, 0.001, "Size must follow the text body.");
+            Assert.AreEqual(container.BoxHeight, container.Size.Y, 0.001);
         }
         #endregion
 
