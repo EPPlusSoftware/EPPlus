@@ -1,4 +1,5 @@
 using OfficeOpenXml;
+using System;
 using System.Runtime.CompilerServices;
 
 namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
@@ -41,6 +42,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         [DataRow("ShapeRotatedArrowText")]
         [DataRow("BarCategoryLabelsMinus45")]
         [DataRow("ColumnValueLabels30")]
+        [DataRow("PieLeaderLines")]
+        [DataRow("PieRotatedLeaderLines")]
         public void Svg_MatchesSnapshot(string scenario)
         {
             var svg = RenderSvg(scenario);
@@ -64,6 +67,42 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 var d = path.Groups[1].Value;
                 Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(d, "[Zz]\\s*[-+.\\d]"), "Numbers after a close command in d=\"" + d + "\"");
             }
+        }
+
+        [TestMethod]
+        [DataRow("PieLeaderLines", 0d)]
+        [DataRow("PieRotatedLeaderLines", 60d)]
+        public void PieLeaderLines_EndAtTheOuterEdgeOfTheirSlices(string scenario, double firstSliceAngle)
+        {
+            //Checked against what is drawn rather than a snapshot: each leader line must end at the middle of its slice's arc,
+            //and labels 1 and 2 belong to slices 1 and 2.
+            var geometry = SvgGeometrySnapshot.Create(RenderSvg(scenario));
+            var num = "(-?[\\d.]+)";
+            var slices = System.Text.RegularExpressions.Regex.Matches(geometry, $"^path M\\({num},{num}\\) L\\({num},{num}\\) A\\[[^\\]]*\\]\\({num},{num}\\)", System.Text.RegularExpressions.RegexOptions.Multiline);
+            var lines = System.Text.RegularExpressions.Regex.Matches(geometry, $"^line \\({num},{num}\\) \\({num},{num}\\) stroke=gray", System.Text.RegularExpressions.RegexOptions.Multiline);
+            double N(System.Text.RegularExpressions.Match m, int g) => double.Parse(m.Groups[g].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+            //Two lines per label: a short one out of the label's side and the leader line to the slice.
+            Assert.AreEqual(4, lines.Count, geometry);
+            for (int i = 0; i < 2; i++)
+            {
+                var slice = slices[i];
+                double cx = N(slice, 1), cy = N(slice, 2);
+                double mx = (N(slice, 3) + N(slice, 5)) / 2 - cx, my = (N(slice, 4) + N(slice, 6)) / 2 - cy;
+                var radius = Math.Sqrt(Math.Pow(N(slice, 3) - cx, 2) + Math.Pow(N(slice, 4) - cy, 2));
+                var length = Math.Sqrt(mx * mx + my * my);
+                double expectedX = cx + mx / length * radius, expectedY = cy + my / length * radius;
+
+                var leaderLine = lines[i * 2 + 1];
+                Assert.AreEqual(expectedX, N(leaderLine, 3), 0.1, $"Leader line {i + 1} x");
+                Assert.AreEqual(expectedY, N(leaderLine, 4), 0.1, $"Leader line {i + 1} y");
+                //The two lines meet.
+                Assert.AreEqual(N(lines[i * 2], 3), N(leaderLine, 1), 0.01);
+                Assert.AreEqual(N(lines[i * 2], 4), N(leaderLine, 2), 0.01);
+            }
+            //The first slice starts at the top, turned by the first slice angle.
+            var startAngle = Math.Atan2(N(slices[0], 3) - N(slices[0], 1), N(slices[0], 2) - N(slices[0], 4)) * 180 / Math.PI;
+            Assert.AreEqual(firstSliceAngle, startAngle, 0.1);
         }
 
         internal static string RenderSvg(string scenario)

@@ -56,6 +56,32 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             }
         }
 
+        /// <summary>
+        /// A pie whose first two labels are moved away from their slices (manual layout), so leader lines are drawn to them.
+        /// With a first slice angle the labels are also counter-rotated.
+        /// The leader lines end at the middle of their slices' arcs (checked by PieLeaderLines_EndAtTheOuterEdgeOfTheirSlices).
+        /// </summary>
+        static ExcelChart AddPieWithMovedLabels(ExcelWorksheet ws, int firstSliceAngle)
+        {
+            var chart = ws.Drawings.AddPieChart("Chart1", ePieChartType.Pie);
+            Setup(chart);
+            chart.FirstSliceAngle = firstSliceAngle;
+            var dataLabel = chart.Series[0].DataLabel;
+            dataLabel.ShowValue = true;
+            dataLabel.ShowCategory = true;
+            dataLabel.ShowLeaderLines = true;
+            for (int i = 0; i < 2; i++)
+            {
+                var item = dataLabel.DataLabels.Add(i);
+                item.ShowValue = true;
+                item.ShowCategory = true;
+                item.ShowLeaderLines = true;
+                item.Layout.ManualLayout.Left = i == 0 ? 12 : -15;
+                item.Layout.ManualLayout.Top = i == 0 ? -10 : 12;
+            }
+            return chart;
+        }
+
         internal static ExcelChart CreateChart(ExcelWorksheet ws, string scenario)
         {
             switch (scenario)
@@ -191,6 +217,10 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                         chart.Series[0].DataLabel.ShowCategory = true;
                         return chart;
                     }
+                case "PieLeaderLines":
+                    return AddPieWithMovedLabels(ws, 0);
+                case "PieRotatedLeaderLines":
+                    return AddPieWithMovedLabels(ws, 60);
                 default:
                     throw new ArgumentException("Unknown scenario " + scenario, nameof(scenario));
             }

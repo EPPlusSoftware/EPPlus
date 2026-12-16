@@ -282,7 +282,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var currentLabel = dataLabels[i];
                 //var currentLabelRect = new Rect(c)
 
-                if(currentLabel.labelPosition == eLabelPosition.BestFit)
+                //A hand-placed label stays where it was put, and its leader line still ends at its slice.
+                if(currentLabel.labelPosition == eLabelPosition.BestFit && currentLabel.HasManualLayout == false)
                 {
                     if(CollisionPass(currentLabel, i))
                     {
