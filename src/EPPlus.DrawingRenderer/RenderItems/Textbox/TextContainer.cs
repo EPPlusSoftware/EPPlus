@@ -20,12 +20,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         private RotationAnchor _rotationAnchor = RotationAnchor.TopLeft;
 
-        //Currently there MUST be a parent or everything will nullref
-        //public TextContainer()
-        //{
-        //    init();
-        //}
-
         public TextContainer(BoundingBox parent, RenderContext context) : base(parent)
         {
             _renderContext = context;
@@ -39,28 +33,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             TextBody.MaxWidth = Parent.Size.X;
             TextBody.MaxHeight = Parent.Size.Y;
         }
-
-        public TextContainer(BoundingBox parent, double rotation) : base(parent, rotation)
-        {
-            Init();
-        }
-
-        //Currently there MUST be a parent or everything will nullref
-        //public TextContainer(double localXPos, double localYPos) : base(localXPos, localYPos)
-        //{
-        //    init();
-        //}
-
-        public TextContainer(BoundingBox parent, double rotation, Transform rotationPoint = null) : base(parent, rotation, rotationPoint)
-        {
-            Init();
-        }
-
-        /// <summary>
-        /// Lock this container at a certain point Y the top of a rotated object will always be placed at this Y no matter the rotation
-        /// If == double.NaN no locking/adjustment is done. No locking is default
-        /// </summary>
-        double TopPositionLock = double.NaN;
 
         protected RenderTextBody _textBody;
 
@@ -209,12 +181,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
                 });
                 _renderContext = new RenderContext(() => engine);
             }
-        }
-
-        void SetTxtBodyMaxSize(double height, double width)
-        {
-            TextBody.MaxHeight = height;
-            TextBody.MaxWidth = width;
         }
 
         /// <summary>
