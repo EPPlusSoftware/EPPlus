@@ -28,11 +28,12 @@ namespace OfficeOpenXml.Export.PdfExport
     public class PdfExportSettings
     {
         /// <summary>
-        /// THIS FEATURE IS NOT SUPPORTED.
-        /// If true, the subsetted fonts used in the document are embedded into the PDF.
-        /// Embedding produces a self-contained, portable file at the cost of size. Default is <c>true</c>.
+        /// Controls font embedding. <see cref="PdfFontEmbedding.EmbedAll"/> (default) produces a
+        /// self-contained file; the other modes trade portability for size. This setting is ignored
+        /// when <see cref="ArchiveFormat"/> is not <see cref="PdfArchiveFormat.None"/>, because PDF/A
+        /// requires all fonts to be embedded.
         /// </summary>
-        private bool EmbeddFonts { get; set; } = true;
+        public PdfFontEmbedding FontEmbedding { get; set; } = PdfFontEmbedding.EmbedAll;
 
         /// <summary>
         /// Prefix that marks a defined name as a PDF bookmark. The prefix is stripped from the

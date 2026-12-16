@@ -21,7 +21,7 @@ namespace EPPlus.Export.Pdf.Settings
         internal OpenTypeFontEngine FontEngine;
         internal List<string> FontDirectories;
         internal bool SearchSystemDirectories;
-        internal bool EmbeddFonts;
+        internal PdfFontEmbedding FontEmbedding;
         internal string defaultFontName;
         internal int FirstPageNumber;
         internal bool Debug;
@@ -45,7 +45,7 @@ namespace EPPlus.Export.Pdf.Settings
                 FontEngine = s.FontEngine,
                 FontDirectories = s.FontDirectories,
                 SearchSystemDirectories = s.SearchSystemDirectories,
-                EmbeddFonts = s.EmbeddFonts,
+                FontEmbedding = s.FontEmbedding,
                 defaultFontName = s.defaultFontName,
                 FirstPageNumber = s.FirstPageNumber,
                 Debug = s.Debug,

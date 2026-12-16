@@ -68,7 +68,7 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
         private static void ApplyExportSettings(PdfRenderSettings s, PdfExportSettings e)
         {
             if (e == null) return;
-            s.EmbeddFonts = true;// e.EmbeddFonts;
+            s.FontEmbedding = (EPPlus.Export.Pdf.Settings.PdfFontEmbedding)e.FontEmbedding;
             //s.SearchSystemDirectories = e.SearchSystemDirectories;
             //s.FontDirectories = e.FontDirectories;
             //s.defaultFontName = e.DefaultFontName;
@@ -86,7 +86,7 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
                 // Archival PDF (PDF/A) requires every font to be embedded and forbids the hidden
                 // form-field suppressor widget (a Widget annotation with the Hidden flag set and no
                 // appearance stream), so both are forced regardless of the other settings.
-                s.EmbeddFonts = true;
+                s.FontEmbedding = (EPPlus.Export.Pdf.Settings.PdfFontEmbedding)PdfFontEmbedding.EmbedAll;
                 s.SuppressFormFieldDetection = false;
             }
             if (e.ExportDate.HasValue)

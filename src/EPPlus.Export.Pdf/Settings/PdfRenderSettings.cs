@@ -59,9 +59,9 @@ namespace EPPlus.Export.Pdf.Settings
         internal bool SearchSystemDirectories = true;
 
         /// <summary>
-        /// If true, subsetted fonts will be embedded into the PDF document.
+        /// How fonts are embedded. See <see cref="PdfFontEmbedding"/>.
         /// </summary>
-        internal bool EmbeddFonts = true;
+        internal PdfFontEmbedding FontEmbedding = PdfFontEmbedding.EmbedAll;
 
         /// <summary>
         /// Prefix for marking a defined name as a bookmark for PDF export. The prefix gets stripped from the bookmark name.

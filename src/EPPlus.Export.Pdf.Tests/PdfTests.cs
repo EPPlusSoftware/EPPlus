@@ -104,6 +104,19 @@ namespace EPPlusTest.PDF
         }
 
         [TestMethod]
+        public void SaveWorkbookAsPdfTest1NoFonts()
+        {
+            using var p = OpenTemplatePackage("PDFTest.xlsx");
+            var wb = p.Workbook;
+            PdfExportSettings settings = new PdfExportSettings();
+            settings.FontEmbedding = OfficeOpenXml.Export.PdfExport.PdfFontEmbedding.NeverEmbed;
+            string path = _pdfPath + "WorkbookTest1NoFonts.pdf";
+            wb.SaveAsPdf(path, settings);
+            Assert.IsTrue(File.Exists(path), "PDF file was not created.");
+            AssertLooksLikePdf(File.ReadAllBytes(path));
+        }
+
+        [TestMethod]
         public void SaveWorksheetsAsPdfTest2()
         {
             using var p = OpenTemplatePackage("PDFTest.xlsx");

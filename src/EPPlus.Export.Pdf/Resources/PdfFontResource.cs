@@ -19,7 +19,6 @@ using EPPlus.Fonts.OpenType.TextShaping;
 using EPPlus.Graphics;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using OfficeOpenXml.Interfaces.Fonts;
 
 namespace EPPlus.Export.Pdf.Resources
