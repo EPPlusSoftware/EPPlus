@@ -134,7 +134,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
             //The parts below compute their position or size when read (see LiveRect and LiveGroup), so they are never stale.
 
-            //The axis-aligned bounds of the turned box. Only filled when the owner asks for it
+            //The axis-aligned bounds of the turned box: the container's Size, drawn. Only filled when the owner asks for it
             //(e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
             bgFillRect = new LiveRect(_innerGroup, GetBoundsPosition, GetBoundsSize);
             bgFillRect.Style.FillColor = "none";
@@ -219,38 +219,75 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
-        /// The size of the unrotated text box, <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, computed when read so it is never stale.
-        /// A value set is stored but not used once the margin group exists.
+        /// The size of what the container holds: the text box turned by <see cref="InnerRotation"/>, measured in the container's own coordinates.
+        /// It is the size of the background bounds (<see cref="GetStyleBg"/>), which start at <see cref="ContentOffset"/>.
+        /// Like an SVG getBBox, it includes the content's rotation but not the container's own <see cref="Transform.Rotation"/> or its parents';
+        /// use <see cref="BoundingBox.RotatedWidth"/>/<see cref="BoundingBox.RotatedHeight"/> for the size on the page.
+        /// <see cref="BoundingBox.Right"/>/<see cref="BoundingBox.Bottom"/> (and the global versions) add this size to the container's position,
+        /// so they are the turned box's edges only while <see cref="ContentOffset"/> is 0,0.
+        /// Computed when read, so it is never stale. A value set is stored but not used once the margin group exists.
         /// </summary>
         public override Vector2 Size
         {
             //The margin group is null while the base constructor and Init run.
-            get { return _marginGroup == null ? base.Size : new Vector2(BoxWidth, BoxHeight); }
+            get { return _marginGroup == null ? base.Size : GetBoundsSize(); }
             set { base.Size = value; }
         }
 
         /// <summary>
-        /// The width of the turned box's axis-aligned bounds in world coordinates, so the container's own Rotation is included.
-        /// Use <see cref="BoxWidth"/> for the unrotated width.
+        /// The width of the container, <see cref="Size"/>.X: the text box turned by <see cref="InnerRotation"/>, without the container's own rotation.
+        /// Use <see cref="BoxWidth"/> for the unturned box and <see cref="BoundingBox.RotatedWidth"/> for the width on the page.
         /// </summary>
         public override double Width
         {
             get
             {
-                return GetRotatedBoxWidth();
+                return Size.X;
             }
         }
 
         /// <summary>
-        /// The height of the turned box's axis-aligned bounds in world coordinates, so the container's own Rotation is included.
-        /// Use <see cref="BoxHeight"/> for the unrotated height.
+        /// The height of the container, <see cref="Size"/>.Y: the text box turned by <see cref="InnerRotation"/>, without the container's own rotation.
+        /// Use <see cref="BoxHeight"/> for the unturned box and <see cref="BoundingBox.RotatedHeight"/> for the height on the page.
         /// </summary>
         public override double Height
         {
             get
             {
-                return GetRotatedBoxHeight();
+                return Size.Y;
             }
+        }
+
+        /// <summary>
+        /// Where the turned box (the background bounds, <see cref="Size"/>) starts, in the container's own coordinates.
+        /// <see cref="InnerRotation"/> turns the box in place around <see cref="InnerRotationAnchor"/>, so the turned box can
+        /// stick out left of or above the container's origin: this is then negative. Computed when read.
+        /// <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> move the content so it is 0.
+        /// </summary>
+        public Vector2 ContentOffset
+        {
+            get
+            {
+                return _innerGroup.LocalPosition + GetBoundsPosition();
+            }
+        }
+
+        /// <summary>
+        /// Moves the content so the turned box starts at the container's left (<see cref="ContentOffset"/>.X becomes 0).
+        /// The move is stored: it is not redone if the box or its rotation changes afterwards. Calling it again changes nothing.
+        /// </summary>
+        public void AlignLeftWithXPos()
+        {
+            _innerGroup.LocalPosition = new Vector2(_innerGroup.LocalPosition.X - ContentOffset.X, _innerGroup.LocalPosition.Y);
+        }
+
+        /// <summary>
+        /// Moves the content so the turned box starts at the container's top (<see cref="ContentOffset"/>.Y becomes 0).
+        /// The move is stored: it is not redone if the box or its rotation changes afterwards. Calling it again changes nothing.
+        /// </summary>
+        public void AlignTopWithYPos()
+        {
+            _innerGroup.LocalPosition = new Vector2(_innerGroup.LocalPosition.X, _innerGroup.LocalPosition.Y - ContentOffset.Y);
         }
 
         public void AddText(string text)
@@ -273,41 +310,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// The pivot and offset groups read it every time their position is read, so it can be changed at any time.
         /// </summary>
         public RotationAnchor InnerRotationAnchor { get; set; } = RotationAnchor.TopLeft;
-
-        public void AlignLeftWithXPos()
-        {
-            Rect bounds = bgFillRect.GetGlobalBoundingbox();
-
-            var positionX = _innerGroup.Position.X;
-
-            if (positionX > bounds.Left)
-            {
-                var dist = positionX - bounds.Left;
-                _innerGroup.Position = new Vector2(positionX + dist, _innerGroup.Position.Y);
-            }
-            else
-            {
-                var dist = bounds.Left - positionX;
-                _innerGroup.Position = new Vector2(positionX - dist, _innerGroup.Position.Y);
-            }
-        }
-
-        public void AlignTopWithYPos()
-        {
-            Rect bounds = bgFillRect.GetGlobalBoundingbox();
-            var positionY = _innerGroup.Position.Y;
-
-            if(positionY > bounds.Top)
-            {
-                var dist = positionY - bounds.Top;
-                _innerGroup.Position = new Vector2(_innerGroup.Position.X, positionY + dist);
-            }
-            else
-            {
-                var dist = bounds.Top - positionY;
-                _innerGroup.Position = new Vector2(_innerGroup.Position.X, positionY - dist);
-            }
-        }
 
         public RenderItemStyle GetStyleBg()
         {
@@ -369,8 +371,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
-        /// The unrotated width of the text box: the margins plus the text body.
-        /// Unlike <see cref="Width"/> it does not include rotation.
+        /// The unturned width of the text box: the margins plus the text body.
+        /// Unlike <see cref="Width"/> it does not include <see cref="InnerRotation"/>.
         /// </summary>
         public double BoxWidth
         {
@@ -381,8 +383,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
-        /// The unrotated height of the text box: the margins plus the text body.
-        /// Unlike <see cref="Height"/> it does not include rotation.
+        /// The unturned height of the text box: the margins plus the text body.
+        /// Unlike <see cref="Height"/> it does not include <see cref="InnerRotation"/>.
         /// </summary>
         public double BoxHeight
         {
@@ -392,25 +394,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
         }
 
-        /// <summary>
-        /// Gets the width of the text box after the container's <see cref="Transform.Rotation"/> and <see cref="InnerRotation"/> are applied.
-        /// It is the width of the box fill's global bounding box, so it also includes any scaling of the parents.
-        /// </summary>
-        /// <returns>The rotated width</returns>
-        public double GetRotatedBoxWidth()
-        {
-            return marginGroupFill.GetGlobalBoundingbox().Width;
-        }
-
-        /// <summary>
-        /// Gets the height of the text box after the container's <see cref="Transform.Rotation"/> and <see cref="InnerRotation"/> are applied.
-        /// It is the height of the box fill's global bounding box, so it also includes any scaling of the parents.
-        /// </summary>
-        /// <returns>The rotated height</returns>
-        public double GetRotatedBoxHeight()
-        {
-            return marginGroupFill.GetGlobalBoundingbox().Height;
-        }
         #endregion
 
         #region Live parts

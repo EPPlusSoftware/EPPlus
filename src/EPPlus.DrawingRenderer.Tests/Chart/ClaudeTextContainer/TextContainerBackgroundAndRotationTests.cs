@@ -338,8 +338,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             container.TextBody.Width = 200;
 
-            Assert.AreEqual(3 + 200 + 4, container.GetRotatedBoxHeight(), 0.001);
-            Assert.AreEqual(container.BoxHeight, container.GetRotatedBoxWidth(), 0.001);
+            Assert.AreEqual(3 + 200 + 4, container.RotatedHeight, 0.001);
+            Assert.AreEqual(container.BoxHeight, container.RotatedWidth, 0.001);
         }
 
         [TestMethod]
@@ -474,8 +474,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.InnerRotation = rotation;
 
             var rotated = rect.GetGlobalBoundingbox();
-            Assert.AreEqual(container.GetRotatedBoxWidth(), rotated.Width, 0.001);
-            Assert.AreEqual(container.GetRotatedBoxHeight(), rotated.Height, 0.001);
+            Assert.AreEqual(container.RotatedWidth, rotated.Width, 0.001);
+            Assert.AreEqual(container.RotatedHeight, rotated.Height, 0.001);
         }
 
         [TestMethod]
@@ -506,8 +506,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = -90;
 
-            Assert.AreEqual(container.BoxHeight, container.GetRotatedBoxWidth(), Delta);
-            Assert.AreEqual(container.BoxWidth, container.GetRotatedBoxHeight(), Delta);
+            Assert.AreEqual(container.BoxHeight, container.RotatedWidth, Delta);
+            Assert.AreEqual(container.BoxWidth, container.RotatedHeight, Delta);
         }
 
         [TestMethod]
@@ -613,6 +613,81 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             Assert.AreEqual(start.X, container.Rectangle.Position.X, Delta);
             Assert.AreEqual(start.Y, container.Rectangle.Position.Y, Delta);
+        }
+
+        [TestMethod]
+        [DataRow(RotationAnchor.TopLeft, 0d)]
+        [DataRow(RotationAnchor.TopLeft, 60d)]
+        [DataRow(RotationAnchor.TopLeft, -45d)]
+        [DataRow(RotationAnchor.TopLeft, 180d)]
+        [DataRow(RotationAnchor.Middle, 60d)]
+        [DataRow(RotationAnchor.Middle, -135d)]
+        public void TurnedBox_StartsAtContentOffset_AndIsTheSize(RotationAnchor anchor, double rotation)
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.Left = 100;
+            container.Top = 40;
+            container.InnerRotationAnchor = anchor;
+
+            container.InnerRotation = rotation;
+
+            var turned = container.Rectangle.GetGlobalBoundingbox();
+            Assert.AreEqual(container.GlobalLeft + container.ContentOffset.X, turned.Left, Delta);
+            Assert.AreEqual(container.GlobalTop + container.ContentOffset.Y, turned.Top, Delta);
+            Assert.AreEqual(turned.Width, container.Width, Delta);
+            Assert.AreEqual(turned.Height, container.Height, Delta);
+        }
+
+        [TestMethod]
+        public void ContentOffset_IsZero_WhenNotTurned()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
+
+            Assert.AreEqual(0, container.ContentOffset.X, Delta);
+            Assert.AreEqual(0, container.ContentOffset.Y, Delta);
+        }
+
+        [TestMethod]
+        public void ContentOffset_FollowsTheText()
+        {
+            var parent = CreateParent();
+            var container = CreateFixedWidthTextBox(parent);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
+            container.InnerRotation = 30;
+
+            container.TextBody.Width = 150;
+
+            var turned = container.Rectangle.GetGlobalBoundingbox();
+            Assert.AreEqual(container.GlobalLeft + container.ContentOffset.X, turned.Left, Delta);
+            Assert.AreEqual(container.GlobalTop + container.ContentOffset.Y, turned.Top, Delta);
+            Assert.AreEqual(turned.Width, container.Width, Delta);
+        }
+
+        [TestMethod]
+        public void Align_MovesTheTurnedBoxToTheOrigin_AndIsIdempotent()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.Left = 100;
+            container.Top = 40;
+            container.InnerRotationAnchor = RotationAnchor.Middle;
+            container.InnerRotation = 60;
+
+            container.AlignLeftWithXPos();
+            container.AlignTopWithYPos();
+            container.AlignLeftWithXPos();
+            container.AlignTopWithYPos();
+
+            Assert.AreEqual(0, container.ContentOffset.X, Delta);
+            Assert.AreEqual(0, container.ContentOffset.Y, Delta);
+            var turned = container.Rectangle.GetGlobalBoundingbox();
+            Assert.AreEqual(container.GlobalLeft, turned.Left, Delta);
+            Assert.AreEqual(container.GlobalTop, turned.Top, Delta);
+            Assert.AreEqual(turned.Right, container.GlobalRight, Delta, "Once aligned, GlobalRight is the turned box's right edge.");
+            Assert.AreEqual(turned.Bottom, container.GlobalBottom, Delta);
         }
 
         [TestMethod]

@@ -364,7 +364,7 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                return TextBox?.GetRotatedBoxHeight() ?? overlayValue;                
+                return TextBox?.RotatedHeight ?? overlayValue;                
             }
         }
     }

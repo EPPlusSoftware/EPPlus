@@ -173,7 +173,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         [TestMethod]
-        public void BoxSize_IgnoresRotation_WhileWidthIncludesIt()
+        public void Width_IgnoresTheContainersOwnRotation_WhileRotatedWidthIncludesIt()
         {
             var parent = CreateParent();
             var container = CreateTextBoxWithMargins(parent);
@@ -185,8 +185,41 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             Assert.AreEqual(boxWidth, container.BoxWidth, Delta, "BoxWidth must not change with rotation.");
             Assert.AreEqual(boxHeight, container.BoxHeight, Delta, "BoxHeight must not change with rotation.");
-            //This is why callers must use BoxWidth: TextContainer.Width is the rotated bounding box.
-            Assert.AreEqual(boxHeight, container.Width, 0.01, "TextContainer.Width is expected to be the rotated width.");
+            Assert.AreEqual(boxWidth, container.Width, Delta, "The container's own rotation turns the container, not its content.");
+            Assert.AreEqual(boxHeight, container.Height, Delta);
+            Assert.AreEqual(boxHeight, container.RotatedWidth, Delta, "RotatedWidth is the width on the page.");
+            Assert.AreEqual(boxWidth, container.RotatedHeight, Delta);
+        }
+
+        [TestMethod]
+        public void Width_IncludesInnerRotation()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBoxWithMargins(parent);
+            var boxWidth = container.BoxWidth;
+            var boxHeight = container.BoxHeight;
+
+            container.InnerRotation = 90;
+
+            Assert.AreEqual(boxHeight, container.Width, Delta, "The container contains the turned box.");
+            Assert.AreEqual(boxWidth, container.Height, Delta);
+            Assert.AreEqual(container.Width, container.Size.X, Delta);
+            Assert.AreEqual(container.Height, container.Size.Y, Delta);
+        }
+
+        [TestMethod]
+        public void ParentRotation_DoesNotChangeWidth()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBoxWithMargins(parent);
+            container.InnerRotation = 30;
+            var width = container.Width;
+            var height = container.Height;
+
+            parent.Rotation = 45;
+
+            Assert.AreEqual(width, container.Width, Delta);
+            Assert.AreEqual(height, container.Height, Delta);
         }
         #endregion
 
@@ -207,13 +240,13 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             var w = container.BoxWidth;
             var h = container.BoxHeight;
-            Assert.AreEqual(ExpectedRotatedWidth(w, h, rotation), container.GetRotatedBoxWidth(), Delta);
-            Assert.AreEqual(ExpectedRotatedHeight(w, h, rotation), container.GetRotatedBoxHeight(), Delta);
+            Assert.AreEqual(ExpectedRotatedWidth(w, h, rotation), container.RotatedWidth, Delta);
+            Assert.AreEqual(ExpectedRotatedHeight(w, h, rotation), container.RotatedHeight, Delta);
 
             //The rotated background rectangle must cover the same area.
             var bounds = container.Rectangle.GetGlobalBoundingbox();
-            Assert.AreEqual(container.GetRotatedBoxWidth(), bounds.Width, 0.001);
-            Assert.AreEqual(container.GetRotatedBoxHeight(), bounds.Height, 0.001);
+            Assert.AreEqual(container.RotatedWidth, bounds.Width, 0.001);
+            Assert.AreEqual(container.RotatedHeight, bounds.Height, 0.001);
         }
 
         [TestMethod]
@@ -223,8 +256,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var container = CreateTextBoxWithMargins(parent);
             container.Rotation = -90;
 
-            Assert.AreEqual(container.BoxHeight, container.GetRotatedBoxWidth(), Delta);
-            Assert.AreEqual(container.BoxWidth, container.GetRotatedBoxHeight(), Delta);
+            Assert.AreEqual(container.BoxHeight, container.RotatedWidth, Delta);
+            Assert.AreEqual(container.BoxWidth, container.RotatedHeight, Delta);
         }
 
         [TestMethod]
@@ -237,8 +270,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.Rotation = 60; //Total rotation; the local rotation becomes 30.
 
             Assert.AreEqual(30d, container.LocalRotation, Delta);
-            Assert.AreEqual(ExpectedRotatedWidth(container.BoxWidth, container.BoxHeight, 60), container.GetRotatedBoxWidth(), Delta);
-            Assert.AreEqual(ExpectedRotatedHeight(container.BoxWidth, container.BoxHeight, 60), container.GetRotatedBoxHeight(), Delta);
+            Assert.AreEqual(ExpectedRotatedWidth(container.BoxWidth, container.BoxHeight, 60), container.RotatedWidth, Delta);
+            Assert.AreEqual(ExpectedRotatedHeight(container.BoxWidth, container.BoxHeight, 60), container.RotatedHeight, Delta);
         }
         #endregion
 

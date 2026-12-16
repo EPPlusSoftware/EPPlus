@@ -179,8 +179,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 Assert.AreEqual(0d, textBox.Rotation, Delta);
                 Assert.AreEqual((renderer.Bounds.Width - textBox.BoxWidth) / 2, textBox.Left, 0.5,
                     "The title should be centred using the unrotated box width.");
-                Assert.AreEqual(textBox.BoxWidth, textBox.GetRotatedBoxWidth(), Delta);
-                Assert.AreEqual(textBox.BoxHeight, textBox.GetRotatedBoxHeight(), Delta);
+                Assert.AreEqual(textBox.BoxWidth, textBox.RotatedWidth, Delta);
+                Assert.AreEqual(textBox.BoxHeight, textBox.RotatedHeight, Delta);
                 Assert.AreEqual(textBox.BoxHeight, renderer.Title.GetHeightOverlay(), Delta);
             }
         }
@@ -200,8 +200,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 var textBox = renderer.VerticalAxis.Title.TextBox;
 
                 Assert.AreEqual(0d, textBox.Rotation, Delta);
-                Assert.AreEqual(textBox.BoxWidth, textBox.GetRotatedBoxWidth(), Delta);
-                Assert.AreEqual(textBox.BoxHeight, textBox.GetRotatedBoxHeight(), Delta);
+                Assert.AreEqual(textBox.BoxWidth, textBox.RotatedWidth, Delta);
+                Assert.AreEqual(textBox.BoxHeight, textBox.RotatedHeight, Delta);
                 Assert.AreEqual(textBox.BoxWidth, textBox.Rectangle.Width, Delta);
                 Assert.AreEqual(textBox.BoxHeight, textBox.Rectangle.Height, Delta);
             }
@@ -224,15 +224,15 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
                 Assert.AreEqual(-90d, textBox.Rotation, Delta, "The text body rotation should be applied to the text box.");
                 Assert.IsTrue(textBox.BoxWidth > textBox.BoxHeight, "Precondition: the unrotated title is wider than high.");
-                Assert.AreEqual(textBox.BoxHeight, textBox.GetRotatedBoxWidth(), 0.001);
-                Assert.AreEqual(textBox.BoxWidth, textBox.GetRotatedBoxHeight(), 0.001);
+                Assert.AreEqual(textBox.BoxHeight, textBox.RotatedWidth, 0.001);
+                Assert.AreEqual(textBox.BoxWidth, textBox.RotatedHeight, 0.001);
 
                 //The background is sized unrotated and rotates with the container.
                 Assert.AreEqual(textBox.BoxWidth, textBox.Rectangle.Width, Delta);
                 Assert.AreEqual(textBox.BoxHeight, textBox.Rectangle.Height, Delta);
                 var bounds = textBox.Rectangle.GetGlobalBoundingbox();
-                Assert.AreEqual(textBox.GetRotatedBoxWidth(), bounds.Width, 0.001);
-                Assert.AreEqual(textBox.GetRotatedBoxHeight(), bounds.Height, 0.001);
+                Assert.AreEqual(textBox.RotatedWidth, bounds.Width, 0.001);
+                Assert.AreEqual(textBox.RotatedHeight, bounds.Height, 0.001);
             }
         }
 
@@ -265,7 +265,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 var textBox = renderer.HorizontalAxis.Title.TextBox;
 
                 Assert.AreEqual(0d, textBox.Rotation, Delta);
-                Assert.AreEqual(textBox.BoxWidth, textBox.GetRotatedBoxWidth(), Delta);
+                Assert.AreEqual(textBox.BoxWidth, textBox.RotatedWidth, Delta);
 
                 var titleCentre = textBox.Rectangle.GlobalLeft + textBox.BoxWidth / 2;
                 var plotCentre = renderer.Plotarea.Rectangle.GlobalLeft + renderer.Plotarea.Rectangle.Width / 2;
