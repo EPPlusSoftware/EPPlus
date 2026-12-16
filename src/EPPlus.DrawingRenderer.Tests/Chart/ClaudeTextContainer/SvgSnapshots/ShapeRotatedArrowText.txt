@@ -1,0 +1,9 @@
+# SVG geometry snapshot of the chart scenario 'ShapeRotatedArrowText'.
+# One line per drawn element, in drawing order, in canvas pixels after all transforms. See SvgGeometrySnapshot.
+# To accept a new output on purpose, run the tests with the environment variable EPPLUS_UPDATE_SNAPSHOTS=1.
+# Text after a tab and # is a label and is not compared.
+canvas width=300 height=288 viewBox=(0,-66.59,300,288)
+path M(54.89,191.15) L(152.09,-17.3) L(120.37,-32.09) L(213.39,-65.95) L(247.25,27.08) L(215.53,12.29) L(118.33,220.74) Z fill=#156082	# ShapeGroup
+path M(54.89,191.15) L(152.09,-17.3) L(120.37,-32.09) L(213.39,-65.95) L(247.25,27.08) L(215.53,12.29) L(118.33,220.74) Z stroke=#042433/1	# ShapeGroup
+text "Arrow text, a little longer so it wraps" at (97.21,200.3) size=14.67 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=204.49 rot=-65 fill=#ffffff	# TextRun
+text "Created with EPPlus under a non-commercial license. Purchase a commercial license at epplussoftware.com to remove this notice." at (4,134.62) size=5.53 family=Calibri,Carlito,'Liberation Sans',Arial,sans-serif weight=normal length=292 fill=#808080	# 
