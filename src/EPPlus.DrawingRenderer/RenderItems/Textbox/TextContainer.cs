@@ -14,6 +14,24 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         Middle = 2
     }
 
+    /// <summary>
+    /// A text box: text inside margins, with an optional background (<see cref="Rectangle"/>, see <see cref="HasBackground"/>).
+    /// The container's size (<see cref="Size"/>, <see cref="Width"/>, <see cref="Height"/>) is decided by its content and cannot be set.
+    /// <para>
+    /// <see cref="InnerRotation"/> turns the box inside the container, in place around <see cref="InnerRotationAnchor"/>.
+    /// The size is then the turned box's, and the turned box can start left of or above the container's origin: <see cref="ContentOffset"/> says where.
+    /// Keep in mind, once the box is turned:
+    /// <list type="bullet">
+    /// <item><see cref="BoundingBox.Right"/>, <see cref="BoundingBox.Bottom"/>, <see cref="BoundingBox.GlobalRight"/> and <see cref="BoundingBox.GlobalBottom"/>
+    /// add the size to the container's position, so they are the turned box's edges only while <see cref="ContentOffset"/> is 0,0.
+    /// Use <c>Left + ContentOffset.X + Width</c> for the right edge, or call <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> first.</item>
+    /// <item><see cref="AlignLeftWithXPos"/> and <see cref="AlignTopWithYPos"/> move the content once. Call them after the text and
+    /// <see cref="InnerRotation"/> are final, or again after changing either.</item>
+    /// <item><see cref="RotatedWidth"/>/<see cref="RotatedHeight"/> are exact for either <see cref="InnerRotation"/> or the container's own
+    /// <see cref="Transform.Rotation"/>, but larger than the box when both are set.</item>
+    /// </list>
+    /// </para>
+    /// </summary>
     public class TextContainer : GroupRenderItem
     {
         RenderContext _renderContext;
@@ -104,6 +122,12 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// </summary>
         public double BottomMargin { get; set; }
 
+        /// <summary>
+        /// Turns the text box (text and <see cref="Rectangle"/>) inside the container, in degrees, around <see cref="InnerRotationAnchor"/>.
+        /// The container's <see cref="Size"/> becomes the turned box's, and <see cref="ContentOffset"/> where it starts, which is often not 0,0:
+        /// <see cref="BoundingBox.Right"/>/<see cref="BoundingBox.Bottom"/> (and the global versions) are then not the turned box's edges.
+        /// A previous <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> is not redone; call it again after changing this.
+        /// </summary>
         public virtual double InnerRotation
         {
             get
@@ -230,7 +254,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// use <see cref="BoundingBox.RotatedWidth"/>/<see cref="BoundingBox.RotatedHeight"/> for the size on the page.
         /// <see cref="BoundingBox.Right"/>/<see cref="BoundingBox.Bottom"/> (and the global versions) add this size to the container's position,
         /// so they are the turned box's edges only while <see cref="ContentOffset"/> is 0,0.
-        /// Computed when read, so it is never stale. A value set is stored but not used once the margin group exists.
+        /// Computed when read, so it is never stale. It cannot be set: setting it (or Width/Height) throws an <see cref="InvalidOperationException"/>.
         /// </summary>
         public override Vector2 Size
         {
@@ -272,6 +296,32 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
+        /// The width on the page: the box turned by <see cref="InnerRotation"/> and by the container's and its parents' rotation.
+        /// It is the width of the box around the corners of <see cref="Size"/>, so with both <see cref="InnerRotation"/> and
+        /// <see cref="Transform.Rotation"/> set it is the box around an already turned box, and larger than the text box on the page.
+        /// </summary>
+        public override double RotatedWidth
+        {
+            get
+            {
+                return base.RotatedWidth;
+            }
+        }
+
+        /// <summary>
+        /// The height on the page: the box turned by <see cref="InnerRotation"/> and by the container's and its parents' rotation.
+        /// It is the height of the box around the corners of <see cref="Size"/>, so with both <see cref="InnerRotation"/> and
+        /// <see cref="Transform.Rotation"/> set it is the box around an already turned box, and larger than the text box on the page.
+        /// </summary>
+        public override double RotatedHeight
+        {
+            get
+            {
+                return base.RotatedHeight;
+            }
+        }
+
+        /// <summary>
         /// Where the turned box (the background bounds, <see cref="Size"/>) starts, in the container's own coordinates.
         /// <see cref="InnerRotation"/> turns the box in place around <see cref="InnerRotationAnchor"/>, so the turned box can
         /// stick out left of or above the container's origin: this is then negative. Computed when read.
@@ -286,8 +336,10 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
-        /// Moves the content so the turned box starts at the container's left (<see cref="ContentOffset"/>.X becomes 0).
-        /// The move is stored: it is not redone if the box or its rotation changes afterwards. Calling it again changes nothing.
+        /// Moves the content so the turned box starts at the container's left (<see cref="ContentOffset"/>.X becomes 0),
+        /// so <see cref="BoundingBox.Left"/> and <see cref="BoundingBox.Right"/> are the turned box's edges.
+        /// The move is stored, not kept up to date: call it after the text and <see cref="InnerRotation"/> are final,
+        /// or again after changing either. Calling it again without changes does nothing.
         /// </summary>
         public void AlignLeftWithXPos()
         {
@@ -295,20 +347,28 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
-        /// Moves the content so the turned box starts at the container's top (<see cref="ContentOffset"/>.Y becomes 0).
-        /// The move is stored: it is not redone if the box or its rotation changes afterwards. Calling it again changes nothing.
+        /// Moves the content so the turned box starts at the container's top (<see cref="ContentOffset"/>.Y becomes 0),
+        /// so <see cref="BoundingBox.Top"/> and <see cref="BoundingBox.Bottom"/> are the turned box's edges.
+        /// The move is stored, not kept up to date: call it after the text and <see cref="InnerRotation"/> are final,
+        /// or again after changing either. Calling it again without changes does nothing.
         /// </summary>
         public void AlignTopWithYPos()
         {
             _innerGroup.LocalPosition = new Vector2(_innerGroup.LocalPosition.X, _innerGroup.LocalPosition.Y - ContentOffset.Y);
         }
 
+        /// <summary>
+        /// Adds a paragraph of text. The box grows with it; an earlier <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> is not redone.
+        /// </summary>
         public void AddText(string text)
         {
             TextBody.AddParagraph(text);
             TextBody.RecalculateParagraphs(true);
         }
 
+        /// <summary>
+        /// Adds a paragraph of formatted text. The box grows with it; an earlier <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> is not redone.
+        /// </summary>
         public void AddRichText(IRichTextFormatSimple rt)
         {
             TextBody.AddParagraph(rt);
