@@ -80,6 +80,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 {
                     retVal += v.Value; 
                 }
+                else if (arg.Address == null && arg.DataType == DataType.String)
+                {
+                    //Text supplied directly as an argument that can not be converted to a number returns #VALUE!
+                    errType = eErrorType.Value;
+                    return double.NaN;
+                }
             }
             return retVal.Get();
         }

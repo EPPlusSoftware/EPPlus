@@ -39,11 +39,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             var values = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            if (!values.Any())
+            var allValues = new List<double>(values);
+            DoubleEnumerableArgParser.ParseTextLiteralArguments(arguments, allValues, out ExcelErrorValue e2);
+            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            if (!allValues.Any())
             {
                 return CreateResult(0d, DataType.Decimal);
             }
-            return CreateResult(values.Max(), DataType.Decimal);
+            return CreateResult(allValues.Max(), DataType.Decimal);
         }
     }
 }

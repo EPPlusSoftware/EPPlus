@@ -32,7 +32,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var sd = ArgToInt(arguments, 0, out ExcelErrorValue e1);
+            var sd = Math.Floor(ArgToDecimal(arguments, 0, out ExcelErrorValue e1));
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var startDate = DateTime.FromOADate(sd);
             var nWorkDays = ArgToInt(arguments, 1, out ExcelErrorValue e2);

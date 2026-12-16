@@ -145,21 +145,9 @@ namespace OfficeOpenXml.Drawing
                     {
                         container.RelPic = LinkedImageRel;
                         Image = new ExcelImage(this);
-
-                        string adjustedPath = LinkedImageRel.TargetUri.IsAbsoluteUri ? LinkedImageRel.TargetUri.LocalPath : LinkedImageRel.TargetUri.OriginalString;
-
-                        //We need not "embed" as that is handled above but if we're a pure
-                        //"link" we may want to load the linked image if it exists/the path is absolute
-                        if(LinkedImageRel.TargetUri.IsAbsoluteUri && LinkedImageRel.TargetUri.IsFile)
-                        {
-                            if (adjustedPath.StartsWith("file:///"))
-                            {
-                                adjustedPath = adjustedPath.Substring("file:///".Length);
-                            }
-                            //FileInfo ImageFile = new FileInfo(adjustedPath);
-                        
-                            //LoadImageLinked(ImageFile);
-                        }
+                        //The target of a linked image comes from the loaded package and is not trusted.
+                        //Never read it from the file system or the network when a package is loaded (GHSA-x78q-5xm8-77c9).
+                        //The link relationship is kept as is and is written back when the package is saved.
                     }
                 }
             }
@@ -255,7 +243,10 @@ namespace OfficeOpenXml.Drawing
             var type = PictureStore.GetPictureType(ImageFile.Extension);
             if (ImageFile.Exists)
             {
-                LoadImageWithoutSavingToPackage(new FileStream(ImageFile.FullName, FileMode.Open, FileAccess.Read), type);
+                using (var fs = new FileStream(ImageFile.FullName, FileMode.Open, FileAccess.Read))
+                {
+                    LoadImageWithoutSavingToPackage(fs, type);
+                }
             }
             else
             {

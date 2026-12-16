@@ -25,6 +25,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         /// <summary>
         /// Round decimal number to int using Math.Floor
         /// </summary>
-        Floor
+        Floor,
+        /// <summary>
+        /// Truncate decimal number to int using Math.Truncate. This is how Excel converts most decimal arguments to integers.
+        /// </summary>
+        Truncate
     }
 }

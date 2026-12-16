@@ -59,7 +59,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             {
                 if (observed.Size.NumberOfRows > 1 && observed.Size.NumberOfCols > 1)
                 {
-                    df = (observed.Size.NumberOfRows - 1) / (observed.Size.NumberOfCols - 1);
+                    df = (observed.Size.NumberOfRows - 1) * (observed.Size.NumberOfCols - 1);
                 }
                 else if (observed.Size.NumberOfRows == 1 && observed.Size.NumberOfCols > 1)
                 {

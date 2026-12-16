@@ -171,7 +171,11 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                 LoadRangeDrawings(_ranges._list);
                 foreach (var p in _rangePictures)
                 {
-                    cssTranslator.AddPictureToCss(p);
+                    //Pictures without image data, like a linked picture that is not included, are not exported.
+                    if (p.LoadImage(Settings.Pictures))
+                    {
+                        cssTranslator.AddPictureToCss(p);
+                    }
                 }
             }
 

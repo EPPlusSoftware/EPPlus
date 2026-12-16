@@ -848,7 +848,7 @@ namespace OfficeOpenXml.Drawing
                 double mdw = ws.Workbook.MaxFontWidth;
 
                 pix = 0;
-                for (int col = fromCol; col < From.Column; col++)
+                for (int col = ClampIndex(fromCol, ExcelPackage.MaxColumns); col < ClampIndex(From.Column, ExcelPackage.MaxColumns); col++)
                 {
                     pix += ws.GetColumnWidthPixels(col, mdw);
                 }
@@ -858,10 +858,12 @@ namespace OfficeOpenXml.Drawing
             return pix;
         }
         /// <summary>
-        /// Returns Pixels 
+        /// Clamps an anchor index used as a loop bound to 0..max, so the position calculation never iterates outside the worksheet.
         /// </summary>
-        /// <param name="fromRow">The from row. Zero based</param>
-        /// <returns></returns>
+        private static int ClampIndex(int value, int max)
+        {
+            return ExcelPosition.ClampIndex(value, max);
+        }
         internal int GetPixelTop(int fromRow=0)
         {
             int pix = 0;
@@ -883,7 +885,7 @@ namespace OfficeOpenXml.Drawing
                 if (From != null)
                 {
                     var cache = _drawings.Worksheet.RowHeightCache;
-                    for (int row = fromRow; row < From.Row; row++)
+                    for (int row = ClampIndex(fromRow, ExcelPackage.MaxRows); row < ClampIndex(From.Row, ExcelPackage.MaxRows); row++)
                     {
                         lock (cache)
                         {
@@ -924,7 +926,7 @@ namespace OfficeOpenXml.Drawing
                 ExcelWorksheet ws = _drawings.Worksheet;
 
                 pix = -From.ColumnOff / (double)EMU_PER_PIXEL;
-                for (int col = From.Column + 1; col <= To.Column; col++)
+                for (int col = ClampIndex(From.Column, ExcelPackage.MaxColumns) + 1; col <= ClampIndex(To.Column, ExcelPackage.MaxColumns); col++)
                 {
                     pix += PixelHelper.GetColumnWidth(ws, col);
                 }
@@ -962,7 +964,7 @@ namespace OfficeOpenXml.Drawing
                 ExcelWorksheet ws = _drawings.Worksheet;
 
                 pix = -(From.RowOff / (double)EMU_PER_PIXEL);
-                for (int row = From.Row + 1; row <= To.Row; row++)
+                for (int row = ClampIndex(From.Row, ExcelPackage.MaxRows) + 1; row <= ClampIndex(To.Row, ExcelPackage.MaxRows); row++)
                 {
                     pix += PixelHelper.GetRowHeight(ws, row);
                 }
@@ -1540,7 +1542,7 @@ namespace OfficeOpenXml.Drawing
             double mdw = ws.Workbook.MaxFontWidth;
 
             pixelWidth = 0;
-            for (int col = 0; col < toCol; col++)
+            for (int col = 0; col < ClampIndex(toCol, ExcelPackage.MaxColumns); col++)
             {
                 pixelWidth += ws.GetColumnWidthPixels(col, mdw);
             }
@@ -1550,7 +1552,7 @@ namespace OfficeOpenXml.Drawing
         {
             pixelHeight = 0;
             var cache = _drawings.Worksheet.RowHeightCache;
-            for (int row = 0; row < toRow; row++)
+            for (int row = 0; row < ClampIndex(toRow, ExcelPackage.MaxRows); row++)
             {
                 lock (cache)
                 {

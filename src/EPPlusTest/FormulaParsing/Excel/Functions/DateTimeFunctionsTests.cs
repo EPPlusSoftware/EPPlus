@@ -460,6 +460,23 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void DateShouldTruncateDecimalArguments()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "DATE(2024,1.5,1)";
+                sheet.Cells["A2"].Formula = "DATE(2024,1,1.9)";
+                sheet.Cells["A3"].Formula = "EDATE(DATE(2024,1,15),1.9)";
+                sheet.Calculate();
+                Assert.AreEqual(45292d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(45292d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(45337d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+            }
+        }
+
+        [TestMethod]
         public void EdateShouldReturnCorrectResult()
         {
             var func = new Edate();
@@ -625,6 +642,25 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void WorkdayShouldHandleStartDateOnAWeekend()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "WORKDAY(DATE(2024,3,9),5)";
+                sheet.Cells["A2"].Formula = "WORKDAY(DATE(2024,3,8),5)";
+                sheet.Cells["A3"].Formula = "WORKDAY(DATE(2006,12,31),-5)";
+                sheet.Cells["A4"].Formula = "WORKDAY.INTL(DATE(2024,3,9),5)";
+                sheet.Calculate();
+                Assert.AreEqual(45366d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(45366d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(39076d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(45366d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+            }
+        }
+
+        [TestMethod]
         public void WorkdayShouldReturnCorrectResultIfNoHolidayIsSupplied()
         {
             var inputDate = new DateTime(2014, 1, 1).ToOADate();
@@ -787,7 +823,8 @@ namespace EPPlusTest.Excel.Functions
                 var ws = package.Workbook.Worksheets.Add("test");
                 ws.Cells["A1"].Formula = "NETWORKDAYS(DATE(2016,1,1), DATE(2015,12,20))";
                 ws.Calculate();
-                Assert.AreEqual(10, ws.Cells["A1"].Value);
+                //Excel returns a negative value when the start date is after the end date.
+                Assert.AreEqual(-10, ws.Cells["A1"].Value);
             }
         }
 
@@ -866,6 +903,98 @@ namespace EPPlusTest.Excel.Functions
                 var result = Convert.ToDouble(ws.Cells["A1"].Value);
                 result = Math.Round(result, 2);
                 Assert.AreEqual(1.42d, result);
+            }
+        }
+
+        [TestMethod]
+        public void DateShouldAdd1900ToYearsBelow1900()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "DATE(108,1,2)";
+                sheet.Cells["A2"].Formula = "DATE(1899,12,31)";
+                sheet.Cells["A3"].Formula = "DATE(-1,1,1)";
+                sheet.Cells["A4"].Formula = "DATE(10000,1,1)";
+                sheet.Cells["A5"].Formula = "DATE(1900,1,-1)";
+                sheet.Calculate();
+                Assert.AreEqual(39449d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(693962d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A3"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A4"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A5"].Value);
+            }
+        }
+
+        [TestMethod]
+        public void NetworkdaysShouldReturnNegativeValueAndCountDuplicateHolidaysOnce()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = new DateTime(2024, 1, 2);
+                sheet.Cells["B2"].Value = new DateTime(2024, 1, 2);
+                sheet.Cells["A1"].Formula = "NETWORKDAYS(DATE(2024,1,31),DATE(2024,1,1))";
+                sheet.Cells["A2"].Formula = "NETWORKDAYS.INTL(DATE(2024,1,31),DATE(2024,1,1))";
+                sheet.Cells["A3"].Formula = "NETWORKDAYS(DATE(2024,1,1),DATE(2024,1,31),B1:B2)";
+                sheet.Calculate();
+                Assert.AreEqual(-23d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(-23d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(22d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+            }
+        }
+
+        [TestMethod]
+        public void WeeknumShouldHandleReturnType17And21()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "WEEKNUM(DATE(2012,3,9),21)";
+                sheet.Cells["A2"].Formula = "WEEKNUM(DATE(2012,3,9),17)";
+                sheet.Cells["A3"].Formula = "WEEKNUM(DATE(2021,1,1),21)";
+                sheet.Calculate();
+                Assert.AreEqual(10d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(10d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(53d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+            }
+        }
+
+        [TestMethod]
+        public void YearfracShouldHandleLeapDayStart()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "YEARFRAC(DATE(2024,2,29),DATE(2025,2,28),1)";
+                sheet.Calculate();
+                Assert.AreEqual(365d / 366, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+            }
+        }
+
+        [TestMethod]
+        public void DateValueShouldIgnoreTime()
+        {
+            // Issue #2643
+            var culture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+            try
+            {
+                using (var package = new ExcelPackage())
+                {
+                    var sheet = package.Workbook.Worksheets.Add("test");
+                    sheet.Cells["A1"].Formula = "DATEVALUE(\"2024-03-05 13:45:00\")";
+                    sheet.Calculate();
+                    Assert.AreEqual(45356d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                }
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = culture;
             }
         }
     }
