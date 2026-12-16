@@ -60,7 +60,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             }
         }
 
-        private static void FillData(ExcelWorksheet ws)
+        internal static void FillData(ExcelWorksheet ws)
         {
             ws.Cells["A1"].Value = "Category";
             ws.Cells["B1"].Value = "Value";
@@ -73,7 +73,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             }
         }
 
-        private static ExcelChart CreateChart(ExcelWorksheet ws, string scenario)
+        internal static ExcelChart CreateChart(ExcelWorksheet ws, string scenario)
         {
             switch (scenario)
             {
