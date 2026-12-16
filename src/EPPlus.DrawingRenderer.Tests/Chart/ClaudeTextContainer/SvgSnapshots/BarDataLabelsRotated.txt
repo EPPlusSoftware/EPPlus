@@ -1,0 +1,126 @@
+# SVG geometry snapshot of the chart scenario 'BarDataLabelsRotated'.
+# One line per drawn element, in drawing order, in canvas pixels after all transforms. See SvgGeometrySnapshot.
+# To accept a new output on purpose, run the tests with the environment variable EPPLUS_UPDATE_SNAPSHOTS=1.
+# Text after a tab and # is a label and is not compared.
+canvas width=602 height=402 viewBox=(-0.67,-0.67,602,402)
+rect (0,0) (600,0) (600,400) (0,400) r=12 fill=#ffffff stroke=#898989/1.33	# ChartArea
+rect (90.63,14) (586,14) (586,362.43) (90.63,362.43) fill=#ffffff clip=[89.96,13.33,586.67,363.1]	# PlotArea_Rectangle
+line (90.63,14) (90.63,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (140.17,14) (140.17,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (189.71,14) (189.71,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (239.24,14) (239.24,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (288.78,14) (288.78,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (338.32,14) (338.32,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (387.85,14) (387.85,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (437.39,14) (437.39,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (486.93,14) (486.93,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (536.46,14) (536.46,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+line (586,14) (586,362.43) stroke=#000000/1.33 clip=[89.96,13.33,586.67,363.1]	# MajorGridLines
+rect (90.63,313.65) (239.24,313.65) (239.24,341.53) (90.63,341.53) fill=#156082 clip=[89.96,13.33,586.67,363.1]	# PlotArea_Series
+rect (90.63,243.97) (338.32,243.97) (338.32,271.84) (90.63,271.84) fill=#156082 clip=[89.96,13.33,586.67,363.1]	# PlotArea_Series
+rect (90.63,174.28) (437.39,174.28) (437.39,202.15) (90.63,202.15) fill=#156082 clip=[89.96,13.33,586.67,363.1]	# PlotArea_Series
+rect (90.63,104.59) (536.46,104.59) (536.46,132.47) (90.63,132.47) fill=#156082 clip=[89.96,13.33,586.67,363.1]	# PlotArea_Series
+rect (90.63,34.91) (288.78,34.91) (288.78,62.78) (90.63,62.78) fill=#156082 clip=[89.96,13.33,586.67,363.1]	# PlotArea_Series
+line (90.63,362.43) (586,362.43) stroke=#000000/1.33	# Axis_1
+line (90.63,359.68) (90.63,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (100.54,359.68) (100.54,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (110.45,359.68) (110.45,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (120.35,359.68) (120.35,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (130.26,359.68) (130.26,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (140.17,359.68) (140.17,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (150.07,359.68) (150.07,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (159.98,359.68) (159.98,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (169.89,359.68) (169.89,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (179.8,359.68) (179.8,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (189.71,359.68) (189.71,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (199.61,359.68) (199.61,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (209.52,359.68) (209.52,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (219.43,359.68) (219.43,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (229.33,359.68) (229.33,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (239.24,359.68) (239.24,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (249.15,359.68) (249.15,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (259.06,359.68) (259.06,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (268.96,359.68) (268.96,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (278.87,359.68) (278.87,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (288.78,359.68) (288.78,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (298.69,359.68) (298.69,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (308.59,359.68) (308.59,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (318.5,359.68) (318.5,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (328.41,359.68) (328.41,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (338.32,359.68) (338.32,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (348.22,359.68) (348.22,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (358.13,359.68) (358.13,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (368.04,359.68) (368.04,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (377.95,359.68) (377.95,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (387.85,359.68) (387.85,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (397.76,359.68) (397.76,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (407.67,359.68) (407.67,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (417.57,359.68) (417.57,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (427.48,359.68) (427.48,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (437.39,359.68) (437.39,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (447.3,359.68) (447.3,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (457.2,359.68) (457.2,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (467.11,359.68) (467.11,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (477.02,359.68) (477.02,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (486.93,359.68) (486.93,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (496.83,359.68) (496.83,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (506.74,359.68) (506.74,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (516.65,359.68) (516.65,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (526.56,359.68) (526.56,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (536.46,359.68) (536.46,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (546.37,359.68) (546.37,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (556.28,359.68) (556.28,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (566.18,359.68) (566.18,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (576.09,359.68) (576.09,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (586,359.68) (586,365.18) stroke=#000000/1.33	# MinorTickMarkPositions
+line (90.63,358.83) (90.63,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (140.17,358.83) (140.17,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (189.71,358.83) (189.71,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (239.24,358.83) (239.24,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (288.78,358.83) (288.78,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (338.32,358.83) (338.32,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (387.85,358.83) (387.85,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (437.39,358.83) (437.39,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (486.93,358.83) (486.93,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (536.46,358.83) (536.46,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (586,358.83) (586,366.03) stroke=#000000/1.33	# MajorTickMarkPositions
+line (90.63,14) (90.63,362.43) stroke=#000000/1.33	# Axis_0
+line (87.88,362.43) (93.38,362.43) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,327.59) (93.38,327.59) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,292.75) (93.38,292.75) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,257.9) (93.38,257.9) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,223.06) (93.38,223.06) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,188.22) (93.38,188.22) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,153.37) (93.38,153.37) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,118.53) (93.38,118.53) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,83.69) (93.38,83.69) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,48.84) (93.38,48.84) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.88,14) (93.38,14) stroke=#000000/1.33	# MinorTickMarkPositions
+line (87.03,362.43) (94.23,362.43) stroke=#000000/1.33	# MajorTickMarkPositions
+line (87.03,292.75) (94.23,292.75) stroke=#000000/1.33	# MajorTickMarkPositions
+line (87.03,223.06) (94.23,223.06) stroke=#000000/1.33	# MajorTickMarkPositions
+line (87.03,153.37) (94.23,153.37) stroke=#000000/1.33	# MajorTickMarkPositions
+line (87.03,83.69) (94.23,83.69) stroke=#000000/1.33	# MajorTickMarkPositions
+line (87.03,14) (94.23,14) stroke=#000000/1.33	# MajorTickMarkPositions
+text "3" at (252.37,333.08) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-45 fill=#000000	# TextRun
+text "5" at (351.44,263.39) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-45 fill=#000000	# TextRun
+text "7" at (450.52,193.7) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-45 fill=#000000	# TextRun
+text "9" at (549.59,124.02) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-45 fill=#000000	# TextRun
+text "4" at (301.91,54.33) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-45 fill=#000000	# TextRun
+text "0" at (88.66,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "1" at (138.2,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "2" at (187.73,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "3" at (237.27,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "4" at (286.81,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "5" at (336.34,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "6" at (385.88,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "7" at (435.42,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "8" at (484.95,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "9" at (534.49,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.08 rot=30 fill=#000000	# TextRun
+text "10" at (584.03,376.99) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=12.16 rot=30 fill=#000000	# TextRun
+text "North region" at (22.08,331.53) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=58.95 fill=#000000	# TextRun
+text "South region" at (21.12,261.85) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=59.91 fill=#000000	# TextRun
+text "East region" at (28.43,192.16) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=52.6 fill=#000000	# TextRun
+text "West region" at (25.14,122.47) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=55.89 fill=#000000	# TextRun
+text "Central region" at (14,52.79) size=12 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=67.03 fill=#000000	# TextRun
+text "Created with EPPlus under a non-commercial license. Purchase a commercial license at epplussoftware.com to remove this notice." at (4,393.67) size=9.33 family=Calibri,Carlito,'Liberation Sans',Arial,sans-serif weight=normal length=492.66 fill=#808080	# 

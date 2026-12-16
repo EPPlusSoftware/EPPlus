@@ -1,0 +1,18 @@
+# SVG geometry snapshot of the chart scenario 'PieRotatedLabelsRotatedText'.
+# One line per drawn element, in drawing order, in canvas pixels after all transforms. See SvgGeometrySnapshot.
+# To accept a new output on purpose, run the tests with the environment variable EPPLUS_UPDATE_SNAPSHOTS=1.
+# Text after a tab and # is a label and is not compared.
+canvas width=602 height=402 viewBox=(-0.67,-0.67,602,402)
+rect (0,0) (600,0) (600,400) (0,400) r=12 fill=#ffffff stroke=#898989/1.33	# ChartArea
+rect (14,14) (586,14) (586,386) (14,386) fill=#ffffff	# PlotArea_Rectangle
+path M(300,200) L(439.06,119.72) A[160.57,160.57,60,0,1](458.77,223.93) Z fill=#156082	# Inner_Items
+path M(300,200) L(458.77,223.93) A[160.57,160.57,60,0,1](347.33,353.43) Z fill=#e97132	# Inner_Items
+path M(300,200) L(347.33,353.43) A[160.57,160.57,60,0,1](146.57,247.33) Z fill=#196b24	# Inner_Items
+path M(300,200) L(146.57,247.33) A[160.57,160.57,60,0,1](323.93,41.23) Z fill=#0f9ed5	# Inner_Items
+path M(300,200) L(323.93,41.23) A[160.57,160.57,60,0,1](439.04,119.69) Z fill=#a02b93	# Inner_Items
+text "3" at (446.62,177.6) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-30 fill=#000000	# TextRun
+text "5" at (413.69,303.96) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-30 fill=#000000	# TextRun
+text "7" at (229.43,337.61) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-30 fill=#000000	# TextRun
+text "9" at (184.83,107.01) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-30 fill=#000000	# TextRun
+text "4" at (383.55,81.84) size=13.33 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=6.76 rot=-30 fill=#000000	# TextRun
+text "Created with EPPlus under a non-commercial license. Purchase a commercial license at epplussoftware.com to remove this notice." at (4,393.67) size=9.33 family=Calibri,Carlito,'Liberation Sans',Arial,sans-serif weight=normal length=492.66 fill=#808080	# 

@@ -35,9 +35,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
     [TestClass]
     public class ModelSvgConsistencyTests : TestBase
     {
-        const double MatrixTolerance = 0.001;
-        const double PointTolerance = 0.02;
-        const double PixelsToPoints = 72d / 96d;
+        internal const double MatrixTolerance = 0.001;
+        internal const double PointTolerance = 0.02;
+        internal const double PixelsToPoints = 72d / 96d;
         const int MaxListedMismatches = 25;
 
         #region Tests
@@ -63,7 +63,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             foreach (var pair in render.Pairs)
             {
-                var model = Affine.FromModel(pair.Item.GetWorldMatrix());
+                var model = FromModel(pair.Item.GetWorldMatrix());
                 var difference = model.Difference(pair.SvgWorld);
                 if (difference != null)
                 {
@@ -132,10 +132,10 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 for (int i = 0; i < runs.Count; i++)
                 {
                     var run = runs[i];
-                    var x = Number(spans[i].Attribute("x")?.Value);
-                    var y = Number(spans[i].Attribute("y")?.Value);
+                    var x = SvgGeometry.Number(spans[i].Attribute("x")?.Value);
+                    var y = SvgGeometry.Number(spans[i].Attribute("y")?.Value);
                     //Where the SVG puts the start of the baseline, in the run's own coordinates.
-                    var world = Affine.FromModel(paragraph.GetWorldMatrix()).Apply(x, y).ToPoints();
+                    var world = FromModel(paragraph.GetWorldMatrix()).Apply(x, y).ToPoints();
                     var local = run.TransformPointToLocal(new Vector2(world.X, world.Y));
                     if (Math.Abs(local.X) > PointTolerance)
                     {
@@ -165,14 +165,14 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             public RenderItem Item;
             public XElement Element;
-            public Affine SvgWorld;
+            public SvgAffine SvgWorld;
         }
 
         sealed class SvgGroup
         {
             public string Name;
             public XElement Element;
-            public Affine World;
+            public SvgAffine World;
         }
 
         private static RenderResult Render(string scenario)
@@ -181,8 +181,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             using (var p = new ExcelPackage())
             {
                 var ws = p.Workbook.Worksheets.Add("Sheet1");
-                SvgBaselineComparisonTests.FillData(ws);
-                var chart = SvgBaselineComparisonTests.CreateChart(ws, scenario);
+                ChartScenarios.FillData(ws);
+                var chart = ChartScenarios.CreateChart(ws, scenario);
 
                 //As ExcelDrawing.ToSvg does, but the model is kept.
                 var options = new SvgRenderOptions();
@@ -201,7 +201,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
                 var svgGroups = new List<SvgGroup>();
                 var root = XDocument.Parse(result.Svg).Root;
-                CollectSvgGroups(root, Affine.Identity, svgGroups);
+                CollectSvgGroups(root, SvgAffine.Identity, svgGroups);
 
                 //Pair in document order. A name that differs means the writer skipped or added something.
                 var count = Math.Min(modelGroups.Count, svgGroups.Count);
@@ -249,7 +249,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             }
         }
 
-        private static void CollectSvgGroups(XElement element, Affine parentWorld, List<SvgGroup> result)
+        private static void CollectSvgGroups(XElement element, SvgAffine parentWorld, List<SvgGroup> result)
         {
             foreach (var child in element.Elements())
             {
@@ -262,7 +262,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 {
                     continue;
                 }
-                var world = parentWorld.Then(LocalTransform(child));
+                var world = parentWorld.Then(SvgGeometry.LocalTransform(child));
                 var dataName = child.Attribute("data-name")?.Value;
                 if (dataName != null)
                 {
@@ -271,27 +271,10 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 CollectSvgGroups(child, world, result);
             }
         }
-
-        /// <summary>
-        /// The transform of an element: its transform attribute, applied around its transform-origin.
-        /// </summary>
-        private static Affine LocalTransform(XElement element)
-        {
-            var transform = Affine.Parse(element.Attribute("transform")?.Value);
-            var origin = element.Attribute("transform-origin")?.Value;
-            if (string.IsNullOrEmpty(origin) == false)
-            {
-                var o = NumberPattern.Matches(origin).Cast<Match>().Select(m => Number(m.Value)).ToList();
-                var ox = o.Count > 0 ? o[0] : 0d;
-                var oy = o.Count > 1 ? o[1] : 0d;
-                transform = Affine.Translate(ox, oy).Then(transform).Then(Affine.Translate(-ox, -oy));
-            }
-            return transform;
-        }
         #endregion
 
         #region Leaves
-        delegate Rect? SvgBounds(XElement element, Affine world);
+        delegate Rect? SvgBounds(XElement element, SvgAffine world);
 
         private static void CompareLeaves<T>(Pair pair, List<T> items, string elementName, SvgBounds svgBounds, List<string> mismatches) where T : RenderItem
         {
@@ -307,7 +290,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             }
             for (int i = 0; i < items.Count; i++)
             {
-                var svg = svgBounds(elements[i], Affine.FromModel(pair.Item.GetWorldMatrix()));
+                var svg = svgBounds(elements[i], FromModel(pair.Item.GetWorldMatrix()));
                 if (svg == null)
                 {
                     continue;
@@ -321,31 +304,31 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             }
         }
 
-        private static Rect? RectBounds(XElement e, Affine world)
+        private static Rect? RectBounds(XElement e, SvgAffine world)
         {
-            var x = Number(e.Attribute("x")?.Value);
-            var y = Number(e.Attribute("y")?.Value);
-            var w = Number(e.Attribute("width")?.Value);
-            var h = Number(e.Attribute("height")?.Value);
-            return world.Then(LocalTransform(e)).BoundsOf(new[] { (x, y), (x + w, y), (x, y + h), (x + w, y + h) });
+            var x = SvgGeometry.Number(e.Attribute("x")?.Value);
+            var y = SvgGeometry.Number(e.Attribute("y")?.Value);
+            var w = SvgGeometry.Number(e.Attribute("width")?.Value);
+            var h = SvgGeometry.Number(e.Attribute("height")?.Value);
+            return world.Then(SvgGeometry.LocalTransform(e)).BoundsOf(new[] { (x, y), (x + w, y), (x, y + h), (x + w, y + h) });
         }
 
-        private static Rect? LineBounds(XElement e, Affine world)
+        private static Rect? LineBounds(XElement e, SvgAffine world)
         {
-            var x1 = Number(e.Attribute("x1")?.Value);
-            var y1 = Number(e.Attribute("y1")?.Value);
-            var x2 = Number(e.Attribute("x2")?.Value);
-            var y2 = Number(e.Attribute("y2")?.Value);
-            return world.Then(LocalTransform(e)).BoundsOf(new[] { (x1, y1), (x2, y2) });
+            var x1 = SvgGeometry.Number(e.Attribute("x1")?.Value);
+            var y1 = SvgGeometry.Number(e.Attribute("y1")?.Value);
+            var x2 = SvgGeometry.Number(e.Attribute("x2")?.Value);
+            var y2 = SvgGeometry.Number(e.Attribute("y2")?.Value);
+            return world.Then(SvgGeometry.LocalTransform(e)).BoundsOf(new[] { (x1, y1), (x2, y2) });
         }
 
-        private static Rect? EllipseBounds(XElement e, Affine world)
+        private static Rect? EllipseBounds(XElement e, SvgAffine world)
         {
-            var cx = Number(e.Attribute("cx")?.Value);
-            var cy = Number(e.Attribute("cy")?.Value);
-            var rx = Number(e.Attribute("rx")?.Value);
-            var ry = Number(e.Attribute("ry")?.Value);
-            return world.Then(LocalTransform(e)).BoundsOf(new[] { (cx - rx, cy - ry), (cx + rx, cy - ry), (cx - rx, cy + ry), (cx + rx, cy + ry) });
+            var cx = SvgGeometry.Number(e.Attribute("cx")?.Value);
+            var cy = SvgGeometry.Number(e.Attribute("cy")?.Value);
+            var rx = SvgGeometry.Number(e.Attribute("rx")?.Value);
+            var ry = SvgGeometry.Number(e.Attribute("ry")?.Value);
+            return world.Then(SvgGeometry.LocalTransform(e)).BoundsOf(new[] { (cx - rx, cy - ry), (cx + rx, cy - ry), (cx - rx, cy + ry), (cx + rx, cy + ry) });
         }
 
         static readonly Regex PathCommand = new Regex(@"([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)", RegexOptions.Compiled);
@@ -354,7 +337,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         /// The bounds of the points a path goes through (end points and control points; arcs only by their end points).
         /// Only absolute commands are supported, as the writer uses; a path with relative commands is skipped.
         /// </summary>
-        private static Rect? PathBounds(XElement e, Affine world)
+        private static Rect? PathBounds(XElement e, SvgAffine world)
         {
             var d = e.Attribute("d")?.Value;
             if (string.IsNullOrEmpty(d))
@@ -366,7 +349,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             foreach (Match m in PathCommand.Matches(d))
             {
                 var command = m.Groups[1].Value[0];
-                var n = NumberPattern.Matches(m.Groups[2].Value).Cast<Match>().Select(x => Number(x.Value)).ToList();
+                var n = SvgGeometry.NumberPattern.Matches(m.Groups[2].Value).Cast<Match>().Select(x => SvgGeometry.Number(x.Value)).ToList();
                 if (char.IsLower(command) && command != 'z')
                 {
                     return null;
@@ -404,23 +387,20 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             {
                 return null;
             }
-            return world.Then(LocalTransform(e)).BoundsOf(points);
+            return world.Then(SvgGeometry.LocalTransform(e)).BoundsOf(points);
         }
         #endregion
 
         #region Helpers
-        static readonly Regex NumberPattern = new Regex(@"-?\d*\.?\d+(?:[eE][-+]?\d+)?", RegexOptions.Compiled);
 
-        private static double Number(string value)
+        /// <summary>
+        /// The model's matrix, with the translation converted from points to pixels so it can be compared with the SVG.
+        /// The model applies a point as p * M, which gives the same x' and y' as the SVG formula with these values.
+        /// </summary>
+        private static SvgAffine FromModel(Matrix3x3 m)
         {
-            if (string.IsNullOrEmpty(value))
-            {
-                return 0d;
-            }
-            var m = NumberPattern.Match(value);
-            return m.Success ? double.Parse(m.Value, CultureInfo.InvariantCulture) : 0d;
+            return new SvgAffine { A = m.A, B = m.B, C = m.C, D = m.D, E = m.E / PixelsToPoints, F = m.F / PixelsToPoints };
         }
-
         private static bool Close(double a, double b)
         {
             return Math.Abs(a - b) <= PointTolerance;
@@ -458,126 +438,51 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             Assert.Fail($"'{scenario}': {problems.Count} {what} where the SVG and the model disagree " +
                         $"({render.Pairs.Count} groups paired):{Environment.NewLine}{string.Join(Environment.NewLine, listed)}{more}");
         }
-
-        /// <summary>
-        /// A 2D affine transform as in SVG: x' = a x + c y + e, y' = b x + d y + f.
-        /// </summary>
-        sealed class Affine
-        {
-            public double A, B, C, D, E, F;
-
-            public static Affine Identity => new Affine { A = 1, D = 1 };
-
-            public static Affine Translate(double x, double y) => new Affine { A = 1, D = 1, E = x, F = y };
-
-            /// <summary>
-            /// The model's matrix, with the translation converted from points to pixels so it can be compared with the SVG.
-            /// The model applies a point as p * M, which gives the same x' and y' as the SVG formula with these values.
-            /// </summary>
-            public static Affine FromModel(Matrix3x3 m) => new Affine { A = m.A, B = m.B, C = m.C, D = m.D, E = m.E / PixelsToPoints, F = m.F / PixelsToPoints };
-
-            /// <summary>
-            /// This transform followed, on the inside, by <paramref name="inner"/>: the parent's matrix then the child's.
-            /// </summary>
-            public Affine Then(Affine inner) => new Affine
-            {
-                A = A * inner.A + C * inner.B,
-                B = B * inner.A + D * inner.B,
-                C = A * inner.C + C * inner.D,
-                D = B * inner.C + D * inner.D,
-                E = A * inner.E + C * inner.F + E,
-                F = B * inner.E + D * inner.F + F
-            };
-
-            public (double X, double Y) Apply(double x, double y) => (A * x + C * y + E, B * x + D * y + F);
-
-            /// <summary>
-            /// The axis-aligned bounds, in points, of pixel coordinates after this transform.
-            /// </summary>
-            public Rect BoundsOf(IEnumerable<(double X, double Y)> points)
-            {
-                var p = points.Select(q => Apply(q.X, q.Y).ToPoints()).ToList();
-                return new Rect(p.Min(q => q.X), p.Min(q => q.Y), p.Max(q => q.X), p.Max(q => q.Y));
-            }
-
-            static readonly Regex Function = new Regex(@"(translate|rotate|scale|skewX|skewY|matrix)\s*\(([^)]*)\)", RegexOptions.Compiled);
-
-            public static Affine Parse(string transform)
-            {
-                var result = Identity;
-                if (string.IsNullOrEmpty(transform))
-                {
-                    return result;
-                }
-                foreach (Match m in Function.Matches(transform))
-                {
-                    var v = NumberPattern.Matches(m.Groups[2].Value).Cast<Match>().Select(x => Number(x.Value)).ToList();
-                    Affine t;
-                    switch (m.Groups[1].Value)
-                    {
-                        case "translate":
-                            t = Translate(v[0], v.Count > 1 ? v[1] : 0);
-                            break;
-                        case "scale":
-                            t = new Affine { A = v[0], D = v.Count > 1 ? v[1] : v[0] };
-                            break;
-                        case "rotate":
-                            var r = v[0] * Math.PI / 180d;
-                            t = new Affine { A = Math.Cos(r), B = Math.Sin(r), C = -Math.Sin(r), D = Math.Cos(r) };
-                            if (v.Count >= 3)
-                            {
-                                t = Translate(v[1], v[2]).Then(t).Then(Translate(-v[1], -v[2]));
-                            }
-                            break;
-                        case "skewX":
-                            t = new Affine { A = 1, C = Math.Tan(v[0] * Math.PI / 180d), D = 1 };
-                            break;
-                        case "skewY":
-                            t = new Affine { A = 1, B = Math.Tan(v[0] * Math.PI / 180d), D = 1 };
-                            break;
-                        default:
-                            t = new Affine { A = v[0], B = v[1], C = v[2], D = v[3], E = v[4], F = v[5] };
-                            break;
-                    }
-                    result = result.Then(t);
-                }
-                return result;
-            }
-
-            /// <summary>
-            /// A description of how this (the model) differs from <paramref name="svg"/>, or null if they are equal.
-            /// </summary>
-            public string Difference(Affine svg)
-            {
-                var linear = Math.Max(Math.Max(Math.Abs(A - svg.A), Math.Abs(B - svg.B)), Math.Max(Math.Abs(C - svg.C), Math.Abs(D - svg.D)));
-                var dx = (E - svg.E) * PixelsToPoints;
-                var dy = (F - svg.F) * PixelsToPoints;
-                if (linear <= MatrixTolerance && Math.Abs(dx) <= PointTolerance && Math.Abs(dy) <= PointTolerance)
-                {
-                    return null;
-                }
-                return $"model {this} vs SVG {svg} (offset {dx:0.###}, {dy:0.###}pt)";
-            }
-
-            public override string ToString()
-            {
-                var angle = Math.Atan2(B, A) * 180d / Math.PI;
-                var sx = Math.Sqrt(A * A + B * B);
-                var sy = Math.Sqrt(C * C + D * D);
-                return $"[pos {E * PixelsToPoints:0.###}, {F * PixelsToPoints:0.###}pt, rot {angle:0.##}, scale {sx:0.###}x{sy:0.###}]";
-            }
-        }
         #endregion
     }
 
-    internal static class PixelPointExtensions
+    /// <summary>
+    /// What the model and SVG comparison needs on top of <see cref="SvgAffine"/>.
+    /// </summary>
+    internal static class ModelSvgAffineExtensions
     {
         /// <summary>
         /// Converts an SVG pixel coordinate to points.
         /// </summary>
         public static (double X, double Y) ToPoints(this (double X, double Y) pixels)
         {
-            return (pixels.X * 72d / 96d, pixels.Y * 72d / 96d);
+            return (pixels.X * ModelSvgConsistencyTests.PixelsToPoints, pixels.Y * ModelSvgConsistencyTests.PixelsToPoints);
+        }
+
+        /// <summary>
+        /// The axis-aligned bounds, in points, of pixel coordinates after this transform.
+        /// </summary>
+        public static Rect BoundsOf(this SvgAffine affine, IEnumerable<(double X, double Y)> points)
+        {
+            var p = points.Select(q => affine.Apply(q.X, q.Y).ToPoints()).ToList();
+            return new Rect(p.Min(q => q.X), p.Min(q => q.Y), p.Max(q => q.X), p.Max(q => q.Y));
+        }
+
+        /// <summary>
+        /// A description of how <paramref name="model"/> differs from <paramref name="svg"/>, or null if they are equal.
+        /// </summary>
+        public static string Difference(this SvgAffine model, SvgAffine svg)
+        {
+            var linear = Math.Max(Math.Max(Math.Abs(model.A - svg.A), Math.Abs(model.B - svg.B)), Math.Max(Math.Abs(model.C - svg.C), Math.Abs(model.D - svg.D)));
+            var dx = (model.E - svg.E) * ModelSvgConsistencyTests.PixelsToPoints;
+            var dy = (model.F - svg.F) * ModelSvgConsistencyTests.PixelsToPoints;
+            if (linear <= ModelSvgConsistencyTests.MatrixTolerance && Math.Abs(dx) <= ModelSvgConsistencyTests.PointTolerance && Math.Abs(dy) <= ModelSvgConsistencyTests.PointTolerance)
+            {
+                return null;
+            }
+            return $"model {Describe(model)} vs SVG {Describe(svg)} (offset {dx:0.###}, {dy:0.###}pt)";
+        }
+
+        private static string Describe(SvgAffine a)
+        {
+            var sx = Math.Sqrt(a.A * a.A + a.B * a.B);
+            var sy = Math.Sqrt(a.C * a.C + a.D * a.D);
+            return $"[pos {a.E * ModelSvgConsistencyTests.PixelsToPoints:0.###}, {a.F * ModelSvgConsistencyTests.PixelsToPoints:0.###}pt, rot {a.AngleDegrees:0.##}, scale {sx:0.###}x{sy:0.###}]";
         }
     }
 }
