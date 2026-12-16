@@ -11,11 +11,6 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
 {
     public class DrawingTextContainer : TextContainer
     {
-        //internal DrawingTextContainer(BoundingBox parent) : base(parent)
-        //{
-
-        //}
-
         /// <summary>
         /// Creates a text box at a given position.
         /// </summary>

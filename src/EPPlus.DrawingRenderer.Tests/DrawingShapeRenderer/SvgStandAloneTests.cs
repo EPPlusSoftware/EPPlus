@@ -457,8 +457,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             }
 
             GenerateSvgFile("SinglePieSlice", baseGroup, baseGroup);
-
-            //pTrans.Slices.
         }
 
         [TestMethod]
