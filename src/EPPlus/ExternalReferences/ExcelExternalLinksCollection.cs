@@ -214,7 +214,6 @@ namespace OfficeOpenXml.ExternalReferences
         /// so they can point to any local file or network share (UNC path) that the process can access.
         /// Do not call this method on workbooks from untrusted sources.
         /// Saving a workbook never loads external workbooks implicitly.
-        /// <seealso cref="ExcelPackageSettings.ExternalLinkFileFilter"/>
         /// </remarks>
         /// <returns>Returns false if any workbook fails to loaded otherwise true. </returns>
         public bool LoadWorkbooks()
@@ -342,7 +341,6 @@ namespace OfficeOpenXml.ExternalReferences
         /// External workbooks that are not already loaded will be loaded from the path stored in the workbook.
         /// The path can point to any local file or network share (UNC path) that the process can access.
         /// Do not call this method on workbooks from untrusted sources.
-        /// <seealso cref="ExcelPackageSettings.ExternalLinkFileFilter"/>
         /// </remarks>
         /// <returns>True if all updates succeeded, otherwise false. Any errors can be found on the External links. <seealso cref="ExcelExternalLink.ErrorLog"/></returns>
         public bool UpdateCaches()

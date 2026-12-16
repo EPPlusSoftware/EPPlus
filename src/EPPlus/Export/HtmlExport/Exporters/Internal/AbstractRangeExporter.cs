@@ -169,7 +169,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                 return image == null ? "" : settings.StyleClassPrefix + "image-cell";
             }
 
-            return image == null && settings.Pictures.Position != ePicturePosition.Absolute ? "" : settings.StyleClassPrefix + "image-cell";
+            return image == null && settings.Drawings.Position != eDrawingPosition.Absolute ? "" : settings.StyleClassPrefix + "image-cell";
         }
 
         protected HtmlImage GetImage(int worksheetId, int row, int col, HtmlDrawingSettings drawingSettings)
