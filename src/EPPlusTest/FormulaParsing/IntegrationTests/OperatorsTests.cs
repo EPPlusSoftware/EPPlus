@@ -61,6 +61,20 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests
         }
 
         [TestMethod]
+        public void OverflowShouldReturnNumError()
+        {
+            // Issue #2643
+            var numError = ExcelErrorValue.Create(eErrorType.Num);
+            Assert.AreEqual(numError, _ws.Calculate("1E+308*10"));
+            Assert.AreEqual(numError, _ws.Calculate("1E+308+1E+308"));
+            Assert.AreEqual(numError, _ws.Calculate("-1E+308-1E+308"));
+            Assert.AreEqual(numError, _ws.Calculate("10^400"));
+            Assert.AreEqual(numError, _ws.Calculate("1E+308/1E-10"));
+            Assert.AreEqual(false, _ws.Calculate("ISNUMBER(1E+308*10)"));
+            Assert.AreEqual(4E+307, _ws.Calculate("2E+307*2"));
+        }
+
+        [TestMethod]
         public void ConcatShouldUseFormatG15()
         {
             var result = _ws.Calculate("14.000000000000002 & \"%\"");

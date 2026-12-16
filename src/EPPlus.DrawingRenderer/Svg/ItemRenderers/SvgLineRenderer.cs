@@ -37,7 +37,7 @@ namespace EPPlus.DrawingRenderer.Svg
 
                     RenderLineItem(li, style.BorderWidth, "white", null);
                     RenderLineItem(li, style.BorderWidth * (3D / 7D), "black", null);
-                    sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
+                    sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
                     break;
                 case CompoundLineStyle.DoubleThickThin:
                     WriteThickThin(li, "double-thick-thin-stroke-{0}", (style.BorderWidth ?? 1D) * 1D / 7D);
@@ -56,7 +56,7 @@ namespace EPPlus.DrawingRenderer.Svg
                     RenderLineItem(li, style.BorderWidth, "white", null);
                     RenderLineItem(li, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-left-{guid})\"");
                     RenderLineItem(li, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-right-{guid})\"");
-                    sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
+                    sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
                     break;
                 default:
                     RenderLineItem(li, null, null, null);
@@ -74,7 +74,7 @@ namespace EPPlus.DrawingRenderer.Svg
             sb.Append($"<mask id=\"{name}\">");
             RenderLineItem(li, li.Style.BorderWidth, "white", null);
             RenderLineItem(li, li.Style.BorderWidth * (1D / 4D), "black", $"filter=\"url(#{gapFilterName})\"");
-            sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{li.Style.BorderColor}\" mask=\"url(#{name})\" />");
+            sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{li.Style.BorderColor}\" mask=\"url(#{name})\" />");
         }
         internal string Suffix = "px";
 

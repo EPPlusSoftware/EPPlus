@@ -98,11 +98,19 @@ namespace OfficeOpenXml.Drawing
         }
         public string ToSvg(SvgRenderOptions options)
         {
+            return RenderSvg(options, out _);
+        }
+        /// <summary>
+        /// Renders the shape to svg, and returns how far the svg reaches outside the shape.
+        /// </summary>
+        internal string RenderSvg(SvgRenderOptions options, out SvgOverflow overflow)
+        {
             var sr = new ShapeRenderer(this, options.FontTarget,
                options.FontTarget == FontRenderTarget.Web && !options.EmbedFonts);
             var sb = new StringBuilder();
             var svg = new SvgShapeRenderer(this.GetBoundingBox(), sb, options, sr.RenderContext);
             svg.Render(sr.RenderItems);
+            overflow = svg.Overflow;
             return SvgOutputFinalizer.Complete(sb.ToString(), svg.Bounds, sr.RenderContext);
         }
         /// <summary>

@@ -12,6 +12,7 @@
   02/24/2026         EPPlus Software AB           Dynamic fallback chain with lazy loading
   05/20/2026         EPPlus Software AB           Script-classified fallback via engine reference
   10/08/2026         EPPlus Software AB           Font logging
+  12/09/2026         EPPlus Software AB           Symbol fallback via bundled fonts, emoji lookup for clusters
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.FontCache;
 using EPPlus.Fonts.OpenType.FontResolver;
@@ -31,6 +32,9 @@ namespace EPPlus.Fonts.OpenType
     /// based on the code point's Unicode script:
     ///   * Emoji  → embedded Noto Emoji (bundled with EPPlus)
     ///   * Math   → embedded Noto Math (bundled with EPPlus)
+    ///   * Symbol → embedded Noto Emoji, then embedded Noto Math, then the Symbol chain
+    ///              configured on the engine. Box drawing and block elements ask the
+    ///              chain first, so that a frame comes from a single font.
     ///   * Other  → per-script fallback chain configured on the engine (best-effort,
     ///              resolves named fonts via the engine — works only when the named fonts
     ///              are installed)
@@ -43,7 +47,7 @@ namespace EPPlus.Fonts.OpenType
     /// reported once: the resolution of a script's chain, the first use of each fallback font,
     /// each code point routed to a fallback (debug level) and each code point no font can supply.
     /// </summary>
-    public class DefaultFontProvider : IFontProvider
+    public class DefaultFontProvider : IFontProvider, IEmojiFontProvider
     {
         // Upper bound on distinct missing code points reported by one provider, so a document
         // full of unsupported characters cannot flood the log.
@@ -145,6 +149,27 @@ namespace EPPlus.Fonts.OpenType
                         return true;
                     break;
 
+                case UnicodeScript.Symbol:
+                    // Box drawing and block elements are drawn next to each other to form frames
+                    // and bars, so they must come from one font. The bundled fonts have only a
+                    // few of them (Noto Math has ─ but not │), whereas the installed fonts of the
+                    // chain have them all, so the chain is asked first for these two blocks.
+                    if (IsBoxDrawingOrBlockElement(codePoint)
+                        && TryGlyphInScriptChain(script, codePoint, out font, out glyphId))
+                        return true;
+
+                    // Other symbols stand alone. The bundled fonts come first, so a symbol they
+                    // cover looks the same on every machine. Noto Emoji holds the emoji-capable
+                    // symbols (dingbats, misc symbols), Noto Math the arrows and geometric shapes.
+                    if (TryGlyphInLazyFallback(_notoEmoji, script, codePoint, out font, out glyphId))
+                        return true;
+                    if (TryGlyphInLazyFallback(_notoMath, script, codePoint, out font, out glyphId))
+                        return true;
+                    if (!IsBoxDrawingOrBlockElement(codePoint)
+                        && TryGlyphInScriptChain(script, codePoint, out font, out glyphId))
+                        return true;
+                    break;
+
                 case UnicodeScript.Unknown:
                     // No script classification — no useful fallback to route to.
                     break;
@@ -160,6 +185,12 @@ namespace EPPlus.Fonts.OpenType
             font = _primaryFont;
             glyphId = 0;
             return false;
+        }
+
+        /// <inheritdoc/>
+        bool IEmojiFontProvider.TryGetEmojiGlyph(uint codePoint, out OpenTypeFont font, out ushort glyphId)
+        {
+            return TryGlyphInLazyFallback(_notoEmoji, UnicodeScript.Emoji, codePoint, out font, out glyphId);
         }
 
         /// <inheritdoc/>
@@ -181,6 +212,14 @@ namespace EPPlus.Fonts.OpenType
         // -----------------------------------------------------------------------------------------
         // Internal helpers
         // -----------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// True for the Box Drawing (U+2500-U+257F) and Block Elements (U+2580-U+259F) blocks.
+        /// </summary>
+        private static bool IsBoxDrawingOrBlockElement(uint codePoint)
+        {
+            return codePoint >= 0x2500 && codePoint <= 0x259F;
+        }
 
         /// <summary>
         /// Tries to find the glyph in a lazy-loaded embedded fallback font (Noto Emoji / Math).
@@ -514,8 +553,20 @@ namespace EPPlus.Fonts.OpenType
 
                 case UnicodeScript.Math:
                     return "the bundled Noto Math has no glyph for it either";
+
+                case UnicodeScript.Symbol:
+                    return "neither the bundled Noto Emoji nor Noto Math has it, and "
+                        + DescribeWhyChainMissing(script);
             }
 
+            return DescribeWhyChainMissing(script);
+        }
+
+        /// <summary>
+        /// Explains why the configured chain of a script has no glyph for a code point.
+        /// </summary>
+        private string DescribeWhyChainMissing(UnicodeScript script)
+        {
             var configured = _fontSource.GetScriptFallback(script);
             if (configured == null)
                 return "no fallback chain is configured for this script";

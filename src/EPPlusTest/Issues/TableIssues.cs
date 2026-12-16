@@ -445,5 +445,31 @@ namespace EPPlusTest.Issues
             Assert.IsNull(sheet.Cells["A16388"].Value);
             SaveWorkbook("i2597-resaved.xlsx", reopened);
         }
+
+        [TestMethod]
+        public void s1100()
+        {
+            using (var pck = new ExcelPackage())
+            {
+                var ws = pck.Workbook.Worksheets.Add("CaseRename");
+                ws.Cells["B2"].Value = "Header";
+                ws.Cells["C2"].Value = "Other";
+                ws.Cells["B3"].Value = 1;
+                ws.Cells["B4"].Value = 2;
+                ws.Cells["C3"].Value = 3;
+                ws.Cells["C4"].Value = 4;
+
+                var table = ws.Tables.Add(ws.Cells["B2:C4"], "CaseRenameTable");
+                table.ShowHeader = true;
+
+                Assert.AreEqual("Header", table.Columns[0].Name);
+                table.Columns[0].Name = "HEADER";
+
+                Assert.AreEqual("HEADER", table.Columns[0].Name);
+                Assert.AreEqual("HEADER", ws.Cells["B2"].Value);
+                Assert.IsNotNull(table.Columns["HEADER"]);
+                Assert.AreEqual(0, table.Columns["HEADER"].Position);
+            }
+        }
     }
 }

@@ -31,7 +31,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var x = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
 
-            if (x <= 0d || x >= 1d) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (x <= -1d || x >= 1d) return CompileResult.GetErrorResult(eErrorType.Num);
             var result = System.Math.Log((1 + x) / (1 - x)) / 2;
             return CreateResult(result, DataType.Decimal);
         }

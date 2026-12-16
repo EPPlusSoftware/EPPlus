@@ -37,7 +37,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var dateString = ArgToString(arguments, 0);
-            return Execute(dateString);
+            var result = Execute(dateString);
+            if (result.DataType == DataType.Date)
+            {
+                //DATEVALUE ignores the time part of the string.
+                return CreateResult(System.Math.Floor((double)result.Result), DataType.Date);
+            }
+            return result;
         }
 
         internal CompileResult Execute(string dateString)

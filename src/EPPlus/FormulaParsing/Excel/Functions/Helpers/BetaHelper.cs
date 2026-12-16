@@ -186,7 +186,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             d = 1 / d;
             h = d;
 
-            for (; m <= 100; m++)
+            //Iterate until the continued fraction has converged to double precision.
+            for (; m <= 1000; m++)
             {
                 m2 = 2 * m;
                 aa = m * (b - m) * x / ((qam + m2) * (a + m2));
@@ -210,7 +211,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 d = 1 / d;
                 del = d * c;
                 h *= del;
-                if (System.Math.Abs(del - 1.0) < 3e-7)
+                if (System.Math.Abs(del - 1.0) < 1e-15)
                     break;
             }
 

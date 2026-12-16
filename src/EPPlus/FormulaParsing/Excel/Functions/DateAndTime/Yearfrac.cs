@@ -90,7 +90,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
             {
                 perYear += calendar.IsLeapYear(y) ? 366 : 365;
             }
-            if (new DateTime(dt1.Year + 1, dt1.Month, dt1.Day) >= dt2)
+            if (dt1.AddYears(1) >= dt2)
             {
                 nYears = 1;
                 perYear = 365;

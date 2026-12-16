@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
+using OfficeOpenXml.FormulaParsing.ExcelUtilities;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
@@ -47,7 +48,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
-            var result = searchIn.IndexOf(search, startIndex, System.StringComparison.OrdinalIgnoreCase);
+            if (startIndex < 0 || startIndex > searchIn.Length)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
+            int result;
+            if (WildCardStringSearch.HasWildCards(search))
+            {
+                result = WildCardStringSearch.IndexOf(searchIn, search, startIndex);
+            }
+            else
+            {
+                result = searchIn.IndexOf(search ?? string.Empty, startIndex, System.StringComparison.OrdinalIgnoreCase);
+            }
             if (result == -1)
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);

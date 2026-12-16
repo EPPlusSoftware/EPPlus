@@ -332,6 +332,14 @@ namespace EPPlusImageRenderer.RenderItems
                 style.OuterShadowEffect.Distance = effect.OuterShadow.Distance;
                 SetShadowTransform(style.OuterShadowEffect, effect.OuterShadow);
             }
+            if (effect.HasInnerShadow)
+            {
+                style.InnerShadowEffect = new RenderShadowEffect();
+                style.InnerShadowEffect.OuterShadowEffectColor = GetEffectColor(theme, effect.InnerShadow.Color);
+                style.InnerShadowEffect.Direction = effect.InnerShadow.Direction;
+                style.InnerShadowEffect.BlurRadius = effect.InnerShadow.BlurRadius;
+                style.InnerShadowEffect.Distance = effect.InnerShadow.Distance;
+            }
         }
         /// <summary>
         /// Sets the scale, skew and alignment of a shadow. Excel uses these for the perspective shadows.

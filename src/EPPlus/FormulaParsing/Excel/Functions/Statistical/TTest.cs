@@ -82,7 +82,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 tStat = differenceList.AverageKahan() / (differenceSD / Math.Sqrt(differenceList.Count()));
                 tStat = Math.Abs(tStat);
 
-                var result = 1 - StudenttHelper.CumulativeDistributionFunction(tStat, differenceList.Count() - 1);
+                var result = StudenttHelper.RightTailedDistribution(tStat, differenceList.Count() - 1);
                 return CreateResult(tails == 1 ? result : 2 * result, DataType.Decimal);
             }
 
@@ -96,7 +96,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
                 tStat = (Math.Abs(list1.AverageKahan() - list2.AverageKahan())) / (sXY * Math.Sqrt(1d / list1.Count + 1d / list2.Count));
 
-                var result = 1 - StudenttHelper.CumulativeDistributionFunction(tStat, list1.Count + list2.Count - 2);
+                var result = StudenttHelper.RightTailedDistribution(tStat, list1.Count + list2.Count - 2);
                 return CreateResult(tails == 1 ? result : 2 * result, DataType.Decimal);
 
             }
@@ -126,7 +126,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
                 tStat = Math.Abs(tStat);
 
-                var result = 1 - StudenttHelper.CumulativeDistributionFunction(tStat, degreesOfFreedom);
+                var result = StudenttHelper.RightTailedDistribution(tStat, degreesOfFreedom);
                 return CreateResult(tails == 1 ? result : result * 2, DataType.Decimal);
 
             }

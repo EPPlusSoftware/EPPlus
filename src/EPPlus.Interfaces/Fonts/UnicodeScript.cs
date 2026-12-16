@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   05/20/2026         EPPlus Software AB           Initial implementation
+  12/09/2026         EPPlus Software AB           Symbol also covers arrows, technical and miscellaneous symbols
  *************************************************************************************************/
 namespace OfficeOpenXml.Interfaces.Fonts
 {
@@ -59,7 +60,7 @@ namespace OfficeOpenXml.Interfaces.Fonts
         /// <summary>Korean Hangul script (syllables and Jamo).</summary>
         Hangul,
 
-        /// <summary>Emoji and pictographic symbols (U+1F300-U+1FAFF and related blocks).</summary>
+        /// <summary>Emoji and pictographic symbols (U+1F300-U+1FAFF and related blocks), and the regional indicators used for flags (U+1F1E6-U+1F1FF).</summary>
         Emoji,
 
         /// <summary>Mathematical symbols and operators (U+2200-U+22FF, U+27C0-U+27EF, U+2A00-U+2AFF).</summary>
@@ -68,7 +69,12 @@ namespace OfficeOpenXml.Interfaces.Fonts
         /// <summary>Currency symbols (U+20A0-U+20CF).</summary>
         Currency,
 
-        /// <summary>Box drawing, block elements, and miscellaneous symbols used in tables and diagrams.</summary>
+        /// <summary>
+        /// Arrows, technical symbols, enclosed alphanumerics, box drawing, block elements, geometric shapes,
+        /// miscellaneous symbols and dingbats. Looked up in EPPlus's bundled Noto Emoji and Noto Math fonts
+        /// before the configured chain, except box drawing and block elements, which ask the configured
+        /// chain first so that a frame comes from a single font.
+        /// </summary>
         Symbol
     }
 }

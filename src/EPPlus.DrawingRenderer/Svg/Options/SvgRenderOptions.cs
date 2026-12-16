@@ -61,6 +61,16 @@ namespace EPPlus.DrawingRenderer.Svg
         /// </summary>
         public bool UseFallbackForUnsupportedChartTypes { get; set; } = true;
 
+        /// <summary>
+        /// When true (the default), the svg is made larger than the drawing where its content reaches outside it, so nothing is cut off.
+        /// This is the outer shadow and glow of a shape or the chart area, the half of the border that is outside the edge,
+        /// and the geometry of shapes that reach outside their frame, such as the heart or the callouts with a line.
+        /// The drawing keeps its coordinates, so the viewBox starts at a negative position when the content reaches outside the left or top edge.
+        /// Text that overflows a shape is not included.
+        /// When false, the svg has the size of the drawing and anything outside it is clipped.
+        /// </summary>
+        public bool ExpandToContent { get; set; } = true;
+
         int _coordinateDecimals = 3;
         /// <summary>
         /// The number of decimals for coordinates, sizes and other numbers in the svg. Default is 3, which is far below what is visible at any normal zoom.

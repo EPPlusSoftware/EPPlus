@@ -85,5 +85,18 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering
 
             }
         }
+
+        [TestMethod]
+        public void ErfShouldHandleVerySmallValues()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "ERF(1E-300)";
+                sheet.Calculate();
+                Assert.AreEqual(1.1283791670955126E-300, System.Convert.ToDouble(sheet.Cells["A1"].Value), System.Math.Abs(1.1283791670955126E-300) * 1E-9);
+            }
+        }
     }
 }

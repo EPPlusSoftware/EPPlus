@@ -165,6 +165,21 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return result;
         }
 
+        /// <summary>
+        /// Number of combinations of <paramref name="k"/> items from <paramref name="n"/>, calculated as a running product
+        /// to avoid overflow in the intermediate factorials.
+        /// </summary>
+        public static double Combinations(double n, double k)
+        {
+            if (k > n - k) k = n - k;
+            var result = 1d;
+            for (var i = 1d; i <= k; i++)
+            {
+                result = result * (n - k + i) / i;
+            }
+            return System.Math.Round(result);
+        }
+
         public static double Radians(double angle)
         {
             return (angle / 180) * MathObj.PI;

@@ -78,5 +78,20 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 Assert.AreEqual(0.066807, System.Math.Round((double)result, 6));
             }
         }
+
+        [TestMethod]
+        public void NormSDistShouldBeAccurateInTheLeftTail()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "NORM.S.DIST(-10,TRUE)";
+                sheet.Cells["A2"].Formula = "NORM.DIST(42,40,1.5,TRUE)";
+                sheet.Calculate();
+                Assert.AreEqual(7.619853024160525E-24, System.Convert.ToDouble(sheet.Cells["A1"].Value), System.Math.Abs(7.619853024160525E-24) * 1E-9);
+                Assert.AreEqual(0.908788780274132, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-12);
+            }
+        }
     }
 }

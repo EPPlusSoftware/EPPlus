@@ -9,6 +9,7 @@
   Date               Author                       Change
  *************************************************************************************************
   09/09/2026         EPPlus Software AB           Unicode Variation Sequence shaping tests
+  12/09/2026         EPPlus Software AB           Unshowable selector is folded into its base
  *************************************************************************************************/
 using EPPlus.Fonts.OpenType.Tables.Cmap;
 using EPPlus.Fonts.OpenType.TextShaping;
@@ -111,17 +112,19 @@ namespace EPPlus.Fonts.OpenType.Tests.TextShaping
         }
 
         [TestMethod]
-        public void Shape_UnregisteredBaseCharPlusVariationSelector_DoesNotConsumeSelector()
+        public void Shape_UnregisteredBaseCharPlusVariationSelector_KeepsBaseGlyphAndFoldsSelector()
         {
             var font = LoadFontWithSyntheticVariationSequence(out ushort glyphIdA, out ushort glyphIdB);
             var shaper = new TextShaper(TestFolderEngine, font);
 
             // 'B' has no entry under Vs01 in our synthetic table, so this sequence isn't registered.
+            // The font has no glyph for the selector itself either, so the selector is folded into
+            // the cluster of 'B' (it is invisible by definition) instead of becoming .notdef.
             var shaped = shaper.Shape("B\uFE00");
 
-            Assert.AreEqual(2, shaped.Glyphs.Length, "An unregistered sequence must fall back to two separate glyphs, not be silently consumed.");
+            Assert.AreEqual(1, shaped.Glyphs.Length, "An unshowable selector must not become a glyph of its own.");
             Assert.AreEqual(glyphIdB, shaped.Glyphs[0].GlyphId, "'B' should still resolve to its own ordinary glyph.");
-            Assert.AreEqual(1, shaped.Glyphs[0].CharCount);
+            Assert.AreEqual(2, shaped.Glyphs[0].CharCount, "The selector's char belongs to the cluster of 'B'.");
         }
 
         [TestMethod]

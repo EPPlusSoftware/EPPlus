@@ -60,6 +60,8 @@ namespace OfficeOpenXml.Drawing.Renderer
 
             var parentBounds = shape.GetBoundingBox();
             var shapeGroup = new GroupRenderItem(parentBounds, shape.Rotation);
+            //A shape is rotated around its center. Without a rotation point the group is rotated around its top left corner.
+            shapeGroup.RotationPoint = new TranformPoint(parentBounds.Width / 2, parentBounds.Height / 2);
             shapeGroup.Name = "ShapeGroup";
             shapeGroup.GroupDefaultFont = ShapeDefaultFont;
 
@@ -188,7 +190,12 @@ namespace OfficeOpenXml.Drawing.Renderer
             if (drawFill)
             {
                 style.FillColorSource = path.Fill;
-                style.SetDrawingPropertiesFill(Theme, shape.Fill, shape.ThemeStyles.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.FillReference.ShapeColor));
+                style.SetDrawingPropertiesFill(Theme, shape.Fill, shape.ThemeStyles?.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.FillReference.ShapeColor));
+                if (path.Fill != PathFillMode.None && shape.Effect != null)
+                {
+                    //The effects of the shape (inner and outer shadow, glow) are applied to the filled paths.
+                    style.SetDrawingPropertiesEffects(Theme, shape.Effect);
+                }
             }
             else
             {
@@ -199,7 +206,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             if (drawBorder)
             {
                 style.BorderColorSource = path.Stroke ? PathFillMode.Norm : PathFillMode.None;
-                style.SetDrawingPropertiesBorder(Theme, shape.Border, shape.ThemeStyles.BorderReference.Color, path.Stroke, ()=> ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.BorderReference.ShapeColor), 0.75d);
+                style.SetDrawingPropertiesBorder(Theme, shape.Border, shape.ThemeStyles?.BorderReference.Color, path.Stroke, ()=> ColorConverter.GetThemeColor(Theme, shapeDefaultStyle.BorderReference.ShapeColor), 0.75d);
             }
             else
             {
@@ -266,6 +273,12 @@ namespace OfficeOpenXml.Drawing.Renderer
             insetGrp.Left = InsetTextBox.Left;
             insetGrp.Top = InsetTextBox.Top;
             insetGrp.Name = $"{Drawing.Name}_InsetTextBox_Pos";
+            if (Drawing is ExcelShape rotatedShape && rotatedShape.Rotation != 0)
+            {
+                //The text is rotated with the shape, around the center of the shape.
+                insetGrp.LocalRotation = rotatedShape.Rotation;
+                insetGrp.RotationPoint = new TranformPoint(Bounds.Width / 2 - InsetTextBox.Left, Bounds.Height / 2 - InsetTextBox.Top);
+            }
 
             var marginGroup = new GroupRenderItem(insetGrp);
             marginGroup.Left = MarginTextBox.Left;

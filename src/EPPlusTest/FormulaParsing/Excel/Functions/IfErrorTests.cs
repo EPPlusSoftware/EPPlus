@@ -25,5 +25,18 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
                 Assert.AreEqual("error", sheet1.Cells["C3"].GetValue<string>());
             }
         }
+
+        [TestMethod]
+        public void IfError_OperatorOverflowShouldBeCaught()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "IFERROR(1E+308*10,\"x\")";
+                sheet.Calculate();
+                Assert.AreEqual("x", sheet.Cells["A1"].Value);
+            }
+        }
     }
 }

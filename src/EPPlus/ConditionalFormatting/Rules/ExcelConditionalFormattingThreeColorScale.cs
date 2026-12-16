@@ -161,15 +161,20 @@ namespace OfficeOpenXml.ConditionalFormatting
                 return null;
             }
 
-            EnsureCache();
+            var cache = GetExportCache();
+            if (cache.TotalCount == 0)
+            {
+                return null;
+            }
 
-            var highest = _sortedCache[_sortedCache.Count - 1];
-            var lowest = _sortedCache[0];
+            var average = cache.Sum / cache.TotalCount;
+            var highest = cache.Highest;
+            var lowest = cache.Lowest;
             var realValue = Convert.ToDouble(cellValue);
 
-            if (realValue < _average)
+            if (realValue < average)
             {
-                var denom = _average - lowest;
+                var denom = average - lowest;
                 if (denom == 0) return MiddleValue.ColorSettings.GetColorAsColor();
                 return CalculateNumberedGradient(realValue - lowest, denom,
                     LowValue.ColorSettings.GetColorAsColor(),
@@ -177,9 +182,9 @@ namespace OfficeOpenXml.ConditionalFormatting
             }
             else
             {
-                var denom = highest - _average;
+                var denom = highest - average;
                 if (denom == 0) return MiddleValue.ColorSettings.GetColorAsColor();
-                return CalculateNumberedGradient(realValue - _average, denom,
+                return CalculateNumberedGradient(realValue - average, denom,
                     MiddleValue.ColorSettings.GetColorAsColor(),
                     HighValue.ColorSettings.GetColorAsColor());
             }

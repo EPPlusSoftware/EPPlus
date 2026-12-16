@@ -663,6 +663,12 @@ namespace EPPlusImageRenderer
             //Without a roundedCorners element Excel draws rounded corners (the RoundedCorners property returns false).
             var roundedCorners = Chart.RoundedCorners || (Chart is ExcelChartStandard standardChart && standardChart.HasRoundedCornersElement == false);
             item.Rectangle.RoundedCornerRadius = roundedCorners ? 9 : 0;
+            //The shadow, glow, inner shadow and other effects of the chart area (c:chartSpace/c:spPr/a:effectLst).
+            var effect = Chart.Effect;
+            if (effect != null)
+            {
+                item.Rectangle.Style.SetDrawingPropertiesEffects(Theme, effect);
+            }
             item.AppendRenderItems(RenderItems);
             item.SetMargins(Chart.TextBody);
             ChartArea = item;

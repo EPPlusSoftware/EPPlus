@@ -48,7 +48,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
 
             // VIKTIGT: Behåll tecknen på significance!
             // Använd Math.Floor direkt på kvoten – det rundar alltid mot -∞
-            double quotient = number / significance;
+            // Excel calculates with 15 significant digits, so 4.3/0.1 = 42.99999999999999 is treated as 43.
+            double quotient = MathFunctions.RoundingHelper.RoundToSignificantFig(number / significance, 15);
             double roundedQuotient = Math.Floor(quotient);
 
             result = roundedQuotient * significance;
