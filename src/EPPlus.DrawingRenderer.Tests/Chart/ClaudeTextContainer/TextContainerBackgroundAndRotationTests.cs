@@ -47,11 +47,24 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             return container;
         }
 
+        /// <summary>
+        /// The rotation group: placed at the rotation point, it holds InnerRotation.
+        /// </summary>
         private static BoundingBox GetRotationGroup(TextContainer container)
         {
-            var rotationGroup = (BoundingBox)container.TextBody.Parent.Parent;
-            Assert.AreEqual("Rotation", rotationGroup.Name, "Precondition: the margin group's parent is the rotation group.");
+            var rotationGroup = (BoundingBox)GetBoxGroup(container).Parent;
+            Assert.AreEqual("Rotation", rotationGroup.Name, "Precondition: the box group's parent is the rotation group.");
             return rotationGroup;
+        }
+
+        /// <summary>
+        /// The group that holds the background and the margin group, moved back from the rotation point.
+        /// </summary>
+        private static BoundingBox GetBoxGroup(TextContainer container)
+        {
+            var boxGroup = (BoundingBox)container.TextBody.Parent.Parent;
+            Assert.AreEqual("RotationOffset", boxGroup.Name, "Precondition: the margin group's parent is the rotation offset group.");
+            return boxGroup;
         }
 
         private static Transform GetMarginGroup(TextContainer container)
@@ -91,16 +104,16 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             var rect = container.Rectangle;
-            var rotationGroup = GetRotationGroup(container);
+            var boxGroup = GetBoxGroup(container);
             var marginGroup = GetMarginGroup(container);
 
             container.SetRotationAnchorInner(RotationAnchor.Middle);
             container.InnerRotation = 45;
             LayOutRepeatedly(container);
 
-            Assert.AreSame(rotationGroup, rect.Parent, "The background must not change parent during layout.");
-            Assert.AreEqual(1, rotationGroup.ChildObjects.Count(c => ReferenceEquals(c, rect)), "The background must not be added twice.");
-            Assert.IsTrue(rotationGroup.ChildObjects.IndexOf(rect) < rotationGroup.ChildObjects.IndexOf(marginGroup),
+            Assert.AreSame(boxGroup, rect.Parent, "The background must not change parent during layout.");
+            Assert.AreEqual(1, boxGroup.ChildObjects.Count(c => ReferenceEquals(c, rect)), "The background must not be added twice.");
+            Assert.IsTrue(boxGroup.ChildObjects.IndexOf(rect) < boxGroup.ChildObjects.IndexOf(marginGroup),
                 "The background must come before the margin group (the text), so it is drawn below it.");
         }
 
@@ -117,7 +130,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             var svg = RenderSvg(parent, parent);
 
-            var rotIx = svg.IndexOf("rotate(-45, ", StringComparison.Ordinal);
+            var rotIx = svg.IndexOf("rotate(-45)", StringComparison.Ordinal);
             var rectIx = svg.IndexOf("data-name=\"Textbox_BG\"", StringComparison.Ordinal);
             var textIx = svg.IndexOf("<text", StringComparison.Ordinal);
             Assert.IsTrue(rotIx >= 0, "The rotation group was not rotated. SVG: " + svg);
@@ -183,7 +196,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
-            var helper = (RectRenderItem)GetRotationGroup(container).ChildObjects[0];
+            var helper = (RectRenderItem)GetBoxGroup(container).ChildObjects[0];
             Assert.AreEqual(0d, helper.Style.FillOpacity, "Precondition: the helper fill is invisible before Rectangle is read.");
             Assert.AreNotEqual("Textbox_BG", helper.Name, "Precondition: the helper fill is not named Textbox_BG before Rectangle is read.");
 
@@ -292,9 +305,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
             container.TextBody.Width = 200;
 
-            Assert.AreEqual((3 + 200 + 4) / 2d, rotationGroup.RotationPoint.Left, Delta);
-            Assert.AreEqual(container.BoxCenter.X, rotationGroup.RotationPoint.Left, Delta);
-            Assert.AreEqual(container.BoxCenter.Y, rotationGroup.RotationPoint.Top, Delta);
+            Assert.AreEqual((3 + 200 + 4) / 2d, rotationGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(container.BoxCenter.X, rotationGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(container.BoxCenter.Y, rotationGroup.LocalPosition.Y, Delta);
         }
 
         [TestMethod]
@@ -303,13 +316,13 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             var rotationGroup = GetRotationGroup(container);
-            var defaultPoint = rotationGroup.RotationPoint;
 
             container.SetRotationAnchorInner(RotationAnchor.Middle);
-            Assert.AreEqual(container.BoxCenter.X, rotationGroup.RotationPoint.Left, Delta);
+            Assert.AreEqual(container.BoxCenter.X, rotationGroup.LocalPosition.X, Delta);
 
             container.SetRotationAnchorInner(RotationAnchor.TopLeft);
-            Assert.AreSame(defaultPoint, rotationGroup.RotationPoint, "TopLeft must give the default rotation point back.");
+            Assert.AreEqual(0d, rotationGroup.LocalPosition.X, Delta, "TopLeft must put the rotation point back at the box start.");
+            Assert.AreEqual(0d, rotationGroup.LocalPosition.Y, Delta, "TopLeft must put the rotation point back at the box start.");
         }
 
         [TestMethod]
@@ -326,17 +339,12 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.TextBody.Width = 300;
             var svgAfter = RenderSvg(parent, parent);
 
-            var before = GetRotateArguments(svgBefore, "rotate(45, ");
-            var after = GetRotateArguments(svgAfter, "rotate(45, ");
-            Assert.AreNotEqual(before, after, "The SVG rotation point did not follow the new box width. SVG: " + svgAfter);
-        }
-
-        private static string GetRotateArguments(string svg, string rotate)
-        {
-            var ix = svg.IndexOf(rotate, StringComparison.Ordinal);
-            Assert.IsTrue(ix >= 0, $"'{rotate}' was not found. SVG: " + svg);
-            var end = svg.IndexOf(')', ix);
-            return svg.Substring(ix, end - ix);
+            var before = TextContainerSvgRotation.GetSingle(svgBefore);
+            var after = TextContainerSvgRotation.GetSingle(svgAfter);
+            Assert.AreEqual(45d, after.Angle, Delta);
+            Assert.AreNotEqual(before.PivotX, after.PivotX, 0.5, "The SVG rotation point did not follow the new box width. SVG: " + svgAfter);
+            Assert.AreEqual(TextContainerSvgRotation.ToPixels(container.BoxCenter.X), after.PivotX, 0.01);
+            Assert.AreEqual(-after.PivotX, after.OffsetX, 0.01);
         }
 
         [TestMethod]
@@ -422,8 +430,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.SetRotationAnchorInner(RotationAnchor.Middle);
             var rotationGroup = GetRotationGroup(container);
 
-            Assert.AreEqual(container.BoxWidth / 2, rotationGroup.RotationPoint.Left, Delta);
-            Assert.AreEqual(container.BoxHeight / 2, rotationGroup.RotationPoint.Top, Delta);
+            Assert.AreEqual(container.BoxWidth / 2, rotationGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(container.BoxHeight / 2, rotationGroup.LocalPosition.Y, Delta);
         }
 
         [TestMethod]
@@ -440,8 +448,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.BottomMargin = 8;
             var rotationGroup = GetRotationGroup(container);
 
-            Assert.AreEqual(container.BoxCenter.X, rotationGroup.RotationPoint.Left, Delta);
-            Assert.AreEqual(container.BoxCenter.Y, rotationGroup.RotationPoint.Top, Delta);
+            Assert.AreEqual(container.BoxCenter.X, rotationGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(container.BoxCenter.Y, rotationGroup.LocalPosition.Y, Delta);
         }
 
         [TestMethod]
@@ -450,13 +458,15 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             var rotationGroup = GetRotationGroup(container);
-            var defaultPoint = rotationGroup.RotationPoint;
+            var boxGroup = GetBoxGroup(container);
 
             container.SetRotationAnchorInner(RotationAnchor.Middle);
             container.SetRotationAnchorInner(RotationAnchor.TopLeft);
 
-            Assert.AreEqual(defaultPoint.Left, rotationGroup.RotationPoint.Left, Delta);
-            Assert.AreEqual(defaultPoint.Top, rotationGroup.RotationPoint.Top, Delta);
+            Assert.AreEqual(0d, rotationGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(0d, rotationGroup.LocalPosition.Y, Delta);
+            Assert.AreEqual(0d, boxGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(0d, boxGroup.LocalPosition.Y, Delta);
         }
         #endregion
 
@@ -468,8 +478,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         [DataRow(-90d)]
         public void InnerRotation_TurnsRectangle_ToTheRotatedBoxSize(double rotation)
         {
-            //Only the size is checked: Transform.GetWorldMatrix ignores RotationPoint, so the object model turns
-            //around the item's own origin. The pivot is only applied in the SVG output (see the SVG tests).
+            //The size of the turned box. Where it turns around is checked by the Pivot_* tests.
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             container.Left = 100;
@@ -491,13 +500,16 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var container = CreateTextBox(parent);
             var rect = container.Rectangle;
             var rotationGroup = GetRotationGroup(container);
+            var boxGroup = GetBoxGroup(container);
 
             container.SetRotationAnchorInner(RotationAnchor.Middle);
             container.InnerRotation = 90;
 
-            Assert.AreSame(rotationGroup, rect.Parent, "The background must be in the turned group.");
-            Assert.AreSame(rotationGroup, GetMarginGroup(container).Parent, "The text must be in the same turned group.");
+            Assert.AreSame(boxGroup, rect.Parent, "The background must be in the turned group.");
+            Assert.AreSame(boxGroup, GetMarginGroup(container).Parent, "The text must be in the same turned group.");
+            Assert.AreSame(rotationGroup, boxGroup.Parent);
             Assert.AreEqual(90d, rotationGroup.LocalRotation, Delta);
+            Assert.AreEqual(0d, boxGroup.LocalRotation, Delta, "Only the rotation group turns.");
         }
 
         [TestMethod]
@@ -543,71 +555,43 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
         #endregion
 
-        #region Step 2: the matrices turn around the rotation point
-        //The SVG writes rotate(angle, x, y). The model (GetLocalMatrix/GetWorldMatrix) must turn around the same point,
-        //so global positions and bounds read from the model are where the SVG draws.
+        #region Step 2: the rotation point is a parent Transform
+        //A Transform turns around its own origin. The text box turns around its rotation point because the
+        //rotation group is placed at that point and the box group under it is moved back by the same amount.
 
-        private static Graphics.Geometry.Vector2 RotateAround(double x, double y, double cx, double cy, double degrees)
+        [TestMethod]
+        public void Pivot_MiddleAnchor_RotationGroupIsOnTheBoxCentre()
         {
-            var r = degrees * System.Math.PI / 180d;
-            var dx = x - cx;
-            var dy = y - cy;
-            return new Graphics.Geometry.Vector2(cx + dx * System.Math.Cos(r) - dy * System.Math.Sin(r), cy + dx * System.Math.Sin(r) + dy * System.Math.Cos(r));
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+
+            container.SetRotationAnchorInner(RotationAnchor.Middle);
+
+            var rotationGroup = GetRotationGroup(container);
+            var boxGroup = GetBoxGroup(container);
+            Assert.AreEqual(container.BoxCenter.X, rotationGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(container.BoxCenter.Y, rotationGroup.LocalPosition.Y, Delta);
+            Assert.AreEqual(-container.BoxCenter.X, boxGroup.LocalPosition.X, Delta);
+            Assert.AreEqual(-container.BoxCenter.Y, boxGroup.LocalPosition.Y, Delta);
         }
 
         [TestMethod]
-        public void Pivot_WorldMatrix_TurnsAroundRotationPoint()
+        public void Pivot_Unrotated_BoxIsWhereItIsWithTheTopLeftAnchor()
         {
             var parent = CreateParent();
-            var group = new GroupRenderItem(parent);
-            group.Left = 100;
-            group.Top = 50;
-            group.RotationPoint = new TranformPoint(20, 10);
-            group.LocalRotation = 90;
-            var child = new RectRenderItem(group);
-            child.Left = 30;
-            child.Top = 10;
+            var topLeft = CreateTextBox(parent);
+            topLeft.Left = 100;
+            topLeft.Top = 40;
+            var middle = CreateTextBox(parent);
+            middle.Left = 100;
+            middle.Top = 40;
 
-            //SVG: translate(100,50) rotate(90, 20, 10)
-            var expected = RotateAround(30, 10, 20, 10, 90);
-            Assert.AreEqual(100 + expected.X, child.Position.X, Delta);
-            Assert.AreEqual(50 + expected.Y, child.Position.Y, Delta);
+            middle.SetRotationAnchorInner(RotationAnchor.Middle);
 
-            //The pivot itself does not move.
-            var pivot = group.TransformPointToWorld(new Graphics.Geometry.Vector2(20, 10));
-            Assert.AreEqual(120, pivot.X, Delta);
-            Assert.AreEqual(60, pivot.Y, Delta);
-        }
-
-        [TestMethod]
-        public void Pivot_DefaultRotationPoint_TurnsAroundOrigin()
-        {
-            var parent = CreateParent();
-            var group = new GroupRenderItem(parent);
-            group.Left = 100;
-            group.LocalRotation = 90;
-            var child = new RectRenderItem(group);
-            child.Left = 10;
-
-            Assert.AreEqual(100, child.Position.X, Delta);
-            Assert.AreEqual(10, child.Position.Y, Delta);
-        }
-
-        [TestMethod]
-        public void Pivot_TransformPointToLocal_UndoesTransformPointToWorld()
-        {
-            var parent = CreateParent();
-            var group = new GroupRenderItem(parent);
-            group.Left = 40;
-            group.Top = 70;
-            group.RotationPoint = new TranformPoint(15, 25);
-            group.LocalRotation = -35;
-
-            var local = new Graphics.Geometry.Vector2(7, 3);
-            var back = group.TransformPointToLocal(group.TransformPointToWorld(local));
-
-            Assert.AreEqual(local.X, back.X, Delta);
-            Assert.AreEqual(local.Y, back.Y, Delta);
+            Assert.AreEqual(topLeft.Rectangle.Position.X, middle.Rectangle.Position.X, Delta);
+            Assert.AreEqual(topLeft.Rectangle.Position.Y, middle.Rectangle.Position.Y, Delta);
+            Assert.AreEqual(topLeft.TextBody.Position.X, middle.TextBody.Position.X, Delta);
+            Assert.AreEqual(topLeft.TextBody.Position.Y, middle.TextBody.Position.Y, Delta);
         }
 
         [TestMethod]
@@ -615,16 +599,50 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
+            container.Left = 100;
+            container.Top = 40;
             container.SetRotationAnchorInner(RotationAnchor.Middle);
-            var rotationGroup = GetRotationGroup(container);
+            var boxGroup = GetBoxGroup(container);
             var centre = container.BoxCenter;
-            var before = rotationGroup.TransformPointToWorld(centre);
+            var before = boxGroup.TransformPointToWorld(centre);
 
             container.InnerRotation = 60;
 
-            var after = rotationGroup.TransformPointToWorld(centre);
+            var after = boxGroup.TransformPointToWorld(centre);
             Assert.AreEqual(before.X, after.X, Delta);
             Assert.AreEqual(before.Y, after.Y, Delta);
+            Assert.AreEqual(GetRotationGroup(container).Position.X, after.X, Delta, "The rotation group is the rotation point.");
+            Assert.AreEqual(GetRotationGroup(container).Position.Y, after.Y, Delta, "The rotation group is the rotation point.");
+        }
+
+        [TestMethod]
+        public void Pivot_TopLeftAnchor_BoxStartStaysPutInTheModel()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.Left = 100;
+            container.Top = 40;
+            var start = container.Rectangle.Position;
+
+            container.InnerRotation = 60;
+
+            Assert.AreEqual(start.X, container.Rectangle.Position.X, Delta);
+            Assert.AreEqual(start.Y, container.Rectangle.Position.Y, Delta);
+        }
+
+        [TestMethod]
+        public void Pivot_RotationPointFollowsTheBoxWhileRotated()
+        {
+            var parent = CreateParent();
+            var container = CreateFixedWidthTextBox(parent);
+            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotation = 30;
+
+            container.TextBody.Width = 150;
+
+            var centreInWorld = GetBoxGroup(container).TransformPointToWorld(container.BoxCenter);
+            Assert.AreEqual(GetRotationGroup(container).Position.X, centreInWorld.X, Delta);
+            Assert.AreEqual(GetRotationGroup(container).Position.Y, centreInWorld.Y, Delta);
         }
 
         private static RectRenderItem GetBackgroundBounds(TextContainer container)

@@ -9,8 +9,9 @@ using System.Text.RegularExpressions;
 namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 {
     /// <summary>
-    /// Compares the SVG of a set of charts with baseline files saved before Transform.GetLocalMatrix
-    /// started to use RotationPoint (step 2 of the TextContainer refactor).
+    /// Compares the SVG of a set of charts with baseline files, saved before step 2 of the TextContainer refactor
+    /// (live layout, the text box rotation point as a parent Transform). Baselines that changed in step 2 were checked
+    /// to place every element at the same position and then replaced.
     /// The charts cover every place that sets a rotation point: text boxes (titles, axis titles, rotated
     /// axis labels, rotated data labels, trendline labels), rotated and exploded pie charts, and the
     /// counter-rotated data labels inside them. (Doughnut charts cannot be rendered to SVG.)

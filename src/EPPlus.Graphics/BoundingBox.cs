@@ -155,20 +155,6 @@ namespace EPPlus.Graphics
 
         //public Coordinate Scale = null;
 
-        /// <summary>
-        /// The explicit <see cref="RotationPoint"/>, the same point the SVG output rotates around.
-        /// The default rotation point (<see cref="TranslationOffset"/>) means the item's origin.
-        /// </summary>
-        protected override Vector2? GetRotationPivot()
-        {
-            var point = RotationPoint;
-            if (point == null || ReferenceEquals(point, TranslationOffset))
-            {
-                return null;
-            }
-            return new Vector2(point.Left, point.Top);
-        }
-
         public void SetRotationPointToCenterOfGroup(double rotation = double.NaN)
         {
             RotationPoint = new Graphics.TranformPoint(Width / 2, Height / 2);

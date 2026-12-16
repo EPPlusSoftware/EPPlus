@@ -309,28 +309,10 @@ namespace EPPlus.Graphics
             return point * GetWorldMatrix();
         }
 
-        /// <summary>
-        /// The point <see cref="LocalRotation"/> turns the item around, in the item's own coordinates (before its translation),
-        /// or null to turn it around its origin.
-        /// </summary>
-        protected virtual Vector2? GetRotationPivot()
-        {
-            return null;
-        }
-
         public Matrix3x3 GetLocalMatrix()
         {
             var scale = Matrix3x3.Scaling(LocalScale.X, LocalScale.Y);
             var rotation = Matrix3x3.Rotation(LocalRotation);
-            if (LocalRotation != 0)
-            {
-                //Turn around the pivot, as the SVG transform rotate(angle, x, y) does: move the pivot to the origin, rotate, move it back.
-                var pivot = GetRotationPivot();
-                if (pivot.HasValue)
-                {
-                    rotation = Matrix3x3.Translation(-pivot.Value.X, -pivot.Value.Y) * rotation * Matrix3x3.Translation(pivot.Value.X, pivot.Value.Y);
-                }
-            }
             var translation = Matrix3x3.Translation(LocalPosition.X, LocalPosition.Y);
             return scale * rotation * translation;
         }

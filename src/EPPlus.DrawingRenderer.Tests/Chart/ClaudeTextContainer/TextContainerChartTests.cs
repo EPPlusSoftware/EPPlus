@@ -114,8 +114,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
                 var textBox = renderer.Title.TextBox;
 
                 Assert.IsNotNull(textBox);
-                var rotationGroup = textBox.TextBody.Parent.Parent;
-                Assert.AreSame(textBox.Rectangle, rotationGroup.ChildObjects[0], "The title background must be drawn below the text.");
+                var boxGroup = textBox.TextBody.Parent.Parent;
+                Assert.AreSame(textBox.Rectangle, boxGroup.ChildObjects[0], "The title background must be drawn below the text.");
                 StringAssert.Contains(textBox.Rectangle.Style.FillColor.ToLowerInvariant(), "ffff00");
                 Assert.AreEqual(textBox.BoxWidth, textBox.Rectangle.Width, Delta);
                 Assert.AreEqual(textBox.BoxHeight, textBox.Rectangle.Height, Delta);
@@ -320,9 +320,16 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
                 var svg = chart.ToSvg();
 
-                //The data label text box is rotated with InnerRotation around the box centre (SetRotationAnchorInner(Middle)).
-                Assert.IsTrue(svg.Contains("rotate(-45, ") || svg.Contains("rotate(45, "),
-                    "Rotated data labels should be rotated around an explicit rotation point. SVG: " + svg);
+                //The data label text box is rotated with InnerRotation around the box centre (SetRotationAnchorInner(Middle)):
+                //the rotation group sits on the centre and the box is moved back from it.
+                var rotations = TextContainerSvgRotation.GetAll(svg).Where(r => r.Angle != 0).ToList();
+                Assert.IsTrue(rotations.Count >= 4, "Expected a rotated text box per data label. SVG: " + svg);
+                foreach (var rotation in rotations)
+                {
+                    Assert.AreEqual(45d, System.Math.Abs(rotation.Angle), 0.0001);
+                    Assert.AreEqual(-rotation.PivotX, rotation.OffsetX, 0.01, "The box must be moved back from its rotation point. SVG: " + svg);
+                    Assert.AreEqual(-rotation.PivotY, rotation.OffsetY, 0.01, "The box must be moved back from its rotation point. SVG: " + svg);
+                }
             }
         }
 
@@ -374,8 +381,13 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
                 var svg = chart.ToSvg();
 
-                Assert.IsFalse(svg.Contains("rotate(-45)") || svg.Contains("rotate(45)"),
-                    "A data label is rotated around its top-left corner instead of its centre. SVG: " + svg);
+                var rotations = TextContainerSvgRotation.GetAll(svg).Where(r => r.Angle != 0).ToList();
+                Assert.IsTrue(rotations.Count >= 4, "Expected a rotated text box per data label. SVG: " + svg);
+                foreach (var rotation in rotations)
+                {
+                    Assert.IsTrue(rotation.PivotX > 1 && rotation.PivotY > 1,
+                        "A data label is rotated around its top-left corner instead of its centre. SVG: " + svg);
+                }
             }
         }
         #endregion

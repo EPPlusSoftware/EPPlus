@@ -251,6 +251,15 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             DatalabelsGroup.Left = ChartRenderer.Plotarea.Group.Left;
             DatalabelsGroup.Top = ChartRenderer.Plotarea.Group.Top;
 
+            if (double.IsNaN(rotation) == false)
+            {
+                if (rotationPoint != null)
+                {
+                    DatalabelsGroup.RotationPoint = rotationPoint;
+                }
+                DatalabelsGroup.Rotation = rotation;
+            }
+
             if (_dlbl.Fill.IsEmpty == false)
             {
                 Rectangle.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _dlbl.Fill, null);
@@ -265,18 +274,6 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 }
 
                 dataLabels[i].PrepareForRenderAndAddToParent(DatalabelsGroup);
-            }
-
-            //Rotate the group after the labels are added. AddChild keeps a child's world position, so adding them to an
-            //already rotated group would move them back to where they were before the rotation. The labels are placed
-            //in the unrotated plot area and must turn with the group (around the pie centre, see PieChartTypeDrawer).
-            if (double.IsNaN(rotation) == false)
-            {
-                if (rotationPoint != null)
-                {
-                    DatalabelsGroup.RotationPoint = rotationPoint;
-                }
-                DatalabelsGroup.Rotation = rotation;
             }
 
             //With semi-final positions check if any of the BestFit ones overlap
