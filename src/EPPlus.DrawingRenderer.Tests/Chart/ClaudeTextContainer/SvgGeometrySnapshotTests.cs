@@ -1,3 +1,4 @@
+using EPPlus.Fonts.OpenType;
 using OfficeOpenXml;
 using System;
 using System.Runtime.CompilerServices;
@@ -13,11 +14,11 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
     /// To accept a new output on purpose, run the tests with the environment variable EPPLUS_UPDATE_SNAPSHOTS=1:
     /// every snapshot that differs is rewritten and its test is reported as inconclusive. Review the change in the diff.
     /// A missing snapshot is written from the current output in the same way.
-    /// The charts use the default chart fonts of this machine, so the snapshots are only valid on a machine
-    /// with the same fonts installed.
+    /// Text is measured only with the fonts in TestFonts and the theme font is Roboto (see <see cref="RenderSvg"/>),
+    /// so the snapshots do not depend on the fonts installed on the machine.
     /// </summary>
     [TestClass]
-    public class SvgGeometrySnapshotTests : TestBase
+    public class SvgGeometrySnapshotTests : FontTestBase
     {
         internal const string UpdateVariable = "EPPLUS_UPDATE_SNAPSHOTS";
         const string SnapshotFolderName = "SvgSnapshots";
@@ -105,11 +106,64 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             Assert.AreEqual(firstSliceAngle, startAngle, 0.1);
         }
 
+        [TestMethod]
+        [DataRow("ColumnTitles")]
+        [DataRow("ColumnRotatedTitle")]
+        [DataRow("ColumnAxisLabelsMinus45")]
+        [DataRow("ColumnAxisLabels90")]
+        [DataRow("ColumnAxisLabelsFilled")]
+        [DataRow("ColumnDataLabels")]
+        [DataRow("ColumnDataLabelsRotatedFilled")]
+        [DataRow("ColumnDataLabelsRotated90")]
+        [DataRow("BarDataLabelsRotated")]
+        [DataRow("LineTrendline")]
+        [DataRow("PieLabels")]
+        [DataRow("PieRotatedLabels")]
+        [DataRow("PieRotatedLabelsRotatedText")]
+        [DataRow("PieRotatedExploded")]
+        [DataRow("ShapeRotatedText")]
+        [DataRow("ShapeRotatedArrowText")]
+        [DataRow("BarCategoryLabelsMinus45")]
+        [DataRow("ColumnValueLabels30")]
+        [DataRow("PieLeaderLines")]
+        [DataRow("PieRotatedLeaderLines")]
+        public void Snapshots_MeasureTextOnlyWithTheTestFont(string scenario)
+        {
+            //A font that bypasses the theme would be measured with a fallback and say nothing about the theme font.
+            //The licence notice keeps its own font (Calibri); the engine can only fall back within TestFonts, so it
+            //is measured the same on every machine too.
+            var geometry = SvgGeometrySnapshot.Create(RenderSvg(scenario));
+            var textLines = geometry.Split('\n').Where(l => l.StartsWith("text ") && l.Contains("Created with EPPlus") == false).ToList();
+            Assert.IsTrue(textLines.Count > 0, "The drawing has no text");
+            foreach (var line in textLines)
+            {
+                Assert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(line, "family='?Roboto"), line);
+            }
+        }
+
         internal static string RenderSvg(string scenario)
         {
             ExcelPackage.License.SetNonCommercialOrganization("EPPlus Project");
             using (var p = new ExcelPackage())
             {
+                //Only the fonts in TestFonts, so what is measured is the same on every machine.
+                //A new engine per package, as SvgExportTestBase does: disposing a RenderContext disposes its engine,
+                //so the shared TestFolderEngine must not be handed to a package.
+                p.Workbook.UseFontEngine(new OpenTypeFontEngine(cfg =>
+                {
+                    cfg.FontDirectories.Add(FontFolder);
+                    cfg.SearchSystemDirectories = false;
+                }));
+
+                //Charts and shapes take their text font from the theme (Aptos Narrow by default), which is not in TestFonts.
+                if (p.Workbook.ThemeManager.CurrentTheme == null)
+                {
+                    p.Workbook.ThemeManager.CreateDefaultTheme();
+                }
+                var fonts = p.Workbook.ThemeManager.CurrentTheme.FontScheme;
+                fonts.MinorFont.SetLatinFont("Roboto");
+                fonts.MajorFont.SetLatinFont("Roboto");
+
                 var ws = p.Workbook.Worksheets.Add("Sheet1");
                 ChartScenarios.FillData(ws);
                 var drawing = ChartScenarios.CreateDrawing(ws, scenario);

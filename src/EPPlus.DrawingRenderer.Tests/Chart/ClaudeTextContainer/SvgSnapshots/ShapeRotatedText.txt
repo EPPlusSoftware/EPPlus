@@ -3,7 +3,7 @@
 # To accept a new output on purpose, run the tests with the environment variable EPPLUS_UPDATE_SNAPSHOTS=1.
 # Text after a tab and # is a label and is not compared.
 canvas width=251 height=203 viewBox=(-5.21,-46.42,251,203)
-path M(34.41,-36.75) A[18.33,18.33,30,0,1](59.45,-43.46) L(235.55,58.2) A[18.33,18.33,30,0,1](242.26,83.25) L(205.59,146.75) A[18.33,18.33,30,0,1](180.55,153.46) L(4.45,51.8) A[18.33,18.33,30,0,1](-2.26,26.75) Z fill=#156082	# ShapeGroup
-path M(34.41,-36.75) A[18.33,18.33,30,0,1](59.45,-43.46) L(235.55,58.2) A[18.33,18.33,30,0,1](242.26,83.25) L(205.59,146.75) A[18.33,18.33,30,0,1](180.55,153.46) L(4.45,51.8) A[18.33,18.33,30,0,1](-2.26,26.75) Z stroke=#042433/1	# ShapeGroup
-text "Rotated shape with some text" at (25.43,8.74) size=14.67 family='Aptos Narrow','Carlito','Liberation Sans Narrow','Arial Narrow','Carlito','Liberation Sans','Arial',sans-serif weight=normal length=171.18 rot=30 fill=#ffffff	# TextRun
-text "Created with EPPlus under a non-commercial license. Purchase a commercial license at epplussoftware.com to remove this notice." at (4,104.9) size=4.39 family=Calibri,Carlito,'Liberation Sans',Arial,sans-serif weight=normal length=232 fill=#808080	# 
+path M(34.41,-36.75) A[18.33,18.33,30,0,1](59.45,-43.46) L(235.55,58.2) A[18.33,18.33,30,0,1](242.26,83.25) L(205.59,146.75) A[18.33,18.33,30,0,1](180.55,153.46) L(4.45,51.8) A[18.33,18.33,30,0,1](-2.26,26.75) Z fill=#156082	# ShapeRotationOffset
+path M(34.41,-36.75) A[18.33,18.33,30,0,1](59.45,-43.46) L(235.55,58.2) A[18.33,18.33,30,0,1](242.26,83.25) L(205.59,146.75) A[18.33,18.33,30,0,1](180.55,153.46) L(4.45,51.8) A[18.33,18.33,30,0,1](-2.26,26.75) Z stroke=#042433/1	# ShapeRotationOffset
+text "Rotated shape with some text" at (25.27,9.01) size=14.67 family='Roboto','Roboto',sans-serif weight=normal length=193.76 rot=30 fill=#ffffff	# TextRun
+text "Created with EPPlus under a non-commercial license. Purchase a commercial license at epplussoftware.com to remove this notice." at (4,104.9) size=4.41 family=Calibri,Carlito,'Liberation Sans',Arial,sans-serif weight=normal length=232 fill=#808080	# 

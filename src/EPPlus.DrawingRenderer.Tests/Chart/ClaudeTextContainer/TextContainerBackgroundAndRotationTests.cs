@@ -210,6 +210,35 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         [TestMethod]
+        public void HasBackground_SetAfterStyling_KeepsTheStyle()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.Rectangle.Style.FillColor = "#ff0000";
+            container.Rectangle.Style.FillOpacity = 0.5;
+
+            container.HasBackground = true;
+
+            Assert.AreEqual("Textbox_BG", container.Rectangle.Name);
+            Assert.AreEqual("#ff0000", container.Rectangle.Style.FillColor);
+            Assert.AreEqual(0.5, container.Rectangle.Style.FillOpacity);
+        }
+
+        [TestMethod]
+        public void HasBackground_SetAfterAColourOnly_KeepsTheColour_AndMakesItVisible()
+        {
+            var parent = CreateParent();
+            var container = CreateTextBox(parent);
+            container.Rectangle.Style.FillColor = "#00ff00";
+
+            container.HasBackground = true;
+
+            Assert.AreEqual("#00ff00", container.Rectangle.Style.FillColor);
+            Assert.AreEqual(new RenderItemStyle().FillOpacity, container.Rectangle.Style.FillOpacity,
+                "The helper's opacity 0 would hide the colour.");
+        }
+
+        [TestMethod]
         public void Rectangle_LaterReads_KeepTheCallersStyle()
         {
             var parent = CreateParent();

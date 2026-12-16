@@ -263,8 +263,8 @@ namespace EPPlusImageRenderer.Svg
                 var p = _title.DefaultTextBody.Paragraphs.FirstOrDefault();                
                 if(p==null)
                 {
-                    //Default font size for an item within a drawing is 10pt if unspecified
-                    var rtItem = new RichTextFormatSimple(_titleText, "Aptos Narrow", 10f);
+                    //Default font size for an item within a drawing is 10pt if unspecified. The font is the theme's minor (body) font.
+                    var rtItem = new RichTextFormatSimple(_titleText, ChartRenderer.Theme.GetFontByCode("+mn-lt"), 10f);
                     rtItem.Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold;
                     rtItem.Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size;
                     rtItem.FontColor = Color.Black;

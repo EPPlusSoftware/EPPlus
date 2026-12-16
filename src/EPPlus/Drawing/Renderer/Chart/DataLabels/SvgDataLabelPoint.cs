@@ -344,8 +344,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 if (defaultParagraph == null)
                 {
-                    //Default font size for an item within a drawing is 10pt if unspecified
-                    var rtItem = new RichTextFormatSimple(finalString, "Aptos Narrow", 10f);
+                    //Default font size for an item within a drawing is 10pt if unspecified. The font is the theme's minor (body) font.
+                    var rtItem = new RichTextFormatSimple(finalString, ChartRenderer.Theme.GetFontByCode("+mn-lt"), 10f);
                     TypeConverter converter = TypeDescriptor.GetConverter(typeof(Color));
                     rtItem.FontColor = (Color)converter.ConvertFromString(txtBox.TextBody.Style.FillColor);
                     //rtItem.FontColor = Color.Black;
