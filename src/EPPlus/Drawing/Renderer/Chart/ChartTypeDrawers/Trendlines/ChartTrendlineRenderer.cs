@@ -192,7 +192,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
             if (width > 0 && height > 0)
             {
-                DataLabel = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, ChartRenderer.ChartArea.Rectangle, DefaultFonts2007Style.DataLabels, x, y, width, height);
+                DataLabel = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, ChartRenderer.ChartArea.Rectangle, DefaultFonts2007Style.DataLabels, x, y, double.NaN, double.NaN);
                 DataLabel.Name = "Textbox_Group";
                 DataLabel.TextBody.AutoSize = false;
             }

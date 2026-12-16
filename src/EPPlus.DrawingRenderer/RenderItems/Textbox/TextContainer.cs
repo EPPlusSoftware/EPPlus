@@ -4,7 +4,7 @@ using EPPlus.Graphics;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.DrawingRenderer.Utils;
 using EPPlus.Export.ImageRenderer.RenderItems.SvgItem;
-using System.ComponentModel;
+using Vector2 = EPPlus.Graphics.Geometry.Vector2;
 
 namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 {
@@ -17,8 +17,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
     public class TextContainer : GroupRenderItem
     {
         RenderContext? _renderContext = null;
-
-        private RotationAnchor _rotationAnchor = RotationAnchor.TopLeft;
 
         public TextContainer(BoundingBox parent, RenderContext context) : base(parent)
         {
@@ -36,12 +34,15 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         protected RenderTextBody _textBody;
 
-        public virtual RenderTextBody TextBody
+        /// <summary>
+        /// The text. Any text body can be set; it is moved into the margin group, so the margins place it.
+        /// </summary>
+        public RenderTextBody TextBody
         {
             get { return _textBody; }
             set
             {
-                _textBody = (SvgTextBodyRenderItem)value;
+                _textBody = value;
                 //Margins should affect the text body's global position in real-time.
                 //A no-op when the body was already created inside the margin group.
                 if (_textBody != null)
@@ -65,20 +66,24 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         //Nothing below needs a layout call after it changes: every size, position and rotation point
         //that depends on it is computed when it is read (see the "Live parts" region).
 
-        public virtual double LeftMargin
-        {
-            get { return _marginGroup.Left; }
-            set { _marginGroup.Left = value; }
-        }
+        /// <summary>
+        /// The space between the left edge of the box and the text. The margin group, and so the text, follows it.
+        /// </summary>
+        public double LeftMargin { get; set; }
 
-        public double TopMargin
-        {
-            get { return _marginGroup.Top; }
-            set { _marginGroup.Top = value; }
-        }
+        /// <summary>
+        /// The space between the top edge of the box and the text. The margin group, and so the text, follows it.
+        /// </summary>
+        public double TopMargin { get; set; }
 
+        /// <summary>
+        /// The space between the text and the right edge of the box. Only the box size uses it.
+        /// </summary>
         public double RightMargin { get; set; }
 
+        /// <summary>
+        /// The space between the text and the bottom edge of the box. Only the box size uses it.
+        /// </summary>
         public double BottomMargin { get; set; }
 
         public virtual double InnerRotation
@@ -146,13 +151,13 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             //Rotation and InnerRotation, and its local Left/Top/Right/Bottom are those of the box.
             //BoxWidth/BoxHeight read the margins from the margin group, which is created next.
             marginGroupFill = new LiveRect(_pivotOffsetGroup, null,
-                () => _marginGroup == null ? Graphics.Geometry.Vector2.Zero : new Graphics.Geometry.Vector2(BoxWidth, BoxHeight));
+                () => _marginGroup == null ? Vector2.Zero : new Vector2(BoxWidth, BoxHeight));
             marginGroupFill.Style.FillColor = "blue";
             marginGroupFill.Style.FillOpacity = 0d;
             marginGroupFill.Name = "MarginGroupFill";
 
-            //The left and top margins are its position.
-            _marginGroup = new GroupRenderItem(_pivotOffsetGroup);
+            //Placed at the left and top margins, read when its position is read.
+            _marginGroup = new LiveGroup(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
             _marginGroup.Name = "MarginGroup";
 
             if (_renderContext == null)
@@ -169,13 +174,13 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// The point InnerRotation turns the box around, relative to where the box starts:
         /// <see cref="BoxCenter"/> with <see cref="RotationAnchor.Middle"/>, 0,0 with <see cref="RotationAnchor.TopLeft"/>.
         /// </summary>
-        Graphics.Geometry.Vector2 GetRotationPivot()
+        Vector2 GetRotationPivot()
         {
-            if (_rotationAnchor == RotationAnchor.Middle && _marginGroup != null)
+            if (InnerRotationAnchor == RotationAnchor.Middle && _marginGroup != null)
             {
                 return BoxCenter;
             }
-            return Graphics.Geometry.Vector2.Zero;
+            return Vector2.Zero;
         }
 
         /// <summary>
@@ -190,10 +195,10 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
             var toInnerGroup = marginGroupFill.GetLocalMatrix() * _pivotOffsetGroup.GetLocalMatrix() * _rotationGroup.GetLocalMatrix();
             var size = marginGroupFill.Size;
-            var p0 = new Graphics.Geometry.Vector2(0, 0) * toInnerGroup;
-            var p1 = new Graphics.Geometry.Vector2(size.X, 0) * toInnerGroup;
-            var p2 = new Graphics.Geometry.Vector2(0, size.Y) * toInnerGroup;
-            var p3 = new Graphics.Geometry.Vector2(size.X, size.Y) * toInnerGroup;
+            var p0 = new Vector2(0, 0) * toInnerGroup;
+            var p1 = new Vector2(size.X, 0) * toInnerGroup;
+            var p2 = new Vector2(0, size.Y) * toInnerGroup;
+            var p3 = new Vector2(size.X, size.Y) * toInnerGroup;
             return new Rect(
                 Math.Min(Math.Min(p0.X, p1.X), Math.Min(p2.X, p3.X)),
                 Math.Min(Math.Min(p0.Y, p1.Y), Math.Min(p2.Y, p3.Y)),
@@ -201,26 +206,26 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
                 Math.Max(Math.Max(p0.Y, p1.Y), Math.Max(p2.Y, p3.Y)));
         }
 
-        Graphics.Geometry.Vector2 GetBoundsPosition()
+        Vector2 GetBoundsPosition()
         {
             var bounds = GetBoundsInInnerGroup();
-            return new Graphics.Geometry.Vector2(bounds.Left, bounds.Top);
+            return new Vector2(bounds.Left, bounds.Top);
         }
 
-        Graphics.Geometry.Vector2 GetBoundsSize()
+        Vector2 GetBoundsSize()
         {
             var bounds = GetBoundsInInnerGroup();
-            return new Graphics.Geometry.Vector2(bounds.Width, bounds.Height);
+            return new Vector2(bounds.Width, bounds.Height);
         }
 
         /// <summary>
         /// The size of the unrotated text box, <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, computed when read so it is never stale.
         /// A value set is stored but not used once the margin group exists.
         /// </summary>
-        public override Graphics.Geometry.Vector2 Size
+        public override Vector2 Size
         {
             //The margin group is null while the base constructor and Init run.
-            get { return _marginGroup == null ? base.Size : new Graphics.Geometry.Vector2(BoxWidth, BoxHeight); }
+            get { return _marginGroup == null ? base.Size : new Vector2(BoxWidth, BoxHeight); }
             set { base.Size = value; }
         }
 
@@ -262,15 +267,12 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
 
         /// <summary>
-        /// Sets the point <see cref="InnerRotation"/> turns the text box (text and <see cref="Rectangle"/>) around.
-        /// <see cref="RotationAnchor.Middle"/> is the centre of the box, <see cref="BoxCenter"/>.
+        /// The point <see cref="InnerRotation"/> turns the text box (text and <see cref="Rectangle"/>) around.
+        /// <see cref="RotationAnchor.Middle"/> is the centre of the box, <see cref="BoxCenter"/>; <see cref="RotationAnchor.TopLeft"/> (the default) is where the box starts.
         /// <see cref="Transform.Rotation"/> (the whole container) always turns around the container's top-left corner.
+        /// The pivot and offset groups read it every time their position is read, so it can be changed at any time.
         /// </summary>
-        public void SetRotationAnchorInner(RotationAnchor anchor)
-        {
-            //The pivot and offset groups read the anchor every time their position is read, so nothing else is stored.
-            _rotationAnchor = anchor;
-        }
+        public RotationAnchor InnerRotationAnchor { get; set; } = RotationAnchor.TopLeft;
 
         public void AlignLeftWithXPos()
         {
@@ -281,59 +283,29 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             if (positionX > bounds.Left)
             {
                 var dist = positionX - bounds.Left;
-                _innerGroup.Position = new Graphics.Geometry.Vector2(positionX + dist, _innerGroup.Position.Y);
+                _innerGroup.Position = new Vector2(positionX + dist, _innerGroup.Position.Y);
             }
             else
             {
                 var dist = bounds.Left - positionX;
-                _innerGroup.Position = new Graphics.Geometry.Vector2(positionX - dist, _innerGroup.Position.Y);
+                _innerGroup.Position = new Vector2(positionX - dist, _innerGroup.Position.Y);
             }
         }
 
         public void AlignTopWithYPos()
         {
             Rect bounds = bgFillRect.GetGlobalBoundingbox();
-            //if (_rotationAnchor == RotationAnchor.Middle)
-            //{
-            //    var rotPointInternal = new TranformPoint(marginGroupFill.RotationPoint.Left + marginGroupFill.Position.X, marginGroupFill.RotationPoint.Top + marginGroupFill.Position.Y);
-            //    rotPointInternal.LocalRotation = _rotationGroup.LocalRotation;
-            //    marginGroupFill.Parent = rotPointInternal;
-            //    bounds = marginGroupFill.GetGlobalBoundingbox();
-            //    marginGroupFill.Parent = _marginGroup;
-            //}
-            //else
-            //{
-            //    bounds = marginGroupFill.GetGlobalBoundingbox();
-            //}
-
             var positionY = _innerGroup.Position.Y;
 
             if(positionY > bounds.Top)
             {
                 var dist = positionY - bounds.Top;
-                _innerGroup.Position = new Graphics.Geometry.Vector2(_innerGroup.Position.X, positionY + dist);
+                _innerGroup.Position = new Vector2(_innerGroup.Position.X, positionY + dist);
             }
             else
             {
                 var dist = bounds.Top - positionY;
-                _innerGroup.Position = new Graphics.Geometry.Vector2(_innerGroup.Position.X, positionY - dist);
-            }
-        }
-
-        public void AlignBottomWithYPos()
-        {
-            var bounds = marginGroupFill.GetGlobalBoundingbox();
-            var positionY = Position.Y;
-
-            if (positionY > bounds.Bottom)
-            {
-                var dist = positionY - bounds.Bottom;
-                _innerGroup.Position = new Graphics.Geometry.Vector2(_innerGroup.Position.X, _innerGroup.Position.Y + dist);
-            }
-            else
-            {
-                var dist = bounds.Bottom - positionY;
-                _innerGroup.Position = new Graphics.Geometry.Vector2(_innerGroup.Position.X, _innerGroup.Position.Y - dist);
+                _innerGroup.Position = new Vector2(_innerGroup.Position.X, positionY - dist);
             }
         }
 
@@ -343,9 +315,7 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         #region Text box layout
-        //These members carry over the behaviour of the removed RenderTextbox class.
-        //Nothing here is used unless a caller asks for it, so containers that do not
-        //use them (e.g. axis labels) render exactly as before.
+        //The text box: its background rectangle and its unrotated size.
 
         bool _rectangleInUse = false;
 
@@ -388,13 +358,13 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         /// <summary>
         /// The centre of the unrotated text box, relative to where the box starts.
-        /// It is the rotation point used by <see cref="SetRotationAnchorInner(RotationAnchor)"/> with <see cref="RotationAnchor.Middle"/>.
+        /// It is the rotation point used by <see cref="InnerRotationAnchor"/> with <see cref="RotationAnchor.Middle"/>.
         /// </summary>
-        public Graphics.Geometry.Vector2 BoxCenter
+        public Vector2 BoxCenter
         {
             get
             {
-                return new Graphics.Geometry.Vector2(BoxWidth / 2d, BoxHeight / 2d);
+                return new Vector2(BoxWidth / 2d, BoxHeight / 2d);
             }
         }
 
@@ -451,23 +421,23 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// </summary>
         sealed class LiveRect : RectRenderItem
         {
-            readonly Func<Graphics.Geometry.Vector2> _positionOffset;
-            readonly Func<Graphics.Geometry.Vector2> _size;
+            readonly Func<Vector2> _positionOffset;
+            readonly Func<Vector2> _size;
 
-            public LiveRect(Transform parent, Func<Graphics.Geometry.Vector2> positionOffset, Func<Graphics.Geometry.Vector2> size) : base(parent)
+            public LiveRect(Transform parent, Func<Vector2> positionOffset, Func<Vector2> size) : base(parent)
             {
                 _positionOffset = positionOffset;
                 _size = size;
             }
 
-            public override Graphics.Geometry.Vector2 LocalPosition
+            public override Vector2 LocalPosition
             {
                 //The functions are null while the base constructor runs.
                 get { return _positionOffset == null ? base.LocalPosition : base.LocalPosition + _positionOffset(); }
                 set { base.LocalPosition = _positionOffset == null ? value : value - _positionOffset(); }
             }
 
-            public override Graphics.Geometry.Vector2 Size
+            public override Vector2 Size
             {
                 get { return _size == null ? base.Size : _size(); }
                 set { base.Size = value; }
@@ -479,14 +449,14 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// </summary>
         sealed class LiveGroup : GroupRenderItem
         {
-            readonly Func<Graphics.Geometry.Vector2> _positionOffset;
+            readonly Func<Vector2> _positionOffset;
 
-            public LiveGroup(BoundingBox parent, Func<Graphics.Geometry.Vector2> positionOffset) : base(parent)
+            public LiveGroup(BoundingBox parent, Func<Vector2> positionOffset) : base(parent)
             {
                 _positionOffset = positionOffset;
             }
 
-            public override Graphics.Geometry.Vector2 LocalPosition
+            public override Vector2 LocalPosition
             {
                 //The function is null while the base constructor runs.
                 get { return _positionOffset == null ? base.LocalPosition : base.LocalPosition + _positionOffset(); }

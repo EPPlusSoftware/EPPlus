@@ -121,7 +121,6 @@ namespace EPPlus.Graphics
 
         public double GlobalBottom => GlobalTop + Height;
 
-        public string TextAnchor { get; set; }
         //public double Rotation { get; set; }
         //public string GroupTransform = "";
         //public List<RenderItem> RenderItems { get; } = new List<RenderItem>();

@@ -1124,7 +1124,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 //Rotate around the centre, so the text stays centred in the bounding box it was placed by.
                 //InnerRotation turns the text and its background (Rectangle) together.
-                _txtBox.SetRotationAnchorInner(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                _txtBox.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
                 _txtBox.InnerRotation = localRotation;
             }
             //_txtBox._contentGroup.Parent = group;

@@ -411,7 +411,7 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.RightMargin = 10d;
             textbox.BottomMargin = 10d;
 
-            textbox.SetRotationAnchorInner(RotationAnchor.Middle);
+            textbox.InnerRotationAnchor = RotationAnchor.Middle;
             textbox.SetRotationPointToCenterOfGroup(90);
             textbox.InnerRotation = 45;
 

@@ -320,7 +320,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 
                 var svg = chart.ToSvg();
 
-                //The data label text box is rotated with InnerRotation around the box centre (SetRotationAnchorInner(Middle)):
+                //The data label text box is rotated with InnerRotation around the box centre (InnerRotationAnchor = Middle):
                 //the rotation group sits on the centre and the box is moved back from it.
                 var rotations = TextContainerSvgRotation.GetAll(svg).Where(r => r.Angle != 0).ToList();
                 Assert.IsTrue(rotations.Count >= 4, "Expected a rotated text box per data label. SVG: " + svg);

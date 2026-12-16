@@ -34,7 +34,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeDrawers
             var lineToStart = new PathCommand(PathCommandType.Line, StartPoint.Left, StartPoint.Top);
 
             var arcCommand = new PathCommand(PathCommandType.Arc, new double[] { Circle.Radius, Circle.Radius, 0, Degrees > 180 ? 1 : 0, 1, EndPoint.Left, EndPoint.Top });
-            var end = new PathCommand(PathCommandType.End, EndPoint.Left, EndPoint.Top);
+            var end = new PathCommand(PathCommandType.End);
 
             //Add the actual commands
             _slicePath.Commands.Add(moveCenter);
@@ -203,7 +203,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeDrawers
 
             var lineToBottomRight = new PathCommand(PathCommandType.Line, ExtremePoints.Right, ExtremePoints.Bottom);
             var lineToBottomLeft = new PathCommand(PathCommandType.Line, ExtremePoints.Left, ExtremePoints.Bottom);
-            var end = new PathCommand(PathCommandType.End, ExtremePoints.Left, ExtremePoints.Top);
+            var end = new PathCommand(PathCommandType.End);
 
             _debugBoundsPath.Commands.Add(lineToTopRight);
             _debugBoundsPath.Commands.Add(lineToBottomRight);

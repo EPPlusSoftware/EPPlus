@@ -107,7 +107,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var boxGroup = GetBoxGroup(container);
             var marginGroup = GetMarginGroup(container);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 45;
             LayOutRepeatedly(container);
 
@@ -123,7 +123,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
             container.Rectangle.Style.FillColor = "#F9F6C4";
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = -45;
             LayOutRepeatedly(container);
 
@@ -212,7 +212,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 30;
             LayOutRepeatedly(container);
 
@@ -281,7 +281,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateFixedWidthTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 45;
             var rotationGroup = GetRotationGroup(container);
 
@@ -299,10 +299,10 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var container = CreateTextBox(parent);
             var rotationGroup = GetRotationGroup(container);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             Assert.AreEqual(container.BoxCenter.X, rotationGroup.LocalPosition.X, Delta);
 
-            container.SetRotationAnchorInner(RotationAnchor.TopLeft);
+            container.InnerRotationAnchor = RotationAnchor.TopLeft;
             Assert.AreEqual(0d, rotationGroup.LocalPosition.X, Delta, "TopLeft must put the rotation point back at the box start.");
             Assert.AreEqual(0d, rotationGroup.LocalPosition.Y, Delta, "TopLeft must put the rotation point back at the box start.");
         }
@@ -314,7 +314,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             //not as it was when the rotation was set.
             var parent = CreateParent();
             var container = CreateFixedWidthTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 45;
             var svgBefore = RenderSvg(parent, parent);
 
@@ -412,7 +412,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.TextBody.Top = 10;
             container.TextBody.Left = 5;
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             var rotationGroup = GetRotationGroup(container);
 
             Assert.AreEqual(container.BoxWidth / 2, rotationGroup.LocalPosition.X, Delta);
@@ -424,7 +424,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 45;
 
             container.LeftMargin = 10;
@@ -445,8 +445,8 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var rotationGroup = GetRotationGroup(container);
             var boxGroup = GetBoxGroup(container);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
-            container.SetRotationAnchorInner(RotationAnchor.TopLeft);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
+            container.InnerRotationAnchor = RotationAnchor.TopLeft;
 
             Assert.AreEqual(0d, rotationGroup.LocalPosition.X, Delta);
             Assert.AreEqual(0d, rotationGroup.LocalPosition.Y, Delta);
@@ -470,7 +470,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             container.Top = 40;
             var rect = container.Rectangle;
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = rotation;
 
             var rotated = rect.GetGlobalBoundingbox();
@@ -487,7 +487,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var rotationGroup = GetRotationGroup(container);
             var boxGroup = GetBoxGroup(container);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 90;
 
             Assert.AreSame(boxGroup, rect.Parent, "The background must be in the turned group.");
@@ -503,7 +503,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = -90;
 
             Assert.AreEqual(container.BoxHeight, container.GetRotatedBoxWidth(), Delta);
@@ -517,7 +517,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 45;
 
             Assert.AreEqual(0d, container.Rotation, Delta);
@@ -550,7 +550,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var parent = CreateParent();
             var container = CreateTextBox(parent);
 
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
 
             var rotationGroup = GetRotationGroup(container);
             var boxGroup = GetBoxGroup(container);
@@ -571,7 +571,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             middle.Left = 100;
             middle.Top = 40;
 
-            middle.SetRotationAnchorInner(RotationAnchor.Middle);
+            middle.InnerRotationAnchor = RotationAnchor.Middle;
 
             Assert.AreEqual(topLeft.Rectangle.Position.X, middle.Rectangle.Position.X, Delta);
             Assert.AreEqual(topLeft.Rectangle.Position.Y, middle.Rectangle.Position.Y, Delta);
@@ -586,7 +586,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             var container = CreateTextBox(parent);
             container.Left = 100;
             container.Top = 40;
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             var boxGroup = GetBoxGroup(container);
             var centre = container.BoxCenter;
             var before = boxGroup.TransformPointToWorld(centre);
@@ -620,7 +620,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateFixedWidthTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = 30;
 
             container.TextBody.Width = 150;
@@ -643,7 +643,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         {
             var parent = CreateParent();
             var container = CreateTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = -30;
             var bg = GetBackgroundBounds(container);
             var centre = container.BoxCenter;
@@ -658,7 +658,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             //Nothing reads Width/Height or sets a margin between the rotation and the check.
             var parent = CreateParent();
             var container = CreateFixedWidthTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             var bg = GetBackgroundBounds(container);
 
             container.InnerRotation = 90;
@@ -676,7 +676,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             //The background bounds are in the inner group's own coordinates, so they do not depend on the ancestors.
             var parent = CreateParent();
             var reference = CreateTextBox(parent);
-            reference.SetRotationAnchorInner(RotationAnchor.Middle);
+            reference.InnerRotationAnchor = RotationAnchor.Middle;
             reference.InnerRotation = -30;
             var expected = GetBackgroundBounds(reference);
 
@@ -692,7 +692,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             labelGroup.Width = 500;
             labelGroup.Height = 500;
             var container = CreateTextBox(labelGroup);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
+            container.InnerRotationAnchor = RotationAnchor.Middle;
             container.InnerRotation = -30;
             var bg = GetBackgroundBounds(container);
 

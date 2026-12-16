@@ -43,6 +43,25 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             CompareWithSnapshot(scenario, svg);
         }
 
+        [TestMethod]
+        [DataRow("PieLabels")]
+        [DataRow("PieRotatedLabels")]
+        [DataRow("PieRotatedLabelsRotatedText")]
+        [DataRow("PieRotatedExploded")]
+        public void PiePaths_HaveNoNumbersAfterClose(string scenario)
+        {
+            //A close command (Z) takes no coordinates. Browsers stop reading a path at the first error, and so does
+            //the snapshot, so numbers after Z draw nothing and would not show up in a snapshot.
+            var svg = RenderSvg(scenario);
+            var paths = System.Text.RegularExpressions.Regex.Matches(svg, "<path\\b[^>]*?\\sd=\"([^\"]*)\"");
+            Assert.IsTrue(paths.Count > 0, "The chart has no paths");
+            foreach (System.Text.RegularExpressions.Match path in paths)
+            {
+                var d = path.Groups[1].Value;
+                Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(d, "[Zz]\\s*[-+.\\d]"), "Numbers after a close command in d=\"" + d + "\"");
+            }
+        }
+
         internal static string RenderSvg(string scenario)
         {
             ExcelPackage.License.SetNonCommercialOrganization("EPPlus Project");
