@@ -236,7 +236,15 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         {
             //The margin group is null while the base constructor and Init run.
             get { return _marginGroup == null ? base.Size : GetBoundsSize(); }
-            set { base.Size = value; }
+            set
+            {
+                //The base constructors set a size before the content exists. After that the size follows the content.
+                if (_marginGroup != null)
+                {
+                    throw new InvalidOperationException("Container size can not be set. Size decided by content");
+                }
+                base.Size = value;
+            }
         }
 
         /// <summary>
@@ -344,8 +352,9 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         /// <summary>
         /// Whether <see cref="Rectangle"/> is the text box background.
-        /// Setting it to true names the rectangle "Textbox_BG" and gives it the fill a new rectangle gets, so a style set on it is drawn.
-        /// Set it before styling <see cref="Rectangle"/>: switching resets the fill colour and opacity.
+        /// Setting it to true names the rectangle "Textbox_BG" and makes it visible: the helper's own invisible fill
+        /// (see SetHelperFill) is replaced by the fill a new rectangle gets. A fill colour or opacity set before is kept.
+        /// Setting it back to false makes the rectangle an invisible helper again, which replaces its fill.
         /// False (the default) keeps it an invisible helper, e.g. for axis labels, which fill <see cref="GetStyleBg"/> instead.
         /// </summary>
         public bool HasBackground
@@ -364,11 +373,17 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
                 if (value)
                 {
                     marginGroupFill.Name = "Textbox_BG";
-                    //The helper fill is blue at opacity 0. Use the style a new rectangle gets instead,
-                    //or pattern and picture fills, which do not set the opacity, would stay invisible.
+                    //Replace only what the helper set, property by property, so a style set before this is kept.
+                    //Pattern and picture fills set no opacity, so the helper's 0 is replaced even when a colour was set.
                     var defaults = new RenderItemStyle();
-                    marginGroupFill.Style.FillColor = defaults.FillColor;
-                    marginGroupFill.Style.FillOpacity = defaults.FillOpacity;
+                    if (marginGroupFill.Style.FillColor == HelperFillColor)
+                    {
+                        marginGroupFill.Style.FillColor = defaults.FillColor;
+                    }
+                    if (marginGroupFill.Style.FillOpacity == 0d)
+                    {
+                        marginGroupFill.Style.FillOpacity = defaults.FillOpacity;
+                    }
                 }
                 else
                 {
@@ -377,10 +392,12 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
         }
 
+        const string HelperFillColor = "blue";
+
         void SetHelperFill()
         {
             marginGroupFill.Name = "MarginGroupFill";
-            marginGroupFill.Style.FillColor = "blue";
+            marginGroupFill.Style.FillColor = HelperFillColor;
             marginGroupFill.Style.FillOpacity = 0d;
         }
 

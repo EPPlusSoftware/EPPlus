@@ -399,6 +399,32 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         [TestMethod]
+        [DataRow("Width")]
+        [DataRow("Height")]
+        [DataRow("Size")]
+        public void SettingTheSize_Throws_AndLeavesTheSizeToTheContent(string property)
+        {
+            var parent = CreateParent();
+            var container = new TextContainer(parent, TestFolderContext);
+            container.AddText("Sized by its text");
+            var before = container.Size;
+
+            var ex = Assert.ThrowsExactly<InvalidOperationException>(() =>
+            {
+                switch (property)
+                {
+                    case "Width": container.Width = 500; break;
+                    case "Height": container.Height = 500; break;
+                    default: container.Size = new EPPlus.Graphics.Geometry.Vector2(500, 500); break;
+                }
+            });
+
+            Assert.AreEqual("Container size can not be set. Size decided by content", ex.Message);
+            Assert.AreEqual(before.X, container.Size.X, 1e-9);
+            Assert.AreEqual(before.Y, container.Size.Y, 1e-9);
+        }
+
+        [TestMethod]
         public void TextBodySetter_TakesTheReplacedBodyOut()
         {
             var parent = CreateParent();
