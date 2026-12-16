@@ -22,26 +22,26 @@ namespace OfficeOpenXml.Export.HtmlExport
         public ExcelPicture Picture { get; set; }
 
         /// <summary>
-        /// The image to export. Set by <see cref="LoadImage(HtmlPictureSettings)"/>.
+        /// The image to export. Set by <see cref="LoadImage(HtmlDrawingSettings)"/>.
         /// </summary>
         internal ExcelImage Image { get; private set; }
         /// <summary>
-        /// The hash of the image data. Set by <see cref="LoadImage(HtmlPictureSettings)"/>.
+        /// The hash of the image data. Set by <see cref="LoadImage(HtmlDrawingSettings)"/>.
         /// </summary>
         internal string ImageHash { get; private set; }
         /// <summary>
-        /// The file name of the image, without extension. Set by <see cref="LoadImage(HtmlPictureSettings)"/>.
+        /// The file name of the image, without extension. Set by <see cref="LoadImage(HtmlDrawingSettings)"/>.
         /// </summary>
         internal string FileName { get; private set; }
 
         /// <summary>
         /// Loads the image data to export.
         /// An embedded picture uses the image in the package.
-        /// A picture that is only linked is loaded only if <see cref="HtmlPictureSettings.IncludeLinkedPictures"/> is true.
+        /// A picture that is only linked is loaded only if <see cref="HtmlDrawingSettings.IncludeLinkedPictures"/> is true.
         /// </summary>
-        /// <param name="settings">The picture settings of the export</param>
+        /// <param name="settings">The drawing settings of the export</param>
         /// <returns>True if the picture has image data and can be exported, otherwise false.</returns>
-        internal bool LoadImage(HtmlPictureSettings settings)
+        internal bool LoadImage(HtmlDrawingSettings settings)
         {
             if (Image != null) return true;
 

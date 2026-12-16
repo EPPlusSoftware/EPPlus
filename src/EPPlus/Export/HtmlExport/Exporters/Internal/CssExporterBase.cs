@@ -172,7 +172,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                 foreach (var p in _rangePictures)
                 {
                     //Pictures without image data, like a linked picture that is not included, are not exported.
-                    if (p.LoadImage(Settings.Pictures))
+                    if (p.LoadImage(Settings.Drawings))
                     {
                         cssTranslator.AddPictureToCss(p);
                     }

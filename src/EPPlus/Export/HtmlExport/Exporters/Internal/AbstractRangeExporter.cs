@@ -172,12 +172,12 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             return image == null && settings.Pictures.Position != ePicturePosition.Absolute ? "" : settings.StyleClassPrefix + "image-cell";
         }
 
-        protected HtmlImage GetImage(int worksheetId, int row, int col, HtmlPictureSettings pictureSettings)
+        protected HtmlImage GetImage(int worksheetId, int row, int col, HtmlDrawingSettings drawingSettings)
         {
             if (_rangePictures == null) return null;
             foreach (var p in _rangePictures)
             {
-                if (p.FromRow == row - 1 && p.FromColumn == col - 1 && p.WorksheetId == worksheetId && p.LoadImage(pictureSettings))
+                if (p.FromRow == row - 1 && p.FromColumn == col - 1 && p.WorksheetId == worksheetId && p.LoadImage(drawingSettings))
                 {
                     return p;
                 }

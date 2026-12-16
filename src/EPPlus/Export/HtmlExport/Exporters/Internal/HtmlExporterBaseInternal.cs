@@ -160,7 +160,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                     if ((Settings.Drawings.Include == eDrawingInclude.Include) || (Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly))
                     {
-                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Pictures);
+                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Drawings);
                     }
 
                     if ((Settings.Drawings.Include == eDrawingInclude.Include) || (Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly))
@@ -295,7 +295,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                     if ((Settings.Drawings.Include == eDrawingInclude.Include) || (Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly))
                         { 
-                            image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Pictures);
+                            image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Drawings);
                         }
 
                     if (Settings.Drawings.Include == eDrawingInclude.Include || Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly)

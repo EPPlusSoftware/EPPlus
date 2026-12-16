@@ -129,6 +129,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         }
         /// <summary>
         /// If pictures that are only linked to an external file, and not embedded in the package, should be included.
+        /// Same as <see cref="HtmlDrawingSettings.IncludeLinkedPictures"/>.
         /// When set to true, EPPlus reads the linked image file during the export, from the path stored in the workbook.
         /// This includes UNC paths and network drives.
         /// A relative path is resolved against the directory of the workbook file, see <see cref="ExcelPackage.File"/>.
@@ -143,7 +144,17 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// Reading a file on a remote server may also send the credentials of the process to that server.
         /// </para>
         /// </summary>
-        public bool IncludeLinkedPictures { get; set; } = false;
+        public bool IncludeLinkedPictures
+        {
+            get
+            {
+                return _drawingsSettings.IncludeLinkedPictures;
+            }
+            set
+            {
+                _drawingsSettings.IncludeLinkedPictures = value;
+            }
+        }
         /// <summary>
         /// Reset the setting to it's default values.
         /// </summary>

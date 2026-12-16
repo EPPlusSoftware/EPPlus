@@ -17,7 +17,7 @@ using System.IO;
 namespace OfficeOpenXml.Export.HtmlExport
 {
     /// <summary>
-    /// Reads the image file of a linked picture, when the user has opted in with <see cref="HtmlPictureSettings.IncludeLinkedPictures"/>.
+    /// Reads the image file of a linked picture, when the user has opted in with <see cref="HtmlDrawingSettings.IncludeLinkedPictures"/>.
     /// The link target comes from the workbook and is read as is. By enabling the setting, the user takes responsibility for what is read.
     /// </summary>
     internal static class LinkedPictureReader
