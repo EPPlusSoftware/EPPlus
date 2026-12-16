@@ -87,37 +87,24 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         RectRenderItem bgFillRect;
 
-        public Transform Parent { get { return base.Parent; } set { var hadParent = base.Parent != null; base.Parent = value; if (hadParent) { CalculateMargin(); } } }
-
-        public override double Left { get => base.Left; set { base.Left = value; CalculateMargin(); } }
-        public override double Top { get => base.Top; set { base.Top = value; CalculateMargin(); } }
+        //Nothing below needs a layout call after it changes: every size, position and rotation point
+        //that depends on it is computed when it is read (see the "Live parts" region).
 
         public virtual double LeftMargin
         {
             get { return _marginGroup.Left; }
-            set { _marginGroup.Left = value; CalculateMargin(); }
+            set { _marginGroup.Left = value; }
         }
 
         public double TopMargin
         {
             get { return _marginGroup.Top; }
-            set { _marginGroup.Top = value; CalculateMargin(); }
+            set { _marginGroup.Top = value; }
         }
 
-        double _rightMargin;
-        double _bottomMargin;
+        public double RightMargin { get; set; }
 
-        public double RightMargin
-        {
-            get { return _rightMargin; } 
-            set { _rightMargin = value; CalculateMargin(); }
-        }
-
-        public double BottomMargin
-        {
-            get { return _bottomMargin; }
-            set { _bottomMargin = value; CalculateMargin(); }
-        }
+        public double BottomMargin { get; set; }
 
         public virtual double InnerRotation
         {
@@ -128,7 +115,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             set
             {
                 _rotationGroup.LocalRotation = value;
-                CalculateMargin();
             }
         }
 
@@ -154,13 +140,13 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
                         p.Relayout();
                     }
                     TextBody.RecalculateParagraphs(true);
-                    CalculateMargin();
                 }
             }
         }
 
-        RectRenderItem ptOnCircle = new RectRenderItem();
-        RectRenderItem rotPointDot = new RectRenderItem();
+        //Invisible debug markers: the origin of the rotation group and the rotation point.
+        RectRenderItem ptOnCircle;
+        RectRenderItem rotPointDot;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -172,7 +158,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _innerGroup = new GroupRenderItem(this);
             _innerGroup.Name = "innerGroup/Position adjust";
 
-            bgFillRect = new RectRenderItem(_innerGroup);
+            //The axis-aligned bounds of the turned box, live (see GetBoundsLocalPosition/GetBoundsSize).
+            bgFillRect = new LiveRect(_innerGroup, GetBoundsLocalPosition, GetBoundsSize);
             //No background unless the owner sets one (e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
             bgFillRect.Style.FillColor = "none";
 
@@ -194,30 +181,17 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _marginGroup = new BoxMarginGroup(this, _rotationGroup);
             _marginGroup.Name = "MarginGroup";
             
+            ptOnCircle = new LiveRect(this, GetRotationOriginMarkerPosition, null);
             ptOnCircle.Width = 2.5d;
             ptOnCircle.Height = 2.5d;
             ptOnCircle.Style.FillColor = "green";
             ptOnCircle.Style.FillOpacity = 0d;
-            ptOnCircle.Parent = this;
 
+            rotPointDot = new LiveRect(this, GetRotationPointMarkerPosition, null);
             rotPointDot.Width = 2.5d;
             rotPointDot.Height = 2.5d;
             rotPointDot.Style.FillColor = "red";
             rotPointDot.Style.FillOpacity = 0d;
-            rotPointDot.Parent = this;
-
-            rotPointDot.Position = _marginGroup.Position;
-            rotPointDot.Left -= LeftMargin;
-            rotPointDot.Top -= TopMargin;
-            //Center object
-            rotPointDot.Left -= rotPointDot.Width / 2d;
-            rotPointDot.Top -= rotPointDot.Height / 2d;
-
-
-
-            ptOnCircle.Position = new Graphics.Geometry.Vector2(rotPointDot.Position.X, rotPointDot.Position.Y);
-
-
 
             if (_renderContext == null)
             {
@@ -236,78 +210,80 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         }
 
         /// <summary>
-        /// Lays out <c>bgFillRect</c>, the axis-aligned bounds of the turned box, and the debug markers.
-        /// The fill size, the margin group size and the rotation point are live and need no update here.
+        /// The top-left corner of the turned box's axis-aligned bounds, in the coordinates of <c>bgFillRect</c>'s parent.
+        /// The world matrices turn around the rotation points, so these are the bounds the SVG shows.
         /// </summary>
-        protected void CalculateMargin()
+        Graphics.Geometry.Vector2 GetBoundsLocalPosition()
         {
-            ptOnCircle.Position = _rotationGroup.Position;
-
-            //The turned box, margins included.
-            var fillBounds = marginGroupFill.GetGlobalBoundingbox();
-            bgFillRect.Width = fillBounds.Width;
-            bgFillRect.Height = fillBounds.Height;
-
-            if (_rotationAnchor == RotationAnchor.TopLeft)
+            if (marginGroupFill == null || _innerGroup == null)
             {
-                rotPointDot.Position = _marginGroup.Position;
-                //Center object
-                rotPointDot.Left -= rotPointDot.Width / 2d;
-                rotPointDot.Top -= rotPointDot.Height / 2d;
-
-                bgFillRect.Left = 0;
-                bgFillRect.Top = 0;
-                bgFillRect.Position = new Graphics.Geometry.Vector2(fillBounds.Left, fillBounds.Top);
+                return Graphics.Geometry.Vector2.Zero;
             }
-            else if (_rotationAnchor == RotationAnchor.Middle)
-            {
-                //Centre of rotation: the centre of the box
-                var center = BoxCenter;
-
-                //Use the local rotation point to Calculate global rotation point for internal calculations
-                var rotPointInternal = new TranformPoint(center.X + marginGroupFill.Position.X, center.Y + marginGroupFill.Position.Y);
-                rotPointDot.Position = rotPointInternal.Position;
-
-                //Measure the rotated box with a stand-in rectangle. marginGroupFill itself must not be moved to
-                //another parent: setting Parent re-adds it as the last child, which would draw the background over the text.
-                rotPointInternal.LocalRotation = _rotationGroup.LocalRotation;
-                var probe = new RectRenderItem();
-                probe.Width = marginGroupFill.Width;
-                probe.Height = marginGroupFill.Height;
-                probe.Parent = rotPointInternal;
-                //Center the stand-in on the rotation point
-                probe.Left = -probe.Width / 2d;
-                probe.Top = -probe.Height / 2d;
-
-                //Calculate bounds/position when rotated
-                var globalBounds = probe.GetGlobalBoundingbox();
-                probe.Parent = null;
-                bgFillRect.Position = new Graphics.Geometry.Vector2(globalBounds.Left, globalBounds.Top);
-                if (globalBounds.Width > bgFillRect.Width)
-                {
-                    bgFillRect.Width = globalBounds.Width;
-                }
-                if (globalBounds.Height > bgFillRect.Height)
-                {
-                    bgFillRect.Height = globalBounds.Height;
-                }
-            }
+            var bounds = marginGroupFill.GetGlobalBoundingbox();
+            return _innerGroup.TransformPointToLocal(new Graphics.Geometry.Vector2(bounds.Left, bounds.Top));
         }
 
+        /// <summary>
+        /// The size of the turned box's axis-aligned bounds.
+        /// </summary>
+        Graphics.Geometry.Vector2 GetBoundsSize()
+        {
+            if (marginGroupFill == null)
+            {
+                return Graphics.Geometry.Vector2.Zero;
+            }
+            var bounds = marginGroupFill.GetGlobalBoundingbox();
+            return new Graphics.Geometry.Vector2(bounds.Width, bounds.Height);
+        }
+
+        /// <summary>
+        /// The origin of the rotation group before it is turned, in the container's coordinates.
+        /// </summary>
+        Graphics.Geometry.Vector2 GetRotationOriginMarkerPosition()
+        {
+            if (_innerGroup == null || _rotationGroup == null)
+            {
+                return Graphics.Geometry.Vector2.Zero;
+            }
+            return TransformPointToLocal(_innerGroup.TransformPointToWorld(_rotationGroup.LocalPosition));
+        }
+
+        /// <summary>
+        /// The rotation point, in the container's coordinates. With the top-left anchor the marker is centred on the margin group's corner.
+        /// </summary>
+        Graphics.Geometry.Vector2 GetRotationPointMarkerPosition()
+        {
+            if (_innerGroup == null || _rotationGroup == null || _marginGroup == null || rotPointDot == null)
+            {
+                return Graphics.Geometry.Vector2.Zero;
+            }
+            if (_rotationAnchor == RotationAnchor.Middle)
+            {
+                var origin = _innerGroup.TransformPointToWorld(_rotationGroup.LocalPosition);
+                return TransformPointToLocal(origin + BoxCenter);
+            }
+            var corner = TransformPointToLocal(_marginGroup.Position);
+            return new Graphics.Geometry.Vector2(corner.X - rotPointDot.Width / 2d, corner.Y - rotPointDot.Height / 2d);
+        }
+
+        /// <summary>
+        /// The width of the turned box's axis-aligned bounds. Use <see cref="BoxWidth"/> for the unrotated width.
+        /// </summary>
         public override double Width
         {
             get
             {
-                CalculateMargin();
                 return bgFillRect.Width;
             }
         }
 
+        /// <summary>
+        /// The height of the turned box's axis-aligned bounds. Use <see cref="BoxHeight"/> for the unrotated height.
+        /// </summary>
         public override double Height
         {
             get
             {
-                CalculateMargin();
                 return bgFillRect.Height;
             }
         }
@@ -316,14 +292,12 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         {
             TextBody.AddParagraph(text);
             TextBody.RecalculateParagraphs(true);
-            CalculateMargin();
         }
 
         public void AddRichText(IRichTextFormatSimple rt)
         {
             TextBody.AddParagraph(rt);
             TextBody.RecalculateParagraphs(true);
-            CalculateMargin();
         }
 
 
@@ -334,9 +308,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// </summary>
         public void SetRotationAnchorInner(RotationAnchor anchor)
         {
-            //The rotation group reads the anchor every time its RotationPoint is read, so nothing is stored here.
+            //The rotation group reads the anchor every time its RotationPoint is read, so nothing else is stored.
             _rotationAnchor = anchor;
-            CalculateMargin();
         }
 
         public void AlignLeftWithXPos()
@@ -420,26 +393,37 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         /// The background rectangle of the text box, used for fill, border and effects.
         /// It is sized to <see cref="BoxWidth"/> x <see cref="BoxHeight"/>, sits at 0,0 where the box starts
         /// and turns with both <see cref="Transform.Rotation"/> and <see cref="InnerRotation"/>.
-        /// It is the always-present margin fill. The first read gives it the name "Textbox_BG" and a default style,
-        /// so containers that never read it (e.g. axis labels) keep the invisible helper fill.
+        /// It is the always-present margin fill. Reading it switches it on (see <see cref="UseRectangle"/>),
+        /// so containers that never read it and are not prepared with <see cref="PrepareForRender"/> (e.g. axis labels)
+        /// keep the invisible helper fill.
         /// </summary>
         public RectRenderItem Rectangle
         {
             get
             {
-                if (_rectangleInUse == false)
-                {
-                    _rectangleInUse = true;
-                    marginGroupFill.Name = "Textbox_BG";
-                    //The helper fill is blue at opacity 0. Use the style a new rectangle gets instead,
-                    //or pattern and picture fills, which do not set the opacity, would stay invisible.
-                    var defaults = new RenderItemStyle();
-                    marginGroupFill.Style.FillColor = defaults.FillColor;
-                    marginGroupFill.Style.FillOpacity = defaults.FillOpacity;
-                }
+                UseRectangle();
                 //No sizing needed: the fill's size is always BoxWidth x BoxHeight.
                 return marginGroupFill;
             }
+        }
+
+        /// <summary>
+        /// Switches the background rectangle on: the margin fill gets the name "Textbox_BG" and the style a new rectangle gets.
+        /// Only the first call changes anything, so a style set on <see cref="Rectangle"/> afterwards is kept.
+        /// </summary>
+        void UseRectangle()
+        {
+            if (_rectangleInUse)
+            {
+                return;
+            }
+            _rectangleInUse = true;
+            marginGroupFill.Name = "Textbox_BG";
+            //The helper fill is blue at opacity 0. Use the style a new rectangle gets instead,
+            //or pattern and picture fills, which do not set the opacity, would stay invisible.
+            var defaults = new RenderItemStyle();
+            marginGroupFill.Style.FillColor = defaults.FillColor;
+            marginGroupFill.Style.FillOpacity = defaults.FillOpacity;
         }
 
         /// <summary>
@@ -507,8 +491,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             base.Height = BoxHeight;
             TextAnchor = eTextAnchor.Start.ToEnumString();
 
-            //Takes the background into use. Its size follows the text body, so auto size needs no resizing afterwards.
-            _ = Rectangle;
+            //Switches the background on. Its size follows the text body, so auto size needs no resizing afterwards.
+            UseRectangle();
 
             if (TextBody.AutoSize)
             {
@@ -533,6 +517,47 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         #region Live parts
         //These parts compute their size or rotation point from the text box every time they are read,
         //so they can never be stale. Writes are kept but not used while the text box can answer.
+
+        /// <summary>
+        /// A rectangle whose position (relative to its parent) and size are computed when read.
+        /// A null function keeps the stored value.
+        /// </summary>
+        sealed class LiveRect : RectRenderItem
+        {
+            readonly Func<Graphics.Geometry.Vector2> _localPosition;
+            readonly Func<Graphics.Geometry.Vector2> _size;
+
+            public LiveRect(Transform parent, Func<Graphics.Geometry.Vector2> localPosition, Func<Graphics.Geometry.Vector2> size) : base(parent)
+            {
+                _localPosition = localPosition;
+                _size = size;
+            }
+
+            public override Graphics.Geometry.Vector2 LocalPosition
+            {
+                get
+                {
+                    //Null while the base constructor runs.
+                    return _localPosition == null ? base.LocalPosition : _localPosition();
+                }
+                set
+                {
+                    base.LocalPosition = value;
+                }
+            }
+
+            public override Graphics.Geometry.Vector2 Size
+            {
+                get
+                {
+                    return _size == null ? base.Size : _size();
+                }
+                set
+                {
+                    base.Size = value;
+                }
+            }
+        }
 
         /// <summary>
         /// The margin fill. Its size is always <see cref="BoxWidth"/> x <see cref="BoxHeight"/>.

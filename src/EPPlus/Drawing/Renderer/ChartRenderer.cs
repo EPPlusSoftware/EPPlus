@@ -334,9 +334,6 @@ namespace EPPlusImageRenderer
             }
             if (horizontalAxis.Title != null)
             {
-                horizontalAxis.Title.Rectangle.Height = ChartArea.Rectangle.Height / 4;
-                horizontalAxis.Title.Rectangle.Width = horizontalAxis.Rectangle?.Width ?? Plotarea.Rectangle.Width;
-
                 if (horizontalAxis.Axis.AxisPosition == eAxisPosition.Top)
                 {
                     horizontalAxis.Title.TextBox.Top = GetTopAxisTitlePos() - horizontalAxis.Title.TextBox.GetRotatedBoxHeight() - 1.5;

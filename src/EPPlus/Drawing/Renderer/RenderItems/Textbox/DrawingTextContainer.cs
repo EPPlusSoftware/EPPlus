@@ -83,13 +83,11 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
             BottomMargin = b;
 
             ((DrawingTextBody)_textBody).ImportTextBodyAndParagraphs(body, horizontalDefault);
-            CalculateMargin();
         }
 
         internal void ImportParagraph(ExcelDrawingParagraph item, double startingY, string text = null)
         {
             ((DrawingTextBody)_textBody).ImportParagraph(item, startingY, text);
-            CalculateMargin();
         }
     }
 }
