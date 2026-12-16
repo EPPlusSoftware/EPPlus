@@ -361,20 +361,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
         }
 
         [TestMethod]
-        public void Live_MarginGroupSize_IsTextBodyPlusRightAndBottomMargins()
-        {
-            var parent = CreateParent();
-            var container = CreateFixedWidthTextBox(parent);
-            var marginGroup = GetMarginGroup(container);
-
-            container.TextBody.Width = 200;
-            container.RightMargin = 6;
-
-            Assert.AreEqual(200 + 6, marginGroup.Size.X, Delta);
-            Assert.AreEqual(container.TextBody.Height + container.BottomMargin, marginGroup.Size.Y, Delta);
-        }
-
-        [TestMethod]
         public void Live_RectangleSize_IgnoresDirectWrites()
         {
             //DrawingChart and ChartRenderer write Title.Rectangle.Width/Height. The size must still be the box.
@@ -715,21 +701,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
             Assert.AreEqual(expected.Top, bg.Top, 0.001);
             Assert.AreEqual(expected.Width, bg.Width, 0.001);
             Assert.AreEqual(expected.Height, bg.Height, 0.001);
-        }
-
-        [TestMethod]
-        public void Live_Svg_RotationPointMarkerIsOnTheRotationPoint()
-        {
-            var parent = CreateParent();
-            var container = CreateFixedWidthTextBox(parent);
-            container.SetRotationAnchorInner(RotationAnchor.Middle);
-            container.InnerRotation = 45;
-            container.TextBody.Width = 120;
-
-            var redMarker = container.ChildObjects.OfType<RectRenderItem>().Single(x => x.Style.FillColor == "red");
-
-            Assert.AreEqual(container.BoxCenter.X, redMarker.Left, Delta);
-            Assert.AreEqual(container.BoxCenter.Y, redMarker.Top, Delta);
         }
         #endregion
     }

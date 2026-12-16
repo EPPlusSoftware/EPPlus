@@ -53,9 +53,9 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         protected GroupRenderItem _marginGroup;
 
         protected GroupRenderItem _innerGroup;
-        //The rotation point: a Transform at the pivot that holds InnerRotation (see RotationPivotGroup).
+        //The rotation point: a group at the pivot that holds InnerRotation (see GetRotationPivot).
         protected GroupRenderItem _rotationGroup;
-        //Moves the box back from the pivot, so the box starts at the pivot group's parent origin (see PivotOffsetGroup).
+        //Moves the box back from the pivot, so unrotated the box starts where the rotation group's parent starts.
         GroupRenderItem _pivotOffsetGroup;
 
         RectRenderItem marginGroupFill;
@@ -119,10 +119,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
         }
 
-        //Invisible debug markers: the origin of the rotation group and the rotation point.
-        RectRenderItem ptOnCircle;
-        RectRenderItem rotPointDot;
-
         public event PropertyChangedEventHandler? PropertyChanged;
 
         private void Init()
@@ -133,45 +129,33 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _innerGroup = new GroupRenderItem(this);
             _innerGroup.Name = "innerGroup/Position adjust";
 
-            //The axis-aligned bounds of the turned box, live (see GetBoundsLocalPosition/GetBoundsSize).
-            bgFillRect = new LiveRect(_innerGroup, GetBoundsLocalPosition, GetBoundsSize);
-            //No background unless the owner sets one (e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
+            //The parts below compute their position or size when read (see LiveRect and LiveGroup), so they are never stale.
+
+            //The axis-aligned bounds of the turned box. Only filled when the owner asks for it
+            //(e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
+            bgFillRect = new LiveRect(_innerGroup, GetBoundsPosition, GetBoundsSize);
             bgFillRect.Style.FillColor = "none";
 
-            //A Transform turns around its own origin, so InnerRotation is held by a group placed at the rotation point.
-            //Its position is live: the box centre with the Middle anchor, 0,0 with TopLeft (see RotationPivotGroup).
-            _rotationGroup = new RotationPivotGroup(this, _innerGroup);
+            //A Transform turns around its own origin, so InnerRotation is held by a group placed at the rotation point,
+            //and the group under it moves the box back by the same amount. Unrotated, the box is where it would be without the pivot.
+            _rotationGroup = new LiveGroup(_innerGroup, GetRotationPivot);
             _rotationGroup.Name = "Rotation";
-
-            //Its position is live: minus the rotation point, so unrotated the box is exactly where it would be without the pivot.
-            _pivotOffsetGroup = new PivotOffsetGroup(this, _rotationGroup);
+            _pivotOffsetGroup = new LiveGroup(_rotationGroup, () => Graphics.Geometry.Vector2.Zero - GetRotationPivot());
             _pivotOffsetGroup.Name = "RotationOffset";
 
             //The fill covers the whole text box (margins included) and is the text box background (see Rectangle).
             //It is the first child of the offset group, at 0,0: it is drawn below the text, turns with both
             //Rotation and InnerRotation, and its local Left/Top/Right/Bottom are those of the box.
-            //Its size is live: always BoxWidth x BoxHeight (see BoxFillRect).
-            marginGroupFill = new BoxFillRect(this, _pivotOffsetGroup);
+            //BoxWidth/BoxHeight read the margins from the margin group, which is created next.
+            marginGroupFill = new LiveRect(_pivotOffsetGroup, null,
+                () => _marginGroup == null ? Graphics.Geometry.Vector2.Zero : new Graphics.Geometry.Vector2(BoxWidth, BoxHeight));
             marginGroupFill.Style.FillColor = "blue";
-            //marginGroupFill.Style.FillOpacity = 0.2d;
             marginGroupFill.Style.FillOpacity = 0d;
             marginGroupFill.Name = "MarginGroupFill";
 
-            //Its size is live: the text body plus the right and bottom margins (see BoxMarginGroup).
-            _marginGroup = new BoxMarginGroup(this, _pivotOffsetGroup);
+            //The left and top margins are its position.
+            _marginGroup = new GroupRenderItem(_pivotOffsetGroup);
             _marginGroup.Name = "MarginGroup";
-            
-            ptOnCircle = new LiveRect(this, GetRotationOriginMarkerPosition, null);
-            ptOnCircle.Width = 2.5d;
-            ptOnCircle.Height = 2.5d;
-            ptOnCircle.Style.FillColor = "green";
-            ptOnCircle.Style.FillOpacity = 0d;
-
-            rotPointDot = new LiveRect(this, GetRotationPointMarkerPosition, null);
-            rotPointDot.Width = 2.5d;
-            rotPointDot.Height = 2.5d;
-            rotPointDot.Style.FillColor = "red";
-            rotPointDot.Style.FillOpacity = 0d;
 
             if (_renderContext == null)
             {
@@ -198,78 +182,37 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         /// <summary>
         /// The axis-aligned bounds of the turned box in the inner group's own coordinates (bgFillRect's parent).
-        /// All four corners are mapped, so the bounds are right whatever the parents of the container do.
+        /// Only the local matrices between the fill and the inner group are used, so the container's parents do not matter.
         /// </summary>
         Rect GetBoundsInInnerGroup()
         {
-            var size = marginGroupFill.Size;
-            var corners = new[]
+            if (marginGroupFill == null || _pivotOffsetGroup == null || _rotationGroup == null)
             {
-                new Graphics.Geometry.Vector2(0, 0),
-                new Graphics.Geometry.Vector2(size.X, 0),
-                new Graphics.Geometry.Vector2(0, size.Y),
-                new Graphics.Geometry.Vector2(size.X, size.Y)
-            };
-            double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
-            foreach (var corner in corners)
-            {
-                var p = _innerGroup.TransformPointToLocal(marginGroupFill.TransformPointToWorld(corner));
-                minX = Math.Min(minX, p.X);
-                minY = Math.Min(minY, p.Y);
-                maxX = Math.Max(maxX, p.X);
-                maxY = Math.Max(maxY, p.Y);
+                return new Rect(0, 0);
             }
-            return new Rect(minX, minY, maxX, maxY);
+            var toInnerGroup = marginGroupFill.GetLocalMatrix() * _pivotOffsetGroup.GetLocalMatrix() * _rotationGroup.GetLocalMatrix();
+            var size = marginGroupFill.Size;
+            var p0 = new Graphics.Geometry.Vector2(0, 0) * toInnerGroup;
+            var p1 = new Graphics.Geometry.Vector2(size.X, 0) * toInnerGroup;
+            var p2 = new Graphics.Geometry.Vector2(0, size.Y) * toInnerGroup;
+            var p3 = new Graphics.Geometry.Vector2(size.X, size.Y) * toInnerGroup;
+            return new Rect(
+                Math.Min(Math.Min(p0.X, p1.X), Math.Min(p2.X, p3.X)),
+                Math.Min(Math.Min(p0.Y, p1.Y), Math.Min(p2.Y, p3.Y)),
+                Math.Max(Math.Max(p0.X, p1.X), Math.Max(p2.X, p3.X)),
+                Math.Max(Math.Max(p0.Y, p1.Y), Math.Max(p2.Y, p3.Y)));
         }
 
-        Graphics.Geometry.Vector2 GetBoundsLocalPosition()
+        Graphics.Geometry.Vector2 GetBoundsPosition()
         {
-            if (marginGroupFill == null || _innerGroup == null)
-            {
-                return Graphics.Geometry.Vector2.Zero;
-            }
             var bounds = GetBoundsInInnerGroup();
             return new Graphics.Geometry.Vector2(bounds.Left, bounds.Top);
         }
 
         Graphics.Geometry.Vector2 GetBoundsSize()
         {
-            if (marginGroupFill == null || _innerGroup == null)
-            {
-                return Graphics.Geometry.Vector2.Zero;
-            }
             var bounds = GetBoundsInInnerGroup();
             return new Graphics.Geometry.Vector2(bounds.Width, bounds.Height);
-        }
-
-        /// <summary>
-        /// Where the box starts before it is turned, in the container's coordinates.
-        /// </summary>
-        Graphics.Geometry.Vector2 GetRotationOriginMarkerPosition()
-        {
-            if (_innerGroup == null || _rotationGroup == null || _pivotOffsetGroup == null)
-            {
-                return Graphics.Geometry.Vector2.Zero;
-            }
-            return TransformPointToLocal(_innerGroup.TransformPointToWorld(_rotationGroup.LocalPosition + _pivotOffsetGroup.LocalPosition));
-        }
-
-        /// <summary>
-        /// The rotation point, in the container's coordinates. With the top-left anchor the marker is centred on the margin group's corner.
-        /// </summary>
-        Graphics.Geometry.Vector2 GetRotationPointMarkerPosition()
-        {
-            if (_rotationGroup == null || _marginGroup == null || rotPointDot == null)
-            {
-                return Graphics.Geometry.Vector2.Zero;
-            }
-            if (_rotationAnchor == RotationAnchor.Middle)
-            {
-                //The rotation group is the rotation point.
-                return TransformPointToLocal(_rotationGroup.Position);
-            }
-            var corner = TransformPointToLocal(_marginGroup.Position);
-            return new Graphics.Geometry.Vector2(corner.X - rotPointDot.Width / 2d, corner.Y - rotPointDot.Height / 2d);
         }
 
         /// <summary>
@@ -523,165 +466,53 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         #endregion
 
         #region Live parts
-        //These parts compute their size or position from the text box every time they are read,
-        //so they can never be stale. Writes are kept but not used while the text box can answer.
-
         /// <summary>
-        /// A rectangle whose position (relative to its parent) and size are computed when read.
+        /// A rectangle whose position and size are computed when read.
+        /// The position function is added to the stored position; the size function replaces the stored size.
         /// A null function keeps the stored value.
         /// </summary>
         sealed class LiveRect : RectRenderItem
         {
-            readonly Func<Graphics.Geometry.Vector2> _localPosition;
+            readonly Func<Graphics.Geometry.Vector2> _positionOffset;
             readonly Func<Graphics.Geometry.Vector2> _size;
 
-            public LiveRect(Transform parent, Func<Graphics.Geometry.Vector2> localPosition, Func<Graphics.Geometry.Vector2> size) : base(parent)
+            public LiveRect(Transform parent, Func<Graphics.Geometry.Vector2> positionOffset, Func<Graphics.Geometry.Vector2> size) : base(parent)
             {
-                _localPosition = localPosition;
+                _positionOffset = positionOffset;
                 _size = size;
             }
 
             public override Graphics.Geometry.Vector2 LocalPosition
             {
-                get
-                {
-                    //Null while the base constructor runs.
-                    return _localPosition == null ? base.LocalPosition : _localPosition();
-                }
-                set
-                {
-                    base.LocalPosition = value;
-                }
+                //The functions are null while the base constructor runs.
+                get { return _positionOffset == null ? base.LocalPosition : base.LocalPosition + _positionOffset(); }
+                set { base.LocalPosition = _positionOffset == null ? value : value - _positionOffset(); }
             }
 
             public override Graphics.Geometry.Vector2 Size
             {
-                get
-                {
-                    return _size == null ? base.Size : _size();
-                }
-                set
-                {
-                    base.Size = value;
-                }
+                get { return _size == null ? base.Size : _size(); }
+                set { base.Size = value; }
             }
         }
 
         /// <summary>
-        /// The margin fill. Its size is always <see cref="BoxWidth"/> x <see cref="BoxHeight"/>.
+        /// A group whose position is computed when read: the function is added to the stored position.
         /// </summary>
-        sealed class BoxFillRect : RectRenderItem
+        sealed class LiveGroup : GroupRenderItem
         {
-            readonly TextContainer _owner;
+            readonly Func<Graphics.Geometry.Vector2> _positionOffset;
 
-            public BoxFillRect(TextContainer owner, Transform parent) : base(parent)
+            public LiveGroup(BoundingBox parent, Func<Graphics.Geometry.Vector2> positionOffset) : base(parent)
             {
-                _owner = owner;
-            }
-
-            public override Graphics.Geometry.Vector2 Size
-            {
-                get
-                {
-                    //Null while the base constructor runs and while the container is being initialised.
-                    if (_owner?._marginGroup == null)
-                    {
-                        return base.Size;
-                    }
-                    return new Graphics.Geometry.Vector2(_owner.BoxWidth, _owner.BoxHeight);
-                }
-                set
-                {
-                    base.Size = value;
-                }
-            }
-        }
-
-        /// <summary>
-        /// The margin group. Its size is always the text body plus the right and bottom margins.
-        /// The left and top margins are its position.
-        /// </summary>
-        sealed class BoxMarginGroup : GroupRenderItem
-        {
-            readonly TextContainer _owner;
-
-            public BoxMarginGroup(TextContainer owner, BoundingBox parent) : base(parent)
-            {
-                _owner = owner;
-            }
-
-            public override Graphics.Geometry.Vector2 Size
-            {
-                get
-                {
-                    var body = _owner?.TextBody;
-                    if (body == null)
-                    {
-                        return base.Size;
-                    }
-                    return new Graphics.Geometry.Vector2(body.Width + _owner.RightMargin, body.Height + _owner.BottomMargin);
-                }
-                set
-                {
-                    base.Size = value;
-                }
-            }
-        }
-
-        /// <summary>
-        /// The rotation group. It is placed at the rotation point and holds InnerRotation, so the box turns around that point.
-        /// </summary>
-        sealed class RotationPivotGroup : GroupRenderItem
-        {
-            readonly TextContainer _owner;
-
-            public RotationPivotGroup(TextContainer owner, BoundingBox parent) : base(parent)
-            {
-                _owner = owner;
+                _positionOffset = positionOffset;
             }
 
             public override Graphics.Geometry.Vector2 LocalPosition
             {
-                get
-                {
-                    //Null while the base constructor runs.
-                    return _owner == null ? base.LocalPosition : base.LocalPosition + _owner.GetRotationPivot();
-                }
-                set
-                {
-                    base.LocalPosition = value - (_owner == null ? Graphics.Geometry.Vector2.Zero : _owner.GetRotationPivot());
-                }
-            }
-        }
-
-        /// <summary>
-        /// The child of the rotation group that moves the box back by the rotation point, so the box starts where the rotation group's parent starts.
-        /// </summary>
-        sealed class PivotOffsetGroup : GroupRenderItem
-        {
-            readonly TextContainer _owner;
-
-            public PivotOffsetGroup(TextContainer owner, BoundingBox parent) : base(parent)
-            {
-                _owner = owner;
-            }
-
-            public override Graphics.Geometry.Vector2 LocalPosition
-            {
-                get
-                {
-                    if (_owner == null)
-                    {
-                        return base.LocalPosition;
-                    }
-                    var pivot = _owner.GetRotationPivot();
-                    return new Graphics.Geometry.Vector2(base.LocalPosition.X - pivot.X, base.LocalPosition.Y - pivot.Y);
-                }
-                set
-                {
-                    var pivot = _owner == null ? Graphics.Geometry.Vector2.Zero : _owner.GetRotationPivot();
-                    base.LocalPosition = new Graphics.Geometry.Vector2(value.X + pivot.X, value.Y + pivot.Y);
-                }
+                //The function is null while the base constructor runs.
+                get { return _positionOffset == null ? base.LocalPosition : base.LocalPosition + _positionOffset(); }
+                set { base.LocalPosition = _positionOffset == null ? value : value - _positionOffset(); }
             }
         }
         #endregion
