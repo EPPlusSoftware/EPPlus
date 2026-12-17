@@ -15,20 +15,22 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
     }
 
     /// <summary>
-    /// A text box: text inside margins, with an optional background (<see cref="Rectangle"/>, see <see cref="HasBackground"/>).
-    /// The container's size (<see cref="Size"/>, <see cref="Width"/>, <see cref="Height"/>) is decided by its content and cannot be set.
+    /// A text box: text inside margins, with an optional background (<see cref="Rectangle"/>, drawn when <see cref="HasBackground"/> is true).
+    /// Its size is decided by the content: setting <see cref="Size"/>, <see cref="Width"/> or <see cref="Height"/> throws.
     /// <para>
-    /// <see cref="InnerRotation"/> turns the box inside the container, in place around <see cref="InnerRotationAnchor"/>.
-    /// The size is then the turned box's, and the turned box can start left of or above the container's origin: <see cref="ContentOffset"/> says where.
-    /// Keep in mind, once the box is turned:
+    /// <see cref="InnerRotation"/> turns the box in place around <see cref="InnerRotationAnchor"/>.
+    /// <para>
+    /// <see cref="Size"/> is always the size of the inner content's axis-aligned bounds (in the container's own axes), 
+    /// even when the content is rotated,
+    /// and the turned box starts at <see cref="ContentOffset"/>, which can be negative. Once the box is turned:
+    /// </para>
     /// <list type="bullet">
-    /// <item><see cref="BoundingBox.Right"/>, <see cref="BoundingBox.Bottom"/>, <see cref="BoundingBox.GlobalRight"/> and <see cref="BoundingBox.GlobalBottom"/>
-    /// add the size to the container's position, so they are the turned box's edges only while <see cref="ContentOffset"/> is 0,0.
-    /// Use <c>Left + ContentOffset.X + Width</c> for the right edge, or call <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> first.</item>
-    /// <item><see cref="AlignLeftWithXPos"/> and <see cref="AlignTopWithYPos"/> move the content once. Call them after the text and
-    /// <see cref="InnerRotation"/> are final, or again after changing either.</item>
-    /// <item><see cref="RotatedWidth"/>/<see cref="RotatedHeight"/> are exact for either <see cref="InnerRotation"/> or the container's own
-    /// <see cref="Transform.Rotation"/>, but larger than the box when both are set.</item>
+    /// <item><see cref="BoundingBox.Right"/>/<see cref="BoundingBox.Bottom"/> are its edges only while <see cref="ContentOffset"/> is 0,0;
+    /// <see cref="BoundingBox.GlobalRight"/>/<see cref="BoundingBox.GlobalBottom"/> also need the container and its parents unrotated.
+    /// <see cref="AlignLeftWithXPos"/>/<see cref="AlignTopWithYPos"/> make the offset 0.</item>
+    /// <item>The Align methods move the content once: call them after the text and <see cref="InnerRotation"/> are final.</item>
+    /// <item><see cref="RotatedWidth"/>/<see cref="RotatedHeight"/> are larger than the box on the page when <see cref="InnerRotation"/>
+    /// and a rotation of the container or a parent are both set.</item>
     /// </list>
     /// </para>
     /// </summary>
