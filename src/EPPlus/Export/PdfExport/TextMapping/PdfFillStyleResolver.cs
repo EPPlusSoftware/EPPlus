@@ -27,9 +27,6 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
         internal static void GetFillStyles(ExcelRangeBase cell, PdfCellStyle cellStyle, Dictionary<ExcelTable, ExcelTableNamedStyle> tableStyleCache)
         {
             cellStyle.xfFill = cell.Style.Fill;
-
-            // Conditional formatting is evaluated regardless of the cell's own fill, because a
-            // color scale paints over the base cell background (Excel behaviour).
             var cf = cell.ConditionalFormatting.GetConditionalFormattings();
             if (cf != null && cf.Count > 0)
             {

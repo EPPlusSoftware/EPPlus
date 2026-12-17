@@ -12,7 +12,6 @@
  *************************************************************************************************/
 using EPPlus.Export.Pdf.Layout;
 using EPPlus.Export.Pdf.Settings;
-using OfficeOpenXml.Export.PdfExport.Layout;
 using OfficeOpenXml.Export.PdfExport.TextMapping;
 using OfficeOpenXml.Style;
 using System.Collections.Generic;

@@ -40,12 +40,17 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
     /// </summary>
     internal enum PdfFontFileType
     {
-        /// <summary>A Type 1 font program.</summary>
+        /// <summary>
+        /// A Type 1 font program.
+        /// </summary>
         FontFile,
-        /// <summary>A TrueType font program.</summary>
+        /// <summary>
+        /// A TrueType font program.
+        /// </summary>
         FontFile2,
-        /// <summary>A font program whose format is given by the stream's /Subtype, such as an
-        /// OpenType font program with CFF outlines (/Subtype /OpenType).</summary>
+        /// <summary>
+        /// A font program whose format is given by the stream's /Subtype
+        /// </summary>
         FontFile3
     }
 

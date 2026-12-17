@@ -149,8 +149,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
 
         private static string ToUtf16BeHex(string text)
         {
-            // .NET strings are already UTF-16, so every char is one UTF-16BE code unit
-            // and surrogate pairs come out correctly without any special handling.
+            // .NET strings are already UTF-16, so every char is one UTF-16BE code unit and surrogate pairs come out correctly without any special handling.
             var sb = new StringBuilder(text.Length * 4);
             foreach (char c in text)
             {

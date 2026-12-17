@@ -57,9 +57,9 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
                     ExcelDxfFontBase font = null;
                     foreach (var el in PdfTableStyleLookup.GetApplicableTableElements(table, tableStyle, tableRow, tableCol, cell))
                     {
-                        var f = el.Style.Font;                                   // ExcelDxfFontBase
+                        var f = el.Style.Font;
                         if (f == null || !f.HasValue) continue;
-                        if (font == null) font = (ExcelDxfFontBase)f.Clone();   // Clone() returns DxfStyleBase
+                        if (font == null) font = (ExcelDxfFontBase)f.Clone();
                         else OverlayFont(font, f);
                     }
 

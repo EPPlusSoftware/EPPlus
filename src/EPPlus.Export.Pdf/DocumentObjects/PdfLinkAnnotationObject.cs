@@ -54,7 +54,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             }
             else
             {
-                // Active-content scheme (javascript:, file:, ...) -> emit an inert link, no action.
                 action = "";
             }
 

@@ -162,7 +162,7 @@ namespace EPPlus.Export.Pdf.Helpers
                         if (tc == 0) dc[th] = HDec.Build(bits, vals); else ac[th] = HDec.Build(bits, vals);
                     }
                 }
-                else if (m == 0xDD) { dri = ((d[p] & 0xFF) << 8) | (d[p + 1] & 0xFF); if (dri > 0) return false; } // restart: bail (rare for CMYK)
+                else if (m == 0xDD) { dri = ((d[p] & 0xFF) << 8) | (d[p + 1] & 0xFF); if (dri > 0) return false; }
                 else if (m == 0xEE && seg >= 14 &&
                          d[p] == (byte)'A' && d[p + 1] == (byte)'d' && d[p + 2] == (byte)'o' && d[p + 3] == (byte)'b' && d[p + 4] == (byte)'e')
                 {

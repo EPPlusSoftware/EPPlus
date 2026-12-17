@@ -26,7 +26,6 @@ namespace EPPlus.Export.Pdf
         //Creates the Pdf document asynchronously. The document is built synchronously; only the writing is asynchronous.
         internal async Task CreatePdfAsync(PdfDocumentSettings documentSettings, PdfDictionaries dictionaries, Transform layout, string fileName, CancellationToken cancellationToken)
         {
-            // Check before the file is created, so an already cancelled call does not touch the file.
             cancellationToken.ThrowIfCancellationRequested();
             var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true);
             try
@@ -38,11 +37,9 @@ namespace EPPlus.Export.Pdf
             }
             catch
             {
-                // Don't leave a truncated PDF behind, also on cancellation.
                 TryDeleteFile(fileName);
                 throw;
             }
-            // Debug output only, written synchronously.
             WriteDebugText(fileName);
         }
 
