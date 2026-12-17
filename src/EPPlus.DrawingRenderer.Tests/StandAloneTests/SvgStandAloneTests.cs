@@ -424,6 +424,30 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
         }
 
 
+
+        [TestMethod]
+        public void TextContainerNewTest()
+        {
+            var textbox = GenerateTextBox(out GroupRenderItem group);
+
+            double delta = 0.001;
+
+            textbox.LeftMargin = 10d;
+            textbox.TopMargin = 10d;
+            textbox.RightMargin = 10d;
+            textbox.BottomMargin = 10d;
+
+            textbox.InnerRotationAnchor = RotationAnchor.Middle;
+            textbox.InnerRotation = 20;
+
+
+            GenerateSvgFile("AllMarginsTextContainerRotated", group, group);
+
+            //Assert width and height changed by margins
+            Assert.AreEqual(135.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
+        }
+
         /// <summary>
         /// TODO: Discuss. Should it really work like this?
         /// There IS an argument to be made that margin should BE textbody position

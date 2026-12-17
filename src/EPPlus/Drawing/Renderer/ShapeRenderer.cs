@@ -64,7 +64,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             shapeGroup.Name = "ShapeGroup";
             shapeGroup.GroupDefaultFont = ShapeDefaultFont;
             //A shape is rotated around its center: a group at the centre holds the rotation, and the paths are added to the group under it.
-            var rotatedShape = LiveGroupRenderItem.CreatePivot(shapeGroup, () => new Vector2(parentBounds.Width / 2, parentBounds.Height / 2), out var shapeRotation, "ShapeRotation");
+            var rotatedShape = GroupRenderItemRotOffset.CreatePivot(shapeGroup, () => new Vector2(parentBounds.Width / 2, parentBounds.Height / 2), out var shapeRotation, "ShapeRotation");
             shapeRotation.LocalRotation = shape.Rotation;
 
             RenderItems.Add(shapeGroup);
@@ -280,7 +280,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             BoundingBox textParent = insetGrp;
             if (shapeRotationAngle != 0)
             {
-                textParent = LiveGroupRenderItem.CreatePivot(insetGrp, () => new Vector2(Bounds.Width / 2 - InsetTextBox.Left, Bounds.Height / 2 - InsetTextBox.Top), out var textRotation, "TextRotation");
+                textParent = GroupRenderItemRotOffset.CreatePivot(insetGrp, () => new Vector2(Bounds.Width / 2 - InsetTextBox.Left, Bounds.Height / 2 - InsetTextBox.Top), out var textRotation, "TextRotation");
                 textRotation.LocalRotation = shapeRotationAngle;
             }
 

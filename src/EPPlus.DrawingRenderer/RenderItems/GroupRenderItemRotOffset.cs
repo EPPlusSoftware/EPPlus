@@ -10,7 +10,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
     /// A typical use is the parent-pivot pattern: a group at the rotation point holds the rotation,
     /// and a group under it moves the content back by the same amount.
     /// </summary>
-    public sealed class LiveGroupRenderItem : GroupRenderItem
+    public sealed class GroupRenderItemRotOffset : GroupRenderItem
     {
         readonly Func<Vector2> _positionOffset;
 
@@ -19,7 +19,7 @@ namespace EPPlus.DrawingRenderer.RenderItems
         /// </summary>
         /// <param name="parent">The parent</param>
         /// <param name="positionOffset">Computes the offset added to the stored position each time the position is read</param>
-        public LiveGroupRenderItem(BoundingBox parent, Func<Vector2> positionOffset) : base(parent)
+        public GroupRenderItemRotOffset(BoundingBox parent, Func<Vector2> positionOffset) : base(parent)
         {
             _positionOffset = positionOffset;
         }
@@ -34,11 +34,11 @@ namespace EPPlus.DrawingRenderer.RenderItems
         /// <param name="rotationGroup">The group at the pivot: set its rotation</param>
         /// <param name="name">The name prefix of the two groups</param>
         /// <returns>The group to add the content to</returns>
-        public static LiveGroupRenderItem CreatePivot(BoundingBox parent, Func<Vector2> pivot, out LiveGroupRenderItem rotationGroup, string name = "Pivot")
+        public static GroupRenderItemRotOffset CreatePivot(BoundingBox parent, Func<Vector2> pivot, out GroupRenderItemRotOffset rotationGroup, string name = "Pivot")
         {
-            rotationGroup = new LiveGroupRenderItem(parent, pivot);
+            rotationGroup = new GroupRenderItemRotOffset(parent, pivot);
             rotationGroup.Name = name;
-            var content = new LiveGroupRenderItem(rotationGroup, () => -pivot());
+            var content = new GroupRenderItemRotOffset(rotationGroup, () => -pivot());
             content.Name = name + "Offset";
             return content;
         }

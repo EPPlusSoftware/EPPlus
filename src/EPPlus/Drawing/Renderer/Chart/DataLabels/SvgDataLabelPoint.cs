@@ -115,7 +115,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             _contentGroup = new GroupRenderItem(DataLabelPointContainer);
             _contentGroup.Name = "ContentGrp";
-            _rotatedContent = LiveGroupRenderItem.CreatePivot(_contentGroup, GetCounterRotationPivot, out var counterRotationGroup, "CounterRotation");
+            _rotatedContent = GroupRenderItemRotOffset.CreatePivot(_contentGroup, GetCounterRotationPivot, out var counterRotationGroup, "CounterRotation");
             _counterRotationGroup = counterRotationGroup;
 
             Rectangle = new RectRenderItem(_rotatedContent);

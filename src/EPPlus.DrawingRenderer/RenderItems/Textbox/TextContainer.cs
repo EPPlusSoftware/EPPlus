@@ -180,24 +180,24 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
             //The axis-aligned bounds of the turned box: the container's Size, drawn. Only filled when the owner asks for it
             //(e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
-            bgFillRect = new LiveRect(_innerGroup, GetBoundsPosition, GetBoundsSize);
+            bgFillRect = new LinkedRectRenderItem(_innerGroup, GetBoundsPosition, GetBoundsSize);
             bgFillRect.Style.FillColor = "none";
 
             //A Transform turns around its own origin, so InnerRotation is held by a group placed at the rotation point,
             //and the group under it moves the box back by the same amount. Unrotated, the box is where it would be without the pivot.
-            _pivotOffsetGroup = LiveGroupRenderItem.CreatePivot(_innerGroup, GetRotationPivot, out var rotationGroup, "Rotation");
+            _pivotOffsetGroup = GroupRenderItemRotOffset.CreatePivot(_innerGroup, GetRotationPivot, out var rotationGroup, "Rotation");
             _rotationGroup = rotationGroup;
 
             //The fill covers the whole text box (margins included) and is the text box background (see Rectangle).
             //It is the first child of the offset group, at 0,0: it is drawn below the text, turns with both
             //Rotation and InnerRotation, and its local Left/Top/Right/Bottom are those of the box.
             //BoxWidth/BoxHeight read the margins from the margin group, which is created next.
-            marginGroupFill = new LiveRect(_pivotOffsetGroup, null,
+            marginGroupFill = new LinkedRectRenderItem(_pivotOffsetGroup, null,
                 () => _marginGroup == null ? Vector2.Zero : new Vector2(BoxWidth, BoxHeight));
             SetHelperFill();
 
             //Placed at the left and top margins, read when its position is read.
-            _marginGroup = new LiveGroupRenderItem(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
+            _marginGroup = new GroupRenderItemRotOffset(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
             _marginGroup.Name = "MarginGroup";
         }
 
@@ -518,15 +518,16 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         #region Live parts
         /// <summary>
         /// A rectangle whose position and size are computed when read.
+        /// It is Linked to the input function
         /// The position function is added to the stored position; the size function replaces the stored size.
         /// A null function keeps the stored value.
         /// </summary>
-        sealed class LiveRect : RectRenderItem
+        sealed class LinkedRectRenderItem : RectRenderItem
         {
             readonly Func<Vector2> _positionOffset;
             readonly Func<Vector2> _size;
 
-            public LiveRect(Transform parent, Func<Vector2> positionOffset, Func<Vector2> size) : base(parent)
+            public LinkedRectRenderItem(Transform parent, Func<Vector2> positionOffset, Func<Vector2> size) : base(parent)
             {
                 _positionOffset = positionOffset;
                 _size = size;
