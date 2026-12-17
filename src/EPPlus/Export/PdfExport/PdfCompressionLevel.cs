@@ -18,11 +18,17 @@ namespace OfficeOpenXml.Export.PdfExport
     /// </summary>
     public enum PdfCompressionLevel
     {
-        /// <summary>Fastest export, largest file.</summary>
+        /// <summary>
+        /// Fastest export, largest file
+        /// </summary>
         Fastest,
-        /// <summary>A balance between export speed and file size.</summary>
+        /// <summary>
+        /// A balance between export speed and file size
+        /// </summary>
         Balanced,
-        /// <summary>Smallest file, slowest export. This is the default.</summary>
+        /// <summary>
+        /// Smallest file, slowest export. This is the default
+        /// </summary>
         Smallest
     }
 }

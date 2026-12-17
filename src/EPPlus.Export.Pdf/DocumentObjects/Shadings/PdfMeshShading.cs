@@ -33,9 +33,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Shadings
             _mesh = BuildMesh(gradientFillData);
         }
 
-        // Focus (fx,fy) and half-extents (dx,dy) in unit space for the 5 Excel
-        // presets; anything else falls back to centre. v (y) is "up" in PDF space,
-        // so Top==0 => focus at the top (fy = 1).
         private static void GetFocus(PdfCellGradientFillData d,
             out double fx, out double fy, out double dx, out double dy)
         {
@@ -65,9 +62,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Shadings
 
             // Colour stops: t = 0 at the focus, t = 1 at the edge.
             bool has3 = !d.Color3.Equals(Color.Empty);
-            var stops = has3
-                ? new (double t, Color c)[] { (0.0, d.Color1), (0.5, d.Color3), (1.0, d.Color2) }
-                : new (double t, Color c)[] { (0.0, d.Color1), (1.0, d.Color2) };
+            var stops = has3 ? new (double t, Color c)[] { (0.0, d.Color1), (0.5, d.Color3), (1.0, d.Color2) } : new (double t, Color c)[] { (0.0, d.Color1), (1.0, d.Color2) };
 
             var buf = new List<byte>();
             for (int i = 0; i < stops.Length - 1; i++)
@@ -76,9 +71,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Shadings
                 var (tb, cb) = stops[i + 1];
                 var inner = IsoRect(fx, fy, dx, dy, ta);
                 var outer = IsoRect(fx, fy, dx, dy, tb);
-
-                // Two triangles per side of the frame; degenerate ones are skipped
-                // (inner ring is a point, or a side coincides with the cell edge).
                 for (int k = 0; k < 4; k++)
                 {
                     int k1 = (k + 1) & 3;
@@ -94,21 +86,19 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Shadings
         {
             double area = Math.Abs((p1[0] - p0[0]) * (p2[1] - p0[1])
                                  - (p2[0] - p0[0]) * (p1[1] - p0[1]));
-            if (area < 1e-9) return; // drop zero-area triangles
+            if (area < 1e-9) return;
 
             AddVertex(buf, p0, c0);
             AddVertex(buf, p1, c1);
             AddVertex(buf, p2, c2);
         }
 
-        // Free-form vertex: flag(1) x(2) y(2) r(1) g(1) b(1). All flags = 0, so
-        // every three consecutive vertices form an independent triangle.
         private static void AddVertex(List<byte> buf, double[] p, Color c)
         {
             buf.Add(0);
             AddUInt16(buf, p[0]);
             AddUInt16(buf, p[1]);
-            buf.Add(ToByte(c.GetR())); // GetR/G/B are normalised 0..1 (DeviceRGB)
+            buf.Add(ToByte(c.GetR()));
             buf.Add(ToByte(c.GetG()));
             buf.Add(ToByte(c.GetB()));
         }
@@ -116,7 +106,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Shadings
         private static void AddUInt16(List<byte> buf, double unit)
         {
             int v = (int)Math.Round(Clamp01(unit) * 65535.0);
-            buf.Add((byte)((v >> 8) & 0xFF)); // big-endian
+            buf.Add((byte)((v >> 8) & 0xFF));
             buf.Add((byte)(v & 0xFF));
         }
 

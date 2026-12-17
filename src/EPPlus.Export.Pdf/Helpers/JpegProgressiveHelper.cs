@@ -187,7 +187,7 @@ namespace EPPlus.Export.Pdf.Helpers
                 }
                 else if (m == 0xC0 || m == 0xC1 || m == 0xC3 || (m >= 0xC5 && m <= 0xCB) || (m >= 0xCD && m <= 0xCF))
                 {
-                    return null; // not progressive Huffman — not our job
+                    return null; // not progressive Huffman
                 }
                 else if (m == 0xDB) { var s = new byte[segEnd - i]; System.Array.Copy(d, i, s, 0, s.Length); dqtSegs.Add(s); }
                 else if (m == 0xC4)
@@ -203,7 +203,7 @@ namespace EPPlus.Export.Pdf.Helpers
                         if (tc == 0) dc[th] = HDec.Build(bits, vals); else ac[th] = HDec.Build(bits, vals);
                     }
                 }
-                else if (m == 0xDD) { dri = ((d[p] & 0xFF) << 8) | (d[p + 1] & 0xFF); if (dri > 0) return null; } // progressive+restart: bail (rare)
+                else if (m == 0xDD) { dri = ((d[p] & 0xFF) << 8) | (d[p + 1] & 0xFF); if (dri > 0) return null; } // progressive+restart
                 else if (m == 0xDA) // SOS — one scan
                 {
                     if (!setup) return null;

@@ -158,7 +158,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             double line0Width = cell.TextLines.Count > 0 ? cell.TextLines[0].Width : 0d;
             bool isVertical = cell.CellAlignmentData.IsVertical;
             double stackWidth = isVertical ? cell.TextLines.GetWidthOfCollection() : 0d;
-
             double rotation = textRotation * System.Math.PI / 180.0;
             for (int k = 0; k < cell.TextLines.Count; k++)
             {
@@ -200,7 +199,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                         shapedTextCharStart += shapedTextCharCount;
                     }
                     var shapedText = cell.ShapedTexts[shapedTextIndex];
-
                     // find the starting glyph within that ShapedText using StartRtIdx
                     int glyphStart = 0;
                     int charOffsetInShapedText = textFormat.StartFullTextIdx - shapedTextCharStart;
@@ -225,7 +223,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                         shapedText = cell.ShapedTexts[shapedTextIndex];
                         glyphStart = 0;
                     }
-
                     var richInfo = originalFragment.RichTextOptions;
                     var textLength = shapedText.ShapedText.GetWidthInPoints((float)richInfo.Size);
                     var color = richInfo.FontColor;
@@ -294,24 +291,10 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                     int charsRendered = 0;
                     var sb = new StringBuilder();
                     sb.Append("[");
-
-                    // Text rise currently in effect inside the TJ sequence below, in unscaled
-                    // text space units. Text rise is part of the text state and is NOT reset by
-                    // BT/ET, so it has to be put back to zero before leaving this block.
                     double currentRise = 0.0;
-
                     for (int j = glyphStart; j < shapedText.ShapedText.Glyphs.Length; j++)
                     {
                         var glyph = shapedText.ShapedText.Glyphs[j];
-
-                        // Stop once this fragment's characters are all accounted for - but only
-                        // at a glyph that actually consumes a character. A glyph with CharCount 0
-                        // is a CONTINUATION of the preceding glyph's cluster (GSUB Multiple
-                        // Substitution expands one character into several glyphs, and the whole
-                        // CharCount sits on the first of them). Breaking on it would drop the
-                        // tail of the cluster whenever the expansion falls at the end of a
-                        // fragment - e.g. rendering only the first glyph of a decomposed
-                        // character.
                         if (charsRendered >= fragmentCharCount && glyph.CharCount > 0)
                             break;
 
@@ -323,48 +306,25 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                             sb.Append("[");
                             currentFontId = glyph.FontId;
                         }
-
-                        // Glyph metrics are in font units, TJ numbers are in 1/1000 em, so
-                        // offsets and advances have to be scaled by 1000 / unitsPerEm. The em
-                        // square is resolved per glyph because a fallback font can use a
-                        // different one than the primary font. Same scaling as /W in PdfCIDFont.
-                        ushort unitsPerEm = GetUnitsPerEm(
-                            shapedText.ShapedText.FontUnitsPerEm,
-                            glyph.FontId,
-                            fontResource.fontData.HeadTable.UnitsPerEm);
-
-                        // A vertical offset cannot be expressed inside a TJ array, which only
-                        // adjusts horizontally. Ts (text rise) shifts the baseline without
-                        // touching the text matrix, so the horizontal position accumulated by
-                        // the preceding TJ advances is preserved. Ts is a text state operator
-                        // and must sit outside the array, hence the close and reopen.
+                        ushort unitsPerEm = GetUnitsPerEm(shapedText.ShapedText.FontUnitsPerEm, glyph.FontId, fontResource.fontData.HeadTable.UnitsPerEm);
                         double rise = glyph.YOffset == 0 ? 0.0 : glyph.YOffset * size / unitsPerEm;
                         if (rise != currentRise)
                         {
                             sb.Append($"] TJ\n{rise.ToPdfStringF4()} Ts\n[");
                             currentRise = rise;
                         }
-
-                        // A horizontal offset IS a pen displacement, so TJ can express it. It is
-                        // applied before the glyph and taken back after it, leaving the pen where
-                        // it would have been. Positive TJ numbers move left, hence the negation.
                         double xOffset = glyph.XOffset == 0 ? 0.0 : glyph.XOffset * 1000.0 / unitsPerEm;
                         if (xOffset != 0.0)
                         {
                             sb.Append($"{(-xOffset).ToPdfStringF0()} ");
                         }
-
-                        // The code is the CID, which is the glyph ID except for a font with
-                        // CID-keyed CFF outlines. Same font lookup as PdfCellContentLayout.GidsAndCharMap.
                         var usedFonts = shapedText.UsedFonts;
                         var glyphFont = usedFonts != null && glyph.FontId < usedFonts.Count ? usedFonts[glyph.FontId] : null;
                         sb.Append($"<{PdfFontResource.GetCharacterCode(glyphFont, glyph.GlyphId):X4}>");
-
                         if (xOffset != 0.0)
                         {
                             sb.Append($" {xOffset.ToPdfStringF0()}");
                         }
-
                         int kerning = glyph.XAdvance - glyph.BaseAdvance;
                         if (kerning != 0)
                         {
@@ -543,8 +503,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 left = System.Math.Min(left, System.Math.Min(line.X1, line.X2));
                 right = System.Math.Max(right, System.Math.Max(line.X1, line.X2));
             }
-            //right = System.Math.Min(right, pageSettings.PageSize.WidthPu);
-            //bottom = System.Math.Max(bottom, 0d);
             var pad = GridLine.Width * 4;
             var x = left + pl.HeadingWidth + pl.PrintTitleWidth - pad;
             var y = bottom - pad;
@@ -556,51 +514,45 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         public void AddDataBarLayout(PdfDataBarLayout bar)
         {
             if (bar.Size.X <= 0d || bar.Size.Y <= 0d) return;
-
             const double inset = 1.0;
             double leftX = bar.LocalPosition.X + inset;
             double barY = bar.LocalPosition.Y + inset;
             double innerW = bar.Size.X - 2 * inset;
             double barH = bar.Size.Y - 2 * inset;
             if (innerW <= 0d || barH <= 0d) return;
-
             double axisX = leftX + bar.AxisFraction * innerW;
             double frac = bar.Percentage / 100d;
-
             double barX, barW;
-            if (bar.IsNegative)                                   // grow left from the axis
+            if (bar.IsNegative)
             {
                 barW = frac * (bar.AxisFraction * innerW);
                 barX = axisX - barW;
             }
-            else                                                  // grow right from the axis (or left edge)
+            else
             {
                 barW = frac * ((1d - bar.AxisFraction) * innerW);
                 barX = axisX;
             }
-
-            if (bar.IsRightToLeft)                                 // mirror within the inner area
+            if (bar.IsRightToLeft)
+            {
                 barX = leftX + innerW - (barX - leftX) - barW;
-
+            }
             if (barW > 0d && bar.FillColor != Color.Empty)
             {
                 BeginArtifact();
                 commands.Add("q");
                 if (bar.Gradient)
                 {
-                    // Excel's data bar gradient is solid at the axis end and fades lighter toward the value
-                    // end. Approximate with thin solid slices — cheap, no per-bar shading objects.
                     bool solidAtLeft = bar.IsNegative ? bar.IsRightToLeft : !bar.IsRightToLeft;
                     const int slices = 24;
                     double sliceW = barW / slices;
                     for (int i = 0; i < slices; i++)
                     {
-                        double t = (i + 0.5) / slices;            // left -> right across the bar
-                        double mix = solidAtLeft ? t : 1d - t;    // 0 at the solid (axis) end, 1 at the faded end
+                        double t = (i + 0.5) / slices;
+                        double mix = solidAtLeft ? t : 1d - t;
                         Color c = PdfColor.LerpToWhite(bar.FillColor, mix);
                         double sx = barX + i * sliceW;
                         commands.Add(c.ToFillCommand());
-                        // +0.3 overlap so slice seams don't show as hairlines
                         commands.Add($"{sx.ToPdfString()} {barY.ToPdfString()} {(sliceW + 0.3).ToPdfString()} {barH.ToPdfString()} re");
                         commands.Add("f");
                     }
@@ -612,7 +564,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                     commands.Add("f");
                 }
 
-                // Border: stroke the whole bar outline once (not per slice).
                 if (bar.BorderColor != null)
                 {
                     commands.Add(bar.BorderColor.Value.ToStrokeCommand());
@@ -623,14 +574,13 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 commands.Add("Q");
                 EndArtifact();
             }
-
-            if (bar.AxisColor != null)                            // thin vertical axis line
+            if (bar.AxisColor != null)
             {
                 BeginArtifact();
                 commands.Add("q");
                 commands.Add(bar.AxisColor.Value.ToStrokeCommand());
-                commands.Add($"{(GridLine.Width*3).ToPdfString()} w");   // thicker (was GridLine.HalfWidth)
-                commands.Add("[1 1] 0 d");                            // dash: 2 pts on, 2 pts off
+                commands.Add($"{(GridLine.Width*3).ToPdfString()} w");
+                commands.Add("[1 1] 0 d");
                 commands.Add($"{axisX.ToPdfString()} {barY.ToPdfString()} m");
                 commands.Add($"{axisX.ToPdfString()} {(barY + barH).ToPdfString()} l");
                 commands.Add("S");
@@ -643,31 +593,28 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         {
             double cellW = icon.Size.X, cellH = icon.Size.Y;
             if (cellW <= 0d || cellH <= 0d) return;
-
             const double inset = 1.5;
             double size = icon.IconSize > 0d ? icon.IconSize : System.Math.Min(cellW, cellH) - 2 * inset;
-
             double maxW = cellW - 2 * inset;
             double maxH = cellH - 2 * inset;
-            if (maxW > 0d && size > maxW) size = maxW;   // never wider than the cell
-            if (maxH > 0d && size > maxH) size = maxH;   // never taller than the cell
+            if (maxW > 0d && size > maxW) size = maxW;
+            if (maxH > 0d && size > maxH) size = maxH;
             if (size <= 0d) return;
-
-            double iconX = icon.LocalPosition.X + inset;   // always left
+            double iconX = icon.LocalPosition.X + inset;
             double iconY;
             switch (icon.VerticalAlignment)
             {
                 case ExcelVerticalAlignment.Top:
                 case ExcelVerticalAlignment.Distributed:
                 case ExcelVerticalAlignment.Justify:
-                    iconY = icon.LocalPosition.Y + (cellH - size) - inset;   // top of cell
+                    iconY = icon.LocalPosition.Y + (cellH - size) - inset;
                     break;
                 case ExcelVerticalAlignment.Center:
-                    iconY = icon.LocalPosition.Y + (cellH - size) / 2d;      // middle
+                    iconY = icon.LocalPosition.Y + (cellH - size) / 2d;
                     break;
                 case ExcelVerticalAlignment.Bottom:
                 default:
-                    iconY = icon.LocalPosition.Y + inset;                    // bottom of cell
+                    iconY = icon.LocalPosition.Y + inset;
                     break;
             }
             double s = size / 100d;

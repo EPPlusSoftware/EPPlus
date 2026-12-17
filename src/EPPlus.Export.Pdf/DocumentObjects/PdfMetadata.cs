@@ -73,8 +73,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
 
         protected override void WriteBody(PdfWriter w)
         {
-            // UTF-8, no filter: the <?xpacket begin="\uFEFF"?> encodes to the EF BB BF marker, and
-            // high-byte text survives because we write raw bytes rather than via PdfWriter.Text (ASCII).
             var xmp = Encoding.UTF8.GetBytes(BuildXmp());
             w.Text($"<< /Type /Metadata /Subtype /XML /Length {xmp.Length.ToPdfStringF0()} >>\nstream\n");
             w.Bytes(xmp);

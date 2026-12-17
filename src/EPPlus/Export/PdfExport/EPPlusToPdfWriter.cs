@@ -24,7 +24,6 @@ using OfficeOpenXml.Export.PdfExport.TextShaping;
 using OfficeOpenXml.Utils.FileUtils;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -33,10 +32,6 @@ namespace OfficeOpenXml.Export.PdfExport
     /// <summary>
     /// Collects the text/layout information required to render a workbook, a set of worksheets or a
     /// set of ranges as a PDF document.
-    /// 
-    /// The constructors only store the input - they do not perform any work. Call <see cref="Save(string)"/>,
-    /// <see cref="Save(Stream)"/> or one of the SaveAsync methods to actually build the PDF and write it.
-    /// An instance can only be saved once.
     /// </summary>
     internal partial class EPPlusToPdfWriter
     {
@@ -50,11 +45,6 @@ namespace OfficeOpenXml.Export.PdfExport
             }
         }
 
-        // Captures which "build" method to run (worksheet collection, single worksheet or range
-        // collection) together with the data it needs, but NOT the destination (file/stream).
-        // The build returns the finished layout. Any temporary comments/notes worksheet created while
-        // building is registered in _sheetsWithTemporaryComments as soon as it exists, and is removed
-        // by the Save methods, also when the build or the write fails.
         private readonly PdfRenderSettings _pageSettings;
         private readonly Func<Transform> _build;
         private readonly List<PdfWorksheet> _sheetsWithTemporaryComments = new List<PdfWorksheet>();
@@ -196,8 +186,7 @@ namespace OfficeOpenXml.Export.PdfExport
         }
 
         //
-        // SAVE - this is where the actual work happens. Every constructor above only stores the
-        // input; nothing is built until one of these is called.
+        // SAVE
         //
 
         /// <summary>
@@ -236,8 +225,6 @@ namespace OfficeOpenXml.Export.PdfExport
             }
         }
 
-        // An instance can only build once: _dictionaries, _addTextForHeadings and the page settings
-        // are mutated during the build.
         private void BeginSave()
         {
             if (_build == null)
@@ -247,8 +234,6 @@ namespace OfficeOpenXml.Export.PdfExport
             _isUsed = true;
         }
 
-        // Removes the temporary comments/notes worksheets, so the source workbook isn't
-        // permanently mutated by the PDF export.
         private void DeleteTemporarySheets()
         {
             foreach (var pdfSheet in _sheetsWithTemporaryComments)
@@ -321,14 +306,13 @@ namespace OfficeOpenXml.Export.PdfExport
             return Layout;
         }
 
-        // Build subsets ONCE for the whole document, after all sheets have been collected.
-        // Replaces the old per-sheet pass-2 loop over _dictionaries.Fonts.
+        // Build subsets for the whole document.
         internal void BuildSubsets(PdfRenderSettings pageSettings)
         {
             _dictionaries.BuildSubsets(pageSettings);
         }
 
-        // Pass 3: shape one sheet using the already-built providers. Call after BuildSubsets.
+        // Shape one sheet using the already-built providers.
         internal void ShapeTextInPdfWorksheet(PdfRenderSettings pageSettings, PdfWorksheet pdfSheet)
         {
             IterateCells(pdfSheet, cell => PdfTextShaper.ShapeText(pageSettings, _dictionaries, cell));
@@ -605,7 +589,6 @@ namespace OfficeOpenXml.Export.PdfExport
                 cnPageSettings.ShowHeadings = false;
                 cnPageSettings.ExportTime = pageSettings.ExportTime;
                 pdfSheet.CommentsAndNotesSheet = PdfCommentsAndNotes.CreateCommentAndNotesPages(pdfSheet.CommentsAndNotesCollections, pdfSheet.Worksheet);
-                // Register immediately, so the sheet is removed even if anything below or later in the build throws.
                 _sheetsWithTemporaryComments.Add(pdfSheet);
                 pdfSheet.CommentsAndNotes = new PdfRange(pdfSheet.CommentsAndNotesSheet.Dimension, false);
                 pdfSheet.CommentsAndNotes = GetMaps(cnPageSettings, pdfSheet, pdfSheet.CommentsAndNotes);

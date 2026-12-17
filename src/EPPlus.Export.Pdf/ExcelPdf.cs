@@ -73,7 +73,7 @@ namespace EPPlus.Export.Pdf
             return null;
         }
 
-        //Add Fonts //Need to update this method a bit. We should check for all default fonts and not only courier new? Also need to check if we are allowed to embedd the font.
+        //Add Fonts
         internal void AddFontData()
         {
             foreach (var f in _dictionaries.Fonts)
@@ -510,7 +510,7 @@ namespace EPPlus.Export.Pdf
             var page = pageObjs[0];
             var field = new PdfFormFieldObject(_document.Count + 1, page.objectNumber);
             _document.Add(field);
-            page.annotationObjectNumbers.Add(field.objectNumber);   // widget must also be in the page's /Annots
+            page.annotationObjectNumbers.Add(field.objectNumber);
 
             var acro = new PdfAcroForm(_document.Count + 1, new List<int> { field.objectNumber });
             _document.Add(acro);
@@ -563,14 +563,10 @@ namespace EPPlus.Export.Pdf
         // Builds the logical structure tree (PDF/A level A) from the tagged content collected per page.
         private void AddStructureTree(PdfCatalog catalog)
         {
-            // Tree root first, so children can reference it as their parent.
             var treeRoot = new PdfStructTreeRoot(_document.Count + 1);
             _document.Add(treeRoot);
-
-            // One Document element: the tree root's only child and the parent of every tagged leaf.
             var docElem = new PdfStructElem(_document.Count + 1, "Document", treeRoot.objectNumber) { Kids = new List<int>() };
             _document.Add(docElem);
-
             var pageEntries = new List<KeyValuePair<int, List<int>>>();
             int structParents = 0;
             foreach (var (page, content) in _taggedPages)
@@ -591,15 +587,12 @@ namespace EPPlus.Export.Pdf
                 pageEntries.Add(new KeyValuePair<int, List<int>>(structParents, leavesByMcid));
                 structParents++;
             }
-
             var parentTree = new PdfStructParentTree(_document.Count + 1);
             parentTree.Entries.AddRange(pageEntries);
             _document.Add(parentTree);
-
             treeRoot.RootElemObjectNumber = docElem.objectNumber;
             treeRoot.ParentTreeObjectNumber = parentTree.objectNumber;
             treeRoot.ParentTreeNextKey = structParents;
-
             catalog.StructTreeRootObjectNumber = treeRoot.objectNumber;
             if (!string.IsNullOrEmpty(_documentSettings.Language))
             {
@@ -614,7 +607,6 @@ namespace EPPlus.Export.Pdf
         //Creates the Pdf document and writes it to a file.
         internal void CreatePdf(PdfDocumentSettings documentSettings, PdfDictionaries dictionaries, Transform layout, string fileName)
         {
-            // Opened outside the try, so a file we never opened (e.g. locked by another process) is never deleted.
             var fs = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None);
             try
             {
@@ -625,7 +617,6 @@ namespace EPPlus.Export.Pdf
             }
             catch
             {
-                // Don't leave a truncated PDF behind.
                 TryDeleteFile(fileName);
                 throw;
             }
@@ -638,19 +629,7 @@ namespace EPPlus.Export.Pdf
             ValidateStream(stream);
             PdfCatalog catalog;
             PdfInfoObject info;
-
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-
             BuildDocument(documentSettings, dictionaries, layout, out catalog, out info);
-
-
-            System.Diagnostics.Debug.WriteLine($"BuildDocument: {sw.ElapsedMilliseconds} ms");
-            sw.Restart();
-
-
-            // Each object is serialized to a reusable buffer and then copied to the target stream.
-            // Cross-reference offsets are counted from the bytes written, so the target stream
-            // does not need to be seekable.
             var crossRefTable = new PdfCrossRefTable();
             long offset = 0;
             using (var buffer = new MemoryStream())
@@ -672,11 +651,9 @@ namespace EPPlus.Export.Pdf
                 _debugText?.Append(writer.DebugText);
             }
             stream.Flush();
-
-            System.Diagnostics.Debug.WriteLine($"Write: {sw.ElapsedMilliseconds} ms");
         }
 
-        // Phase 1: builds all PDF objects in memory. Pure CPU work, shared by the sync and async paths.
+
         private void BuildDocument(PdfDocumentSettings documentSettings, PdfDictionaries dictionaries, Transform layout, out PdfCatalog catalog, out PdfInfoObject info)
         {
             _documentSettings = documentSettings;
@@ -735,9 +712,7 @@ namespace EPPlus.Export.Pdf
             w.Text(Header);
             if (_documentSettings.ArchiveFormat != PdfArchiveFormat.None)
             {
-                // PDF/A: a binary marker comment (four bytes > 127) so every tool treats the file
-                // as binary. Written as raw bytes because PdfWriter.Text emits ASCII, which would
-                // otherwise turn the high bytes into '?'.
+                // PDF/A binary marker comment so every tool treats the file as a binary.
                 w.Text("%");
                 w.Bytes(new byte[] { 0xE2, 0xE3, 0xCF, 0xD3 });
                 w.Text("\n");

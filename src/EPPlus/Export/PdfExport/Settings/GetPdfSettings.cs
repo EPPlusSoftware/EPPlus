@@ -44,20 +44,16 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
             var footerMargin = UnitConversion.ToMillimeters(eps.FooterMargin);
             settings.Margins = new PdfMargins(topMargin, bottomMargin, leftMargin, rightMargin, headerMargin, footerMargin);
             settings.Orientation = (Orientations)eps.Orientation;
-            //Scaling is not yet implemented.
             settings.Scaling = eps.FitToPage ? new PdfScaling(eps.FitToWidth, eps.FitToHeight) : new PdfScaling(eps.Scale / 100d);
             settings.ShowHeadings = eps.ShowHeaders;
             settings.RowsToRepeatAtTop = eps.RepeatRows != null ? eps.RepeatRows.Address : null;
             settings.ColumnsToRepeatAtLeft = eps.RepeatColumns != null ? eps.RepeatColumns.Address : null;
-            //Print area is implemented and uses the defined name instead of this setting. this setting should override the print area defined name.
             settings.PrintArea = eps.PrintArea != null ? eps.PrintArea.Address : null;
             settings.ShowGridLines = eps.ShowGridLines;
             settings.CenterOnPageHorizontally = eps.HorizontalCentered;
             settings.CenterOnPageVertically = eps.VerticalCentered;
             settings.PageOrders = (PageOrders)eps.PageOrder;
-            //Black and white is not yet implemented.
             settings.BlackAndWhite = eps.BlackAndWhite;
-            //Draft is not implemtened.
             settings.Draft = eps.Draft;
             settings.PageSize = GetPageSize(eps.PaperSize);
             settings.CommentsAndNotes = (CommentsAndNotes)eps.CellComments;
@@ -83,9 +79,6 @@ namespace OfficeOpenXml.Export.PdfExport.Settings
             s.Language = e.Language;
             if (e.ArchiveFormat != OfficeOpenXml.Export.PdfExport.PdfArchiveFormat.None)
             {
-                // Archival PDF (PDF/A) requires every font to be embedded and forbids the hidden
-                // form-field suppressor widget (a Widget annotation with the Hidden flag set and no
-                // appearance stream), so both are forced regardless of the other settings.
                 s.EmbeddFonts = true;
                 s.SuppressFormFieldDetection = false;
             }

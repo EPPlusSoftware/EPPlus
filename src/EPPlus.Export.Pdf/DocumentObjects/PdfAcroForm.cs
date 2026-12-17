@@ -16,9 +16,6 @@ using System.Linq;
 
 namespace EPPlus.Export.Pdf.DocumentObjects
 {
-    // Minimal AcroForm whose only job is to declare that the document already
-    // has form fields (see PdfFormFieldObject). NeedAppearances is false so no
-    // viewer tries to regenerate appearances for the invisible field.
     internal class PdfAcroForm : PdfObject
     {
         private readonly List<int> fieldObjectNumbers;

@@ -18,10 +18,10 @@ namespace OfficeOpenXml.Export.PdfExport
     /// Document-level options for exporting a workbook, worksheets or ranges to PDF.
     /// <para>
     /// These are settings that have no representation in the worksheet's print setup
-    /// (<see cref="ExcelPrinterSettings"/>). Page layout — margins, orientation, paper size,
-    /// gridlines, headings, repeat rows/columns, print area, comments, errors and so on — is
-    /// not configured here; it is taken from each worksheet's <see cref="ExcelPrinterSettings"/>
-    /// at export time. Where a setting below can also be varied per worksheet, the worksheet-level
+    /// (<see cref="ExcelPrinterSettings"/>). Page layout, margins, orientation, paper size,
+    /// gridlines, headings, repeat rows/columns, print area, comments, errors and so on is
+    /// not configured here. It is taken from each worksheet's <see cref="ExcelPrinterSettings"/>
+    /// at export time. Where a setting can also be varied per worksheet, the worksheet-level
     /// override takes precedence over the value set here.
     /// </para>
     /// </summary>
@@ -44,19 +44,19 @@ namespace OfficeOpenXml.Export.PdfExport
 
         /// <summary>
         /// If true, the export adds a single hidden, read-only form field so the document presents
-        /// itself as an already-prepared form. This stops Adobe Acrobat / Reader from auto-detecting
+        /// itself as an already-prepared form. This stops Adobe Acrobat Reader from auto-detecting
         /// the cell grid as fillable form fields. Default is <c>true</c>.
         /// </summary>
         public bool SuppressFormFieldDetection { get; set; } = true;
 
         /// <summary>
-        /// Value written to the PDF's /Author metadata. When null or empty, the workbook's
+        /// Value written to the PDF's Author metadata. When null or empty, the workbook's
         /// document properties are used.
         /// </summary>
         public string Author { get; set; }
 
         /// <summary>
-        /// Value written to the PDF's /Title metadata. When null or empty, the workbook's
+        /// Value written to the PDF's Title metadata. When null or empty, the workbook's
         /// document properties are used.
         /// </summary>
         public string Title { get; set; }
@@ -69,18 +69,17 @@ namespace OfficeOpenXml.Export.PdfExport
 
         /// <summary>
         /// The archival PDF format to target. When set to a value other than
-        /// <see cref="PdfArchiveFormat.None"/>, the export produces an archivable file (e.g. PDF/A):
-        /// all fonts are embedded, an sRGB output intent and XMP metadata are written, a document
-        /// /ID is emitted, and features the target format does not permit are disabled. Note that
-        /// in an archival mode <see cref="SuppressFormFieldDetection"/> is forced off, because the
-        /// hidden form-field marker it adds is not valid PDF/A. Default is <see cref="PdfArchiveFormat.None"/>.
+        /// <see cref="PdfArchiveFormat.None"/>, the export produces an archivable file (e.g. PDF/A).
+        /// All fonts are embedded, an sRGB output intent and metadata is written
+        /// and features the target format does not permit are disabled. Note that
+        /// in an archival mode some settings will be overwritten.
         /// </summary>
         public PdfArchiveFormat ArchiveFormat { get; set; } = PdfArchiveFormat.None;
 
         /// <summary>
-        /// The timestamp written as the document's creation and modification dates, and used for the
-        /// header/footer date (&amp;D) and time (&amp;T) codes. When null (the default), the moment the
-        /// export starts is used. Set it to produce a deterministic, reproducible timestamp.
+        /// The timestamp written as the document's creation and modification dates. It is also used for the
+        /// header/footer date. When null (the default), the moment the export starts is used as the timestamp.
+        /// Set it to produce a deterministic, reproducible timestamp.
         /// </summary>
         public DateTime? ExportDate { get; set; }
 

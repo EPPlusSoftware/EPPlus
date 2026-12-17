@@ -271,53 +271,40 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             }
             else if (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown)
             {
-                // Angle-aware double diagonal. Two lines parallel to the cell diagonal, offset ±h
-                // perpendicular to it so the gap equals the straight-border gap at ANY slope, each
-                // clipped to the box's inner-border rectangle so it tucks into the corners (this is
-                // what the old fixed 0.6/4.87/0.98/0.765 tucks were approximating for one angle).
                 double ddx = x2 - x1, ddy = y2 - y1;
                 double dlen = System.Math.Sqrt(ddx * ddx + ddy * ddy);
-                double upx = ddx / dlen, upy = ddy / dlen;        // unit vector along the diagonal
-                double npx = -upy, npy = upx;                     // unit perpendicular
-                double h = (G + PdfCellBorderData.OuterOffset) / 2.0;  // half-gap == straight border's (0.6125)
+                double upx = ddx / dlen, upy = ddy / dlen;
+                double npx = -upy, npy = upx;
+                double h = (G + PdfCellBorderData.OuterOffset) / 2.0;
 
                 double rxMin = System.Math.Min(x1, x2) + G, rxMax = System.Math.Max(x1, x2) - G;
                 double ryMin = System.Math.Min(y1, y2) + G, ryMax = System.Math.Max(y1, y2) - G;
 
-                ClipSegToRect(x1 + h * npx, y1 + h * npy, x2 + h * npx, y2 + h * npy,
-                              rxMin, ryMin, rxMax, ryMax, out ix1, out iy1, out ix2, out iy2);
-                ClipSegToRect(x1 - h * npx, y1 - h * npy, x2 - h * npx, y2 - h * npy,
-                              rxMin, ryMin, rxMax, ryMax, out ox1, out oy1, out ox2, out oy2);
+                ClipSegToRect(x1 + h * npx, y1 + h * npy, x2 + h * npx, y2 + h * npy, rxMin, ryMin, rxMax, ryMax, out ix1, out iy1, out ix2, out iy2);
+                ClipSegToRect(x1 - h * npx, y1 - h * npy, x2 - h * npx, y2 - h * npy, rxMin, ryMin, rxMax, ryMax, out ox1, out oy1, out ox2, out oy2);
             }
             contentStream.AddCommand(border.BorderColor.ToStrokeCommand());
             contentStream.AddCommand($"{PdfCellBorderData.DoubleWidth.ToPdfString()} w");
             contentStream.AddCommand(border.BorderStyle != ExcelBorderStyle.Dotted ? (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown ? "0 J" : "2 J") : "1 J");
             contentStream.AddCommand(PdfCellBorderData.NoDash);
-
             double idx = ix2 - ix1, idy = iy2 - iy1;
             double odx = ox2 - ox1, ody = oy2 - oy1;
             double iLen = System.Math.Sqrt(idx * idx + idy * idy);
             double oLen = System.Math.Sqrt(odx * odx + ody * ody);
-
-            // Only split the line to leave the mid-gap when both segments have real length;
-            // a zero-length (degenerate / zero-size cell) segment would divide by zero -> NaN operands.
             bool diagDoubleGap = (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown) && 
                                     DiagonalUp.BorderStyle != ExcelBorderStyle.None &&
                                     DiagonalDown.BorderStyle != ExcelBorderStyle.None &&
                                     iLen > 1e-6 &&
                                     oLen > 1e-6;
-
             if (diagDoubleGap)
             {
                 double hGap = (G + PdfCellBorderData.OuterOffset) / 2.0;
                 double cx = (x1 + x2) / 2.0, cy = (y1 + y2) / 2.0;
-                double ovx = x2 - x1, ovy = -(y2 - y1);                 // the other diagonal's direction
-
+                double ovx = x2 - x1, ovy = -(y2 - y1);
                 double ux = idx / iLen, uy = idy / iLen;
-                double sinT = 2.0 * System.Math.Abs(ux * uy);           // sin(angle between the two diagonals)
+                double sinT = 2.0 * System.Math.Abs(ux * uy); 
                 if (sinT < 0.05) sinT = 0.05;
-                double half = hGap / sinT;   // length to clear the other border
-
+                double half = hGap / sinT;
                 LineIntersect(ix1, iy1, ux, uy, cx, cy, ovx, ovy, out double gx, out double gy);
                 double xA = gx - half * ux, yA = gy - half * uy;
                 double xB = gx + half * ux, yB = gy + half * uy;
@@ -325,7 +312,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 contentStream.AddCommand($"{xA.ToPdfStringF4()} {yA.ToPdfStringF4()} l");
                 contentStream.AddCommand($"{xB.ToPdfStringF4()} {yB.ToPdfStringF4()} m");
                 contentStream.AddCommand($"{ix2.ToPdfStringF4()} {iy2.ToPdfStringF4()} l");
-
                 ux = odx / oLen; uy = ody / oLen;
                 LineIntersect(ox1, oy1, ux, uy, cx, cy, ovx, ovy, out gx, out gy);
                 xA = gx - half * ux; yA = gy - half * uy;
@@ -337,8 +323,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             }
             else
             {
-                bool loserOnSharedEdge = border.NeighborDouble
-                    && (border.LineType == LineType.Right || border.LineType == LineType.Bottom);
+                bool loserOnSharedEdge = border.NeighborDouble && (border.LineType == LineType.Right || border.LineType == LineType.Bottom);
                 if (!loserOnSharedEdge)
                 {
                     contentStream.AddCommand($"{ix1.ToPdfStringF4()} {iy1.ToPdfStringF4()} m");
@@ -353,7 +338,11 @@ namespace EPPlus.Export.Pdf.DocumentObjects
         private static void LineIntersect(double px, double py, double ux, double uy, double qx, double qy, double vx, double vy, out double ix, out double iy)
         {
             double den = ux * vy - uy * vx;
-            if (System.Math.Abs(den) < 1e-9) { ix = px; iy = py; return; }
+            if (System.Math.Abs(den) < 1e-9)
+            {
+                ix = px; iy = py;
+                return;
+            }
             double t = ((qx - px) * vy - (qy - py) * vx) / den;
             ix = px + t * ux; iy = py + t * uy;
         }
@@ -368,13 +357,36 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             {
                 if (System.Math.Abs(p[i]) < 1e-9)
                 {
-                    if (q[i] < 0) { cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay; return; } // parallel & outside
+                    if (q[i] < 0)
+                    {
+                        cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay; return;
+                    }
                 }
                 else
                 {
                     double r = q[i] / p[i];
-                    if (p[i] < 0) { if (r > t1) { cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay; return; } if (r > t0) t0 = r; }
-                    else { if (r < t0) { cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay; return; } if (r < t1) t1 = r; }
+                    if (p[i] < 0) { if (r > t1)
+                        {
+                            cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay;
+                            return;
+                        }
+                        if (r > t0)
+                        {
+                            t0 = r;
+                        }
+                    }
+                    else
+                    {
+                        if (r < t0)
+                        {
+                            cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay;
+                            return;
+                        }
+                        if (r < t1)
+                        {
+                            t1 = r;
+                        }
+                    }
                 }
             }
             cx1 = ax + t0 * dx; cy1 = ay + t0 * dy;
