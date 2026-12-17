@@ -334,16 +334,31 @@ namespace EPPlusImageRenderer
             }
             if (horizontalAxis.Title != null)
             {
+                horizontalAxis.Title.Rectangle.Height = ChartArea.Rectangle.Height / 4;
+                horizontalAxis.Title.Rectangle.Width = horizontalAxis.Rectangle?.Width ?? Plotarea.Rectangle.Width;
+
+                var tb = horizontalAxis.Title.TextBox;
+                var actualHeight = tb.RotatedHeight;
+                double top;
                 if (horizontalAxis.Axis.AxisPosition == eAxisPosition.Top)
                 {
-                    horizontalAxis.Title.TextBox.Top = GetTopAxisTitlePos() - horizontalAxis.Title.TextBox.RotatedHeight - 1.5;
+                    top = GetTopAxisTitlePos() - actualHeight - 1.5;
+                }
+                else if (horizontalAxis.Title.Overlay)
+                {
+                    //No space is kept for an overlay title, so it is drawn over the axis labels and ends where a title with space would end.
+                    top = GetBottomAxisTitlePos() + 1.5 - actualHeight;
                 }
                 else
                 {
-                    horizontalAxis.Title.TextBox.Top = GetBottomAxisTitlePos() + 1.5;
+                    top = GetBottomAxisTitlePos() + 1.5;
                 }
+                var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.GetActualWidth() / 2);
 
-                horizontalAxis.Title.TextBox.Left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (horizontalAxis.Title.TextBox.BoxWidth / 2);
+                //The textbox is rotated around its top left corner, so move it by the offset of its rotated bounds.
+                GetRotatedBoundsOffset(tb.Width, tb.Height, tb.Rotation, out double offsetX, out double offsetY);
+                tb.Left = left - offsetX;
+                tb.Top = top - offsetY;
             }
 
             if(horizontalAxis.DisplayUnitTitle!=null)
@@ -489,6 +504,18 @@ namespace EPPlusImageRenderer
             }
 
             //PlaceVerticalAxisTitle(verticalAxis);
+        }
+
+        /// <summary>
+        /// The top left corner of a box rotated around its own top left corner, relative to that corner.
+        /// </summary>
+        private static void GetRotatedBoundsOffset(double width, double height, double rotation, out double offsetX, out double offsetY)
+        {
+            var rad = MathHelper.Radians(rotation);
+            var cos = Math.Cos(rad);
+            var sin = Math.Sin(rad);
+            offsetX = Math.Min(Math.Min(0, width * cos), Math.Min(-height * sin, width * cos - height * sin));
+            offsetY = Math.Min(Math.Min(0, width * sin), Math.Min(height * cos, width * sin + height * cos));
         }
 
         private void PlaceVerticalAxisTitle(ChartAxisRenderer verticalAxis)

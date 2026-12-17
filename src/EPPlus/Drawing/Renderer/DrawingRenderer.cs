@@ -79,7 +79,9 @@ namespace OfficeOpenXml.Drawing.Renderer
             ShapeDefaultFont = new RichTextFormatDrawing();
             if (drawing is ExcelShapeBase shapeBase)
             {
-                var family = RenderContext.GetFamilyForTarget(shapeBase.Font.LatinFont);
+                //A shape uses the minor theme font unless a typeface is set. Theme font references such as +mn-lt are resolved before the target substitution.
+                var latinFont = string.IsNullOrEmpty(shapeBase.Font.LatinFont) ? "+mn-lt" : shapeBase.Font.LatinFont;
+                var family = RenderContext.GetFamilyForTarget(Theme.ResolveFontName(latinFont));
                 var importFont = shapeBase.Font;
                 ShapeDefaultFont.Family = family;
                 ShapeDefaultFont.FontColor = importFont.Color;
@@ -88,7 +90,9 @@ namespace OfficeOpenXml.Drawing.Renderer
                 ShapeDefaultFont.StrikeType = (eDrawingStrikeType)importFont.Strike;
                 ShapeDefaultFont.Baseline = importFont.Baseline;
                 ShapeDefaultFont.Capitalization = (int)importFont.Capitalization;
-                ShapeDefaultFont.Size = importFont.Size;
+                //An unset size is returned as int.MinValue. Shapes default to 11 points.
+                var size = importFont.Size;
+                ShapeDefaultFont.Size = size > 0 && float.IsNaN(size) == false ? size : global::OfficeOpenXml.Drawing.Renderer.Chart.DefaultFonts2007Style.Shape.Size;
                 ShapeDefaultFont.Spacing = importFont.Spacing;
                 ShapeDefaultFont.UnderlineColor = importFont.UnderLineColor;
                 ShapeDefaultFont.UnderlineType = (eDrawingUnderLineType)importFont.UnderLine;

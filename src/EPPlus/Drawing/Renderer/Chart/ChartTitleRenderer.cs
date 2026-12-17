@@ -50,16 +50,14 @@ namespace EPPlusImageRenderer.Svg
         /// If the title belongs to a vertical axis. Excel rotates these titles -90 degrees when the text body has no rotation.
         /// </summary>
         bool _isVerticalAxisTitle;
-        bool _isChartTitle;
         /// <summary>
-        /// If the title is drawn over the plot area. Excel draws the chart title over the plot area when the title has no overlay element.
+        /// If the title is drawn over the plot area.
         /// </summary>
         internal bool Overlay
         {
             get
             {
-                return _title.Overlay ||
-                    (_isChartTitle && _svgChart.Chart._isChartEx == false && _title.ExistsNode($"{_title._topPath}/c:overlay") == false);
+                return _title.Overlay;
             }
         }
 
@@ -75,7 +73,6 @@ namespace EPPlusImageRenderer.Svg
         {
             _svgChart = sc;
             _isVerticalAxisTitle = axis != null && axis.Axis.IsVertical;
-            _isChartTitle = axis == null && isDisplayUnitTitle == false;
 
             //These are hard coded margins for the title box.
             LeftMargin = RightMargin = 3; //4px
@@ -250,6 +247,17 @@ namespace EPPlusImageRenderer.Svg
             if (_title.TextBody.Rotation.HasValue && _title.TextBody.Rotation != 0)
             {
                 TextBox.Rotation = _title.TextBody.Rotation.Value;
+            }
+            else if (_title.TextBody.VerticalText == eTextVerticalType.Vertical270)
+            {
+                //Vertical text is drawn as text rotated a quarter, vert270 counterclockwise.
+                TextBox.Rotation = -90;
+            }
+            else if (_title.TextBody.VerticalText == eTextVerticalType.Vertical ||
+                     _title.TextBody.VerticalText == eTextVerticalType.EastAsianVertical ||
+                     _title.TextBody.VerticalText == eTextVerticalType.MongolianVertical)
+            {
+                TextBox.Rotation = 90;
             }
             else if(_title.Rotation != 0)
             {

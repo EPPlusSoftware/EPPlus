@@ -70,7 +70,8 @@ namespace EPPlus.DrawingRenderer.Svg
                     UnderlineColorString = $"<tspan style=\"fill:#{textRun._underlineColor.To6CharHexString()};{{0}}\">{{1}}</tspan>";
                 }
             }
-            if (textRun._strikeType == eDrawingStrikeType.Single)
+            // SVG has no double line-through, so a double strike is drawn as a single one.
+            if (textRun._strikeType == eDrawingStrikeType.Single || textRun._strikeType == eDrawingStrikeType.Double)
             {
                 // Line values are separated by spaces; a comma makes the whole declaration invalid.
                 decoration += decoration.Length > 0 ? " line-through" : "line-through";

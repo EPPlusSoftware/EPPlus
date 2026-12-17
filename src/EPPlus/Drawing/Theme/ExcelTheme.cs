@@ -90,16 +90,50 @@ namespace OfficeOpenXml.Drawing.Theme
             return xml;
         }
 
+        /// <summary>
+        /// Returns the typeface for a theme font reference, such as +mn-lt for the minor latin font, or <paramref name="typeface"/> if it is not a reference.
+        /// If the reference can not be resolved in this theme, for example a theme override that refers back to the theme font, the workbook theme is used.
+        /// An empty typeface is returned unchanged, so the caller can apply its own default.
+        /// </summary>
+        internal string ResolveFontName(string typeface)
+        {
+            if (IsFontReference(typeface) == false)
+            {
+                return typeface;
+            }
+            var ret = GetFontByCode(typeface);
+            if (IsFontReference(ret) && _wb != null)
+            {
+                ret = _wb.ThemeManager.GetOrCreateTheme().GetFontByCode(typeface);
+            }
+            return IsFontReference(ret) ? GetNormalStyleFontName() : ret;
+        }
+
+        /// <summary>
+        /// The font of the workbook's Normal style, used when the theme has no latin major or minor font. Aptos Narrow if there is no Normal style font.
+        /// </summary>
+        private string GetNormalStyleFontName()
+        {
+            var name = _wb?.Styles?.GetNormalStyle()?.Style?.Font?.Name;
+            return string.IsNullOrEmpty(name) ? "Aptos Narrow" : name;
+        }
+
+        private static bool IsFontReference(string typeface)
+        {
+            return string.IsNullOrWhiteSpace(typeface) == false && typeface.TrimStart()[0] == '+';
+        }
+
         internal string GetFontByCode(string fontName)
         {
             string fontNameTheme;
-            switch (fontName)
+            //Some files have spaces in the reference, for example "+ mn - lt".
+            switch (fontName?.Replace(" ", ""))
             {
                 case "+mj-lt":
-                    fontNameTheme = FontScheme.MajorFont.FirstOrDefault(x=>(x as ExcelDrawingFontSpecial)?.Type==eFontType.Latin)?.Typeface ?? "Aptos Display";
+                    fontNameTheme = FontScheme.MajorFont.FirstOrDefault(x=>(x as ExcelDrawingFontSpecial)?.Type==eFontType.Latin)?.Typeface ?? GetNormalStyleFontName();
                     break;
                 case "+mn-lt":
-                    fontNameTheme = FontScheme.MinorFont.FirstOrDefault(x => (x as ExcelDrawingFontSpecial)?.Type == eFontType.Latin)?.Typeface ?? "Aptos Narrow";
+                    fontNameTheme = FontScheme.MinorFont.FirstOrDefault(x => (x as ExcelDrawingFontSpecial)?.Type == eFontType.Latin)?.Typeface ?? GetNormalStyleFontName();
                     break;
                 case "+mj-ea":
                     fontNameTheme = FontScheme.MajorFont.FirstOrDefault(x => (x as ExcelDrawingFontSpecial)?.Type == eFontType.EastAsian)?.Typeface;

@@ -86,6 +86,10 @@ namespace EPPlusImageRenderer.Svg
             {
                 ChartTypeDrawer.AddTrendlineForwarding(ChartRenderer, _values);
             }
+            if (IsCatAx() && isDate && isCount == false && ChartRenderer.TrendLineBackward > 0)
+            {
+                ChartTypeDrawer.AddTrendlineBackward(ChartRenderer, _values);
+            }
 
 
             IsCount = isCount;
@@ -431,12 +435,14 @@ namespace EPPlusImageRenderer.Svg
         private List<string> GetAxisDisplayValues(ExcelChartAxisStandard ax, List<object> values, double? min, double? max, double? majorUnit, bool isMulti)
         {
             var displayValues = new List<string>();
-            var nf = ax.FormatTranslator;
+            //A category or date axis without a c:numFmt element shows its labels in the General format, even on a date axis.
+            var useGeneral = ax.AxisType != eAxisType.Val && ax.ExistsNode("c:numFmt") == false;
+            var nf = useGeneral ? null : ax.FormatTranslator;
             //Excel replaces the format with a default date format if the axis is date based.
             if (nf==null)
             {
                 int nfCode;
-                if(IsDateAutoAxis)
+                if(IsDateAutoAxis && useGeneral == false)
                 {
                     nfCode = 14; //14 is standard regional short date.
                 }
@@ -453,8 +459,9 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                foreach (var v in CategoryAxisScaleCalculator.GetUniqueValues(values, isMulti))
+                foreach (var value in CategoryAxisScaleCalculator.GetUniqueValues(values, isMulti))
                 {
+                    object v = useGeneral && value is DateTime dt ? dt.ToOADate() : value;
                     string s;
                     if (ax.DisplayUnit > 1)
                     {
@@ -2389,6 +2396,10 @@ namespace EPPlusImageRenderer.Svg
 
         private List<TranformPoint> GetGridLinePositionsLinear(double units)
         {
+            if (IsCatAx() && IsDateSlotAxis && GetBaseUnit() == eTimeUnit.Days)
+            {
+                return GetDateSlotGridLinePositions(units);
+            }
             double min;
             if (IsCount)
             {
@@ -2422,6 +2433,30 @@ namespace EPPlusImageRenderer.Svg
                         throw new InvalidOperationException("Invalid axis position.");
                 }
                 if (units == 0) break;
+            }
+            return points;
+        }
+
+        /// <summary>
+        /// A date axis drawn between tick marks has one slot per day. The gridlines are on the slot edges, as the tick marks.
+        /// </summary>
+        private List<TranformPoint> GetDateSlotGridLinePositions(double units)
+        {
+            var pa = ChartRenderer.Plotarea;
+            var slots = Math.Floor(Max) - Math.Floor(Min) + 1;
+            var step = Math.Max(1D, Math.Round(units));
+            var points = new List<TranformPoint>();
+            for (double slot = 0; slot <= slots + 1e-9; slot += step)
+            {
+                var fraction = slot / slots;
+                if (Axis.IsVertical)
+                {
+                    points.Add(new TranformPoint(0f, (float)(pa.Rectangle.Height - fraction * pa.Rectangle.Height)));
+                }
+                else
+                {
+                    points.Add(new TranformPoint((float)(fraction * pa.Rectangle.Width), 0f));
+                }
             }
             return points;
         }
