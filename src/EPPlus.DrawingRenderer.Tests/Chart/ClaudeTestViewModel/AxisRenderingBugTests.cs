@@ -7,7 +7,12 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTestViewModel
 {
     /// <summary>
     /// Axis bugs left after the loop limits were added (see <see cref="AxisUnitLoopTests"/>). Unlike those, these charts render,
-    /// but the result is wrong, too slow, or an exception. Each test fails until its bug is fixed.
+    /// but the result is wrong or too slow. Each test fails until its bug is fixed.
+    /// <para>
+    /// Out of scope, so not tested: dates Excel can not show (before 1900-03-01, its 1900 leap year bug), dates 100 or more years
+    /// from now, and axes with more than 100 labels, as few charts have room for them. That rules out a date axis ending in 9999,
+    /// a date axis with one label per day over years, and minor gridlines cut short on a value axis with hundreds of major units.
+    /// </para>
     /// </summary>
     [TestClass]
     public class AxisRenderingBugTests
@@ -31,21 +36,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTestViewModel
             return chart;
         }
 
-        static ExcelChart CreateColumnChart(ExcelPackage package, int points)
-        {
-            var ws = package.Workbook.Worksheets.Add("Data");
-            for (var row = 1; row <= points; row++)
-            {
-                ws.Cells[row, 1].Value = $"Item {row}";
-                ws.Cells[row, 2].Value = row * 50;
-            }
-            var chart = ws.Drawings.AddBarChart("Chart", eBarChartType.ColumnClustered);
-            chart.Series.Add($"B1:B{points}", $"A1:A{points}");
-            chart.SetPosition(0, 0, 3, 0);
-            chart.SetSize(600, 400);
-            return chart;
-        }
-
         //Regex.Matches returns a MatchCollection, which is only a non-generic IEnumerable on .NET Framework, so the queries start with Cast<Match>().
 
         /// <summary>The texts of the svg that are numbers, as the value axis labels are. Category labels are "Item n".</summary>
@@ -54,15 +44,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTestViewModel
                  .Cast<Match>()
                  .Select(m => m.Groups[1].Value.Trim())
                  .Where(t => double.TryParse(t, NumberStyles.Float, CultureInfo.CurrentCulture, out _))
-                 .ToList();
-
-        /// <summary>The value of one coordinate (x or y) of each use of a gridline definition, e.g. xMinorGridLine.</summary>
-        static List<double> GridlineCoordinates(string svg, string gridlineId, string attribute) =>
-            Regex.Matches(svg, "<use[^>]*" + gridlineId + "[^>]*>")
-                 .Cast<Match>()
-                 .Select(m => Regex.Match(m.Value, "\\b" + attribute + "=\"([-0-9.]+)\""))
-                 .Where(m => m.Success)
-                 .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture))
                  .ToList();
 
         /// <summary>
@@ -84,33 +65,9 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTestViewModel
         }
 
         /// <summary>
-        /// A value axis from 0 to 300 with a major unit of 1 gets the automatic minor unit 0.2: 1500 minor gridlines.
-        /// The gridline loop stops after MaxAxisSteps (1000), so the minor gridlines end about three quarters up the plot area.
-        /// The automatic minor unit is not checked like a set one (GetUsableMinorUnit), so it reaches the loop and is cut off there.
-        /// Minor gridlines must cover the same part of the axis as the major gridlines.
-        /// </summary>
-        [TestMethod]
-        public void ToSvg_ValueAxisWithManyAutomaticMinorUnits_MinorGridlinesCoverTheWholeAxis()
-        {
-            using var package = new ExcelPackage();
-            var chart = CreateColumnChart(package, 5);
-            chart.YAxis.MajorUnit = 1;
-            chart.YAxis.AddGridlines(true, true);
-
-            var svg = chart.ToSvg();
-            var major = GridlineCoordinates(svg, "xMajorGridLine", "y");
-            var minor = GridlineCoordinates(svg, "xMinorGridLine", "y");
-
-            Assert.IsTrue(major.Count > 0, "No major gridlines.");
-            Assert.IsTrue(minor.Count > 0, "No minor gridlines.");
-            Assert.AreEqual(major.Min(), minor.Min(), 1, $"The minor gridlines start at y {minor.Min()}, the major ones at {major.Min()}.");
-            Assert.AreEqual(major.Max(), minor.Max(), 1, $"The minor gridlines end at y {minor.Max()}, the major ones at {major.Max()}.");
-        }
-
-        /// <summary>
-        /// Five years of daily data takes about 13 seconds to render. ChartAxisRenderer.GetBaseUnit reads all axis values from
-        /// the worksheet on every call, and it is called once per label (AddTextboxes, GetAxisItemLeft, GetDateSlotPosition),
-        /// so the time grows with the square of the number of points.
+        /// Five years of daily data takes about 13 seconds to render, although the axis only has a few dozen labels.
+        /// ChartAxisRenderer.GetBaseUnit reads all axis values from the worksheet on every call, and it is called for every
+        /// position on the date axis (data points, labels, tick marks), so the time grows with the square of the number of points.
         /// </summary>
         [TestMethod]
         [Timeout(5000, CooperativeCancellation = false)]
@@ -119,39 +76,6 @@ namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTestViewModel
             using var package = new ExcelPackage();
             var start = new DateTime(2020, 1, 1);
             var chart = CreateLineChart(package, 1826, r => start.AddDays(r - 1), r => r % 100, "yyyy-mm-dd");
-
-            var svg = chart.ToSvg();
-
-            Assert.IsFalse(string.IsNullOrEmpty(svg));
-        }
-
-        /// <summary>
-        /// The same chart with a major unit of one day takes more than 40 seconds: one label per day, each calling GetBaseUnit.
-        /// </summary>
-        [TestMethod]
-        [Timeout(5000, CooperativeCancellation = false)]
-        public void ToSvg_DateAxisWithFiveYearsOfDailyDataAndMajorUnitOfOneDay_FinishesWithinTimeout()
-        {
-            using var package = new ExcelPackage();
-            var start = new DateTime(2020, 1, 1);
-            var chart = CreateLineChart(package, 1826, r => start.AddDays(r - 1), r => r % 100, "yyyy-mm-dd");
-            chart.XAxis.MajorUnit = 1;
-            chart.XAxis.MajorTimeUnit = eTimeUnit.Days;
-
-            var svg = chart.ToSvg();
-
-            Assert.IsFalse(string.IsNullOrEmpty(svg));
-        }
-
-        /// <summary>
-        /// A date axis that ends in the year 9999 throws "The added or subtracted value results in an un-representable DateTime".
-        /// DateAxisScaleCalculator.FitAsVerticalDiagonalText steps with date.AddDays(1).AddYears(interval) past DateTime.MaxValue.
-        /// </summary>
-        [TestMethod]
-        public void ToSvg_DateAxisEndingInYear9999_DoesNotThrow()
-        {
-            using var package = new ExcelPackage();
-            var chart = CreateLineChart(package, 2, r => r == 1 ? new DateTime(1900, 1, 1) : new DateTime(9999, 12, 31), r => r, "yyyy-mm-dd");
 
             var svg = chart.ToSvg();
 

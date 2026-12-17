@@ -169,7 +169,9 @@ namespace EPPlusImageRenderer.Svg
             var minorUnit = GetUsableMinorUnit();
             if (AutoAxisType == eAxisType.Cat && !(IsDateAutoAxis || IsDateScale))
             {
-                MinorUnit = (minorUnit ?? MajorUnit) / 2D;
+                //On a category axis (c:catAx) MinorUnit reads c:tickMarkSkip, so use the checked skip, not the raw value GetUsableMinorUnit reads.
+                var skip = Axis.AxisType == eAxisType.Cat ? tickMarkSkip : minorUnit;
+                MinorUnit = (skip ?? MajorUnit) / 2D;
             }
             else if (IsDateAutoAxis || IsDateScale)
             {
@@ -228,7 +230,7 @@ namespace EPPlusImageRenderer.Svg
         /// <summary>
         /// The minor unit set on the axis, or null to use the automatic one.
         /// A unit that is not a positive number, or that would divide the axis into more than
-        /// <see cref="MaxMinorDivisions"/> parts, can not be drawn and is ignored.
+        /// <see cref="MaxAxisSteps"/> parts, can not be drawn and is ignored.
         /// </summary>
         private double? GetUsableMinorUnit()
         {
@@ -247,7 +249,7 @@ namespace EPPlusImageRenderer.Svg
         {
             if (Axis.TickMarksSkipped is not double skip) return null;
             if (double.IsNaN(skip) || double.IsInfinity(skip) || skip < 1) return null;
-            return Math.Round(skip);
+            return Math.Floor(skip);//Truncated, as the label interval (tickLblSkip) is.
         }
 
         /// <summary>
