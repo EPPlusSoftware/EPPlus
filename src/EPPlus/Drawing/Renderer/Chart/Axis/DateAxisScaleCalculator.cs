@@ -1,19 +1,13 @@
 ﻿using EPPlus.Export.Renderer;
-using OfficeOpenXml;
 using OfficeOpenXml.Drawing.Chart;
-using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
-using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Style.XmlAccess;
-using OfficeOpenXml.Utils.DateUtils;
 using OfficeOpenXml.Utils.String;
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
-using static Microsoft.IO.RecyclableMemoryStreamManager;
 
 namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
 {
