@@ -132,6 +132,26 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
         protected internal Color _underlineColor;
         protected internal double _baseline;
 
+        /// <summary>
+        /// Points added after each character, as the text was measured with. See <see cref="ITextCharacterLayout.Spacing"/>.
+        /// </summary>
+        protected internal double _characterSpacing;
+
+        /// <summary>
+        /// Lowercase letters are drawn as small capitals, as the text was measured. See <see cref="ITextCharacterLayout.SmallCaps"/>.
+        /// </summary>
+        protected internal bool _smallCaps;
+
+        /// <summary>
+        /// Takes the character spacing and small caps from the fragment the text of the run was
+        /// measured with, so output draws the text with the measured widths. Null clears both.
+        /// </summary>
+        internal void ImportCharacterLayout(ITextCharacterLayout layout)
+        {
+            _characterSpacing = layout != null ? layout.Spacing : 0D;
+            _smallCaps = layout != null && layout.SmallCaps;
+        }
+
         public double YPosition { get; set; }
         public double ClippingHeight { get; protected set; } = double.NaN;
         public TextRunRenderItem(BoundingBox parent) : base(parent)

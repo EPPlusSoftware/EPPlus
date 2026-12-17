@@ -238,14 +238,19 @@ namespace EPPlus.Fonts.OpenType.FontResolver
         /// <summary>
         /// Office cloud fonts are delivered through Office's font service and cached per user, never
         /// installed system-wide. Browsers cannot see them, even on machines where Office has them.
-        /// Substitutes are fonts shipped with Windows that have metric-compatible open alternatives
-        /// (Calibri/Carlito, Cambria/Caladea), so server-side measurement stays reproducible.
+        /// Substitutes are fonts shipped with Windows or Office that EPPlus has serialized metrics
+        /// for, most with metric-compatible open alternatives (Calibri/Carlito, Cambria/Caladea,
+        /// Arial/Liberation Sans, Segoe UI/Selawik), so server-side measurement stays reproducible.
         /// </summary>
         private void ApplyDefaultWebFontSubstitutions()
         {
             _webFontSubstitutions["Aptos"] = "Arial";
             _webFontSubstitutions["Aptos Narrow"] = "Calibri";
             _webFontSubstitutions["Aptos Display"] = "Arial";
+            _webFontSubstitutions["Aptos Light"] = "Arial";
+            _webFontSubstitutions["Aptos SemiBold"] = "Arial";
+            _webFontSubstitutions["Aptos ExtraBold"] = "Arial";
+            _webFontSubstitutions["Aptos Black"] = "Arial Black";
             _webFontSubstitutions["Aptos Serif"] = "Cambria";
             _webFontSubstitutions["Aptos Mono"] = "Consolas";
             _webFontSubstitutions["Grandview"] = "Calibri";
@@ -253,6 +258,13 @@ namespace EPPlus.Fonts.OpenType.FontResolver
             _webFontSubstitutions["Tenorite"] = "Segoe UI";
             _webFontSubstitutions["Bierstadt"] = "Arial";
             _webFontSubstitutions["Skeena"] = "Segoe UI";
+            _webFontSubstitutions["Arial Nova"] = "Arial";
+            _webFontSubstitutions["Georgia Pro"] = "Georgia";
+            _webFontSubstitutions["Verdana Pro"] = "Verdana";
+            _webFontSubstitutions["Gill Sans Nova"] = "Gill Sans MT";
+            _webFontSubstitutions["Rockwell Nova"] = "Rockwell";
+            _webFontSubstitutions["Neue Haas Grotesk Text Pro"] = "Arial";
+            _webFontSubstitutions["Avenir Next LT Pro"] = "Segoe UI";
         }
     }
 }

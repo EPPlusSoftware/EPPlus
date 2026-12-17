@@ -59,6 +59,7 @@ namespace OfficeOpenXml.Export.HtmlExport.CssCollections
 
             _context = new TranslatorContext(settings);
             _context.Theme = _theme;
+            _context.Workbook = _wb;
             _context.IndentValue = _cssSettings.IndentValue;
             _context.IndentUnit = _cssSettings.IndentUnit;
         }
@@ -72,6 +73,7 @@ namespace OfficeOpenXml.Export.HtmlExport.CssCollections
 
             _context = new TranslatorContext(settings, settings.Css.Exclude.TableStyle);
             _context.Theme = _theme;
+            _context.Workbook = _wb;
             _context.IndentValue = _cssSettings.IndentValue;
             _context.IndentUnit = _cssSettings.IndentUnit;
         }

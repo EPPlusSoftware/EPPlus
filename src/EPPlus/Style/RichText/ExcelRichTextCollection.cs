@@ -311,13 +311,22 @@ namespace OfficeOpenXml.Style
         {
             get
             {
-                var sb = new StringBuilder();
-                foreach (var item in _list)
-                {
-                    item.WriteHtmlText(sb);
-                }
-                return sb.ToString();
+                return GetHtmlText(null);
             }
+        }
+
+        /// <summary>
+        /// Returns the rich text as a html string, with the css font-family of each run returned by
+        /// <paramref name="getCssFontFamily"/>, e.g. with its web substitute and fallbacks. Null writes the names as is.
+        /// </summary>
+        internal string GetHtmlText(Func<string, string> getCssFontFamily)
+        {
+            var sb = new StringBuilder();
+            foreach (var item in _list)
+            {
+                item.WriteHtmlText(sb, getCssFontFamily);
+            }
+            return sb.ToString();
         }
 
         internal string GetXML()

@@ -2665,7 +2665,7 @@ namespace OfficeOpenXml.Drawing
             }
             else if (this.DrawingType == eDrawingType.Picture && SupportsSvgExport)
             {
-                return ((ExcelPicture)this).ToSvg(o);
+                return ((ExcelPicture)this).RenderSvg(o);
             }
             else if (this.DrawingType == eDrawingType.Chart && SupportsSvgExport)
             {

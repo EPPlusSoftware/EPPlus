@@ -46,6 +46,7 @@ namespace OfficeOpenXml.Export.HtmlExport.CssCollections
 
             _context = new TranslatorContext(settings, _settings.Css.Exclude.TableStyle);
             _context.Theme = _theme;
+            _context.Workbook = table.WorkSheet.Workbook;
 
             RuleCollection = new CssRuleCollection();
         }

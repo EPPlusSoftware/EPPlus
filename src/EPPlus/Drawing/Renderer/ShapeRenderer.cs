@@ -56,6 +56,20 @@ namespace OfficeOpenXml.Drawing.Renderer
         public ShapeRenderer(ExcelShape shape, FontRenderTarget target, bool substituteWebFonts)
             : base(shape, target, substituteWebFonts)
         {
+            Initialize(shape);
+        }
+
+        /// <summary>
+        /// Creates a renderer for svg output with the font options of <paramref name="options"/>.
+        /// </summary>
+        public ShapeRenderer(ExcelShape shape, SvgRenderOptions options)
+            : base(shape, options)
+        {
+            Initialize(shape);
+        }
+
+        private void Initialize(ExcelShape shape)
+        {
             var style = shape.Style;
 
             var parentBounds = shape.GetBoundingBox();

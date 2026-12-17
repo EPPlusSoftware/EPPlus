@@ -49,7 +49,18 @@ namespace EPPlusImageRenderer.Svg
         /// If the title belongs to a vertical axis. Excel rotates these titles -90 degrees when the text body has no rotation.
         /// </summary>
         bool _isVerticalAxisTitle;
-        internal bool Overlay { get { return _title.Overlay; } }
+        bool _isChartTitle;
+        /// <summary>
+        /// If the title is drawn over the plot area. Excel draws the chart title over the plot area when the title has no overlay element.
+        /// </summary>
+        internal bool Overlay
+        {
+            get
+            {
+                return _title.Overlay ||
+                    (_isChartTitle && _svgChart.Chart._isChartEx == false && _title.ExistsNode($"{_title._topPath}/c:overlay") == false);
+            }
+        }
 
         /// <summary>
         /// 
@@ -63,6 +74,7 @@ namespace EPPlusImageRenderer.Svg
         {
             _svgChart = sc;
             _isVerticalAxisTitle = axis != null && axis.Axis.IsVertical;
+            _isChartTitle = axis == null && isDisplayUnitTitle == false;
 
             //These are hard coded margins for the title box.
             LeftMargin = RightMargin = 3; //4px
@@ -303,7 +315,10 @@ namespace EPPlusImageRenderer.Svg
         }
         internal override RectRenderItem Rectangle { get => TextBox.Rectangle; set => base.Rectangle = value; }
 
-        internal override Color? DefaultFillColor => null;
+        /// <summary>
+        /// Titles have no fill unless one is set on the title or in the chart style.
+        /// </summary>
+        internal override Color? DefaultFillColor => Color.Transparent;
 
         internal override Color? DefaultBorderColor => null;
 
@@ -334,7 +349,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetBottomOverlay(double overlayValue=0)
         {
-            if(_title.Overlay)
+            if(Overlay)
             {
                 return overlayValue;
             }
@@ -357,7 +372,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetHeightOverlay(double overlayValue=0)
         {
-            if (_title.Overlay)
+            if (Overlay)
             {
                 return overlayValue;
             }

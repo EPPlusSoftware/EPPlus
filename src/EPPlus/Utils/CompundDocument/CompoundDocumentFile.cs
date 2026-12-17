@@ -100,7 +100,7 @@ namespace OfficeOpenXml.Utils.CompundDocument
             }
         }
 
-        /// <summary>
+        /// <summar
         /// Verifies that the header is correct.
         /// </summary>
         /// <param name="fi">The file</param>
