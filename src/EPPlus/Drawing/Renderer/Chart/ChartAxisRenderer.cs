@@ -2755,7 +2755,7 @@ namespace EPPlusImageRenderer.Svg
                 //A log scale needs min > 0 and a base > 1, or v never passes max.
                 if (ax.LogBase > 1 && res.MajorInterval > 1)
                 {
-                    for (var v = res.Min; Math.Round(v, 12) <= Math.Round(res.Max, 12) && l.Count < Max; v *= res.MajorInterval)
+                    for (var v = res.Min; Math.Round(v, 12) <= Math.Round(res.Max, 12) && l.Count < MaxAxisSteps; v *= res.MajorInterval)
                     {
                         l.Add(v);
                         if (res.MajorInterval == 0) break;
