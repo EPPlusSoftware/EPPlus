@@ -25,22 +25,35 @@ namespace EPPlus.Fonts.OpenType.Subsetting
     /// and the font-family stack for each font the text was measured with.
     ///
     /// For every added font R (the measured family) the planner finds the font M that measurement
-    /// used, routes each code point with <see cref="DefaultFontProvider"/> exactly as measurement
-    /// does, decides per font whether it may be embedded (web policy and OnFontEmbedding callback),
-    /// and subsets every embedded font once with the union of the code points routed to it.
+    /// used (<see cref="OpenTypeFontEngine.ResolveWebFont"/>, with <see cref="FontResolutionMode.WebEmbedded"/>
+    /// or <see cref="FontResolutionMode.WebByName"/>), routes each code point with the same
+    /// <see cref="DefaultFontProvider"/> as measurement, decides per font whether it may be embedded
+    /// (web policy and OnFontEmbedding callback), and subsets every embedded font once with the
+    /// union of the code points routed to it.
+    ///
+    /// With embedding, M is the first font of R and its fallback chain that is installed and may be
+    /// embedded, otherwise the bundled Archivo Narrow, and the script fallbacks prefer fonts that may
+    /// be embedded. M is therefore embedded, unless subsetting it fails; the safety net below is only
+    /// needed then.
     ///
     /// The stack for R:
-    ///   M may be embedded:      subset(M), glyph fallbacks, R, R's fallback chain
-    ///   M may not be embedded:  M, subset(S), glyph fallbacks, R, R's fallback chain
+    ///   M may be embedded:                    subset(M), glyph fallbacks, R, R's fallback chain
+    ///   M may not be embedded, S from chain:  M, subset(S), glyph fallbacks, R, R's fallback chain
+    ///   M may not be embedded, S last resort: M, R, R's fallback chain, subset(S), glyph fallbacks
     /// followed by a generic family (<see cref="WebFontPlan.GetGenericFamily"/>). S is a safety net
     /// carrying the code points routed to M: the first font of R's chain that is installed and may be
     /// embedded, otherwise the bundled Archivo Narrow. Archivo Narrow is never written by name, since
     /// browsers do not have it; it is only used embedded.
     ///
+    /// A safety net from R's chain is a substitute chosen for R, so it comes right after M. Archivo
+    /// Narrow is not: it is a condensed design that only stands in when nothing else is available. It
+    /// therefore comes after R's chain by name, so a viewer with a font of the chain (e.g. Carlito,
+    /// Arial or Helvetica for Calibri) uses that font, and Archivo Narrow is only used when the viewer
+    /// has none of them.
+    ///
     /// A font is not embedded when the policy skips it, when it has CFF outlines, when the policy or
     /// callback asks for the whole font (whole fonts are never embedded in web output), or when
-    /// subsetting it fails. When measurement used serialized metrics because R is not installed,
-    /// M is R itself and is written by name.
+    /// subsetting it fails.
     ///
     /// Glyph fallbacks are the fonts the provider routed code points to, in priority order (Noto
     /// Emoji, Noto Math, then script fonts). A fallback that may not be embedded is written by name,
@@ -52,12 +65,17 @@ namespace EPPlus.Fonts.OpenType.Subsetting
     /// written by name need not be the font measurement used: a Chinese font early in the stack may
     /// also have the kana that were measured with a Japanese font. Code points routed to a fallback
     /// written by name therefore get a stack of their own that starts with that fallback, see
-    /// <see cref="WebFontPlan.GetFamilyNames(string, FontSubFamily, int)"/>. Embedded subsets need
-    /// no such stack: a subset only has the code points routed to it.
+    /// <see cref="WebFontPlan.GetFamilyNames(string, FontSubFamily, int)"/>. An embedded subset
+    /// normally needs no such stack, since only M or its subset come before it. When R's chain is
+    /// written by name ahead of the glyph fallbacks (the last-resort case above), a font of the chain
+    /// may have a code point that measurement routed to an embedded fallback (e.g. Arial has Hebrew,
+    /// Calibri does not), so code points routed to embedded fallbacks then get a stack of their own as
+    /// well, starting with the fallback's subset.
     /// 
     /// A planner created with embedFonts false embeds nothing: every font is written by name, there is
-    /// no safety net, and the stack starts with R rather than M. Stacks and the stacks per code point
-    /// are planned the same way, so text can still be split where measurement used a glyph fallback.
+    /// no safety net, and the stack starts with R rather than M. When measurement used the serialized
+    /// metrics of R, M is R itself. Stacks and the stacks per code point are planned the same way, so
+    /// text can still be split where measurement used a glyph fallback.
     ///
     ///
     /// One instance plans one output. Not thread-safe.
@@ -67,6 +85,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         private const string LastResortFamily = "Archivo Narrow";
         private readonly OpenTypeFontEngine _engine;
         private readonly bool _embedFonts;
+        private readonly FontResolutionMode _resolutionMode;
         private readonly List<Request> _requests = new List<Request>();
         private readonly Dictionary<string, Request> _requestByKey = new Dictionary<string, Request>(StringComparer.Ordinal);
 
@@ -97,6 +116,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
                 throw new ArgumentNullException("engine");
             _engine = engine;
             _embedFonts = embedFonts;
+            _resolutionMode = embedFonts ? FontResolutionMode.WebEmbedded : FontResolutionMode.WebByName;
         }
 
         /// <summary>
@@ -175,21 +195,25 @@ namespace EPPlus.Fonts.OpenType.Subsetting
 
         private void Route(Request request)
         {
-            // Measurement uses serialized metrics, not a font file, when R is not installed and
-            // resolution fell through to the last-resort font. M is then R itself.
-            var shaper = _engine.GetMeasurementShaper(request.Family, request.SubFamily);
-            request.MeasuredFromMetrics = shaper == null || !shaper.HasGlyphIds;
+            // The font is resolved as measurement resolved it (see FontResolutionMode), so M is the
+            // font the text was measured with. With embedding, M may always be embedded: it is the
+            // first font of R and its chain that may be, or the bundled Archivo Narrow. Without
+            // embedding, measurement may have used the serialized metrics of R; M is then R itself.
+            var resolution = _engine.ResolveWebFont(request.Family, request.SubFamily, _resolutionMode);
+            request.MeasuredFromMetrics = resolution.UseMetrics;
 
             // Routing needs a real font even when measurement used metrics: the code points that
             // stay with the primary are the ones M (or its safety net) must carry.
-            request.Primary = _engine.LoadFont(request.Family, request.SubFamily);
+            request.Primary = resolution.Font;
             if (request.Primary == null)
             {
                 request.PrimaryCodePoints.UnionWith(request.CodePoints);
                 return;
             }
 
-            var provider = new DefaultFontProvider(_engine, request.Primary);
+            // The provider measurement used, so script fallbacks go to the same fonts. With
+            // embedding it prefers script fonts that may be embedded.
+            var provider = _engine.CreateFontProvider(request.Primary, _resolutionMode);
             var sorted = new List<int>(request.CodePoints);
             sorted.Sort();
 
@@ -258,7 +282,7 @@ namespace EPPlus.Fonts.OpenType.Subsetting
                     if (IsLastResort(request.Primary.GetEnglishFontFamilyName()) && !IsLastResort(request.Family))
                     {
                         LogWarning(request.Family, LastResortFamily, string.Format(
-                            "'{0}' {1} and its fallback chain are not installed; the text was measured with the last-resort font '{2}', which is embedded in the web output.",
+                            "Neither '{0}' {1} nor a font of its fallback chain is installed and may be embedded in web output; the text was measured with the last-resort font '{2}', which is embedded.",
                             request.Family, request.SubFamily, LastResortFamily));
                     }
                 }
@@ -334,25 +358,8 @@ namespace EPPlus.Fonts.OpenType.Subsetting
             if (_embeddable.TryGetValue(id, out embeddable))
                 return embeddable;
 
-            if (font.Format != FontFormat.Ttf)
-            {
-                LogInformation(id.Family, string.Format(
-                    "'{0}' {1} has CFF outlines, which are not subsetted for web output; it is referenced by name.",
-                    id.Family, id.SubFamily));
-                embeddable = false;
-            }
-            else
-            {
-                var decision = _engine.ResolveEmbeddingDecision(font, FontRenderTarget.Web);
-                if (decision == FontEmbeddingDecision.EmbedWhole)
-                {
-                    LogInformation(id.Family, string.Format(
-                        "'{0}' {1}: EmbedWhole was requested, but whole fonts are never embedded in web output; it is referenced by name. Return Subset from OnFontEmbedding to embed it.",
-                        id.Family, id.SubFamily));
-                }
-                embeddable = decision == FontEmbeddingDecision.Subset;
-            }
-
+            // The engine decides once per font, as measurement does, and logs the reason.
+            embeddable = _engine.IsWebEmbeddable(font);
             _embeddable[id] = embeddable;
             return embeddable;
         }
@@ -407,6 +414,11 @@ namespace EPPlus.Fonts.OpenType.Subsetting
                 var names = new List<string>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+                // The last-resort safety net goes after R's chain, so the chain written by name is
+                // ahead of the glyph fallbacks (see the class summary).
+                bool lastResortSafetyNet = !slot.PrimaryFace.HasValue && slot.SafetyNet != null
+                    && IsLastResort(slot.SafetyNet.GetEnglishFontFamilyName());
+
                 if (slot.PrimaryFace.HasValue)
                 {
                     AddFace(names, seen, faces, slot.PrimaryFace.Value);
@@ -414,31 +426,40 @@ namespace EPPlus.Fonts.OpenType.Subsetting
                 else
                 {
                     AddName(names, seen, slot.PrimaryName);
-                    if (slot.SafetyNet != null)
+                    if (lastResortSafetyNet)
+                    {
+                        AddFamilyAndChain(names, seen, request.Family);
                         AddFace(names, seen, faces, IdentityOf(slot.SafetyNet));
+                    }
+                    else if (slot.SafetyNet != null)
+                    {
+                        AddFace(names, seen, faces, IdentityOf(slot.SafetyNet));
+                    }
                 }
 
-                var byName = new List<StackEntry>();
+                // Fallbacks whose code points get a stack of their own.
+                var ownStack = new List<StackEntry>();
                 foreach (var entry in slot.Fallbacks)
                 {
                     if (entry.Face.HasValue)
                     {
                         AddFace(names, seen, faces, entry.Face.Value);
+                        if (lastResortSafetyNet)
+                            ownStack.Add(entry);
                     }
                     else
                     {
                         AddName(names, seen, entry.Name);
                         AddScriptChains(names, seen, entry.Source);
-                        byName.Add(entry);
+                        ownStack.Add(entry);
                     }
                 }
 
-                AddName(names, seen, request.Family);
-                foreach (var name in _engine.GetFallbackChain(request.Family))
-                    AddName(names, seen, name);
+                // Adds nothing when already added before the last-resort safety net.
+                AddFamilyAndChain(names, seen, request.Family);
 
                 stacks[RequestKey(request.Family, request.SubFamily)] =
-                    new WebFontPlan.Stack(names, GetGenericFamily(slot), ComposeCodePointStacks(byName, names));
+                    new WebFontPlan.Stack(names, GetGenericFamily(slot), ComposeCodePointStacks(ownStack, names, faces));
             }
 
             var orderedFaces = new List<WebFontFace>();
@@ -453,21 +474,39 @@ namespace EPPlus.Fonts.OpenType.Subsetting
         }
 
         /// <summary>
-        /// Stacks for code points routed to fallbacks written by name: the fallback, the rest of its
-        /// scripts' fallback chains, then the font's own stack. Null when there are none.
+        /// Adds R and R's fallback chain by name.
         /// </summary>
-        private Dictionary<int, IReadOnlyList<string>> ComposeCodePointStacks(List<StackEntry> byName, List<string> fontStack)
+        private void AddFamilyAndChain(List<string> names, HashSet<string> seen, string family)
         {
-            if (byName.Count == 0)
+            AddName(names, seen, family);
+            foreach (var name in _engine.GetFallbackChain(family))
+                AddName(names, seen, name);
+        }
+
+        /// <summary>
+        /// Stacks for code points routed to the given fallbacks. A fallback written by name gets the
+        /// fallback, the rest of its scripts' fallback chains, then the font's own stack. An embedded
+        /// fallback gets its subset, then the font's own stack. Null when there are none.
+        /// </summary>
+        private Dictionary<int, IReadOnlyList<string>> ComposeCodePointStacks(List<StackEntry> entries, List<string> fontStack, Dictionary<FontKey, WebFontFace> faces)
+        {
+            if (entries.Count == 0)
                 return null;
 
             var result = new Dictionary<int, IReadOnlyList<string>>();
-            foreach (var entry in byName)
+            foreach (var entry in entries)
             {
                 var names = new List<string>();
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                AddName(names, seen, entry.Name);
-                AddScriptChains(names, seen, entry.Source);
+                if (entry.Face.HasValue)
+                {
+                    AddFace(names, seen, faces, entry.Face.Value);
+                }
+                else
+                {
+                    AddName(names, seen, entry.Name);
+                    AddScriptChains(names, seen, entry.Source);
+                }
                 foreach (var name in fontStack)
                     AddName(names, seen, name);
 
@@ -549,13 +588,6 @@ namespace EPPlus.Fonts.OpenType.Subsetting
             var logger = _engine.Logger;
             if (FontLog.IsEnabled(logger, FontLogSeverity.Warning))
                 FontLog.Write(logger, FontLogSeverity.Warning, FontLogEventType.EmbeddingDecision, message, requested, resolved);
-        }
-
-        private void LogInformation(string requested, string message)
-        {
-            var logger = _engine.Logger;
-            if (FontLog.IsEnabled(logger, FontLogSeverity.Information))
-                FontLog.Write(logger, FontLogSeverity.Information, FontLogEventType.EmbeddingDecision, message, requested, null);
         }
 
         // -----------------------------------------------------------------------------------------

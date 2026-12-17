@@ -11,6 +11,7 @@
   03/14/2024         EPPlus Software AB           Epplus 7.1
  *************************************************************************************************/
 using OfficeOpenXml.Style;
+using System;
 using System.Globalization;
 using System.Text;
 
@@ -19,6 +20,17 @@ namespace OfficeOpenXml.Export.HtmlExport
     internal static class HtmlRichText
     {
         internal static void GetRichTextStyle(ExcelRichText rt, StringBuilder sb)
+        {
+            GetRichTextStyle(rt, sb, null);
+        }
+
+        /// <summary>
+        /// Writes the css of a rich text run.
+        /// </summary>
+        /// <param name="rt">The rich text run.</param>
+        /// <param name="sb">The string builder to write to.</param>
+        /// <param name="getCssFontFamily">Returns the css font-family value for the font name of the run, e.g. with its web substitute and fallbacks. Null writes the name as is.</param>
+        internal static void GetRichTextStyle(ExcelRichText rt, StringBuilder sb, Func<string, string> getCssFontFamily)
         {
             if(rt.Bold)
             {
@@ -42,7 +54,8 @@ namespace OfficeOpenXml.Export.HtmlExport
             }
             if (string.IsNullOrEmpty(rt.FontName)==false)
             {
-                sb.Append($"font-family:{HtmlExportEncoder.CssFontFamily(rt.FontName)};");
+                var fontFamily = getCssFontFamily == null ? HtmlExportEncoder.CssFontFamily(rt.FontName) : getCssFontFamily(rt.FontName);
+                sb.Append($"font-family:{fontFamily};");
             }
             if(rt.Color.IsEmpty==false)
             {

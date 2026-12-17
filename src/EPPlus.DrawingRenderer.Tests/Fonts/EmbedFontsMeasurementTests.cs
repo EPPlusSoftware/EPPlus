@@ -86,6 +86,24 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
         }
 
         [TestMethod]
+        public void RenderContext_ResolutionMode_IsKeptPerView()
+        {
+            using (var engine = new OpenTypeFontEngine(cfg => cfg.SearchSystemDirectories = false))
+            {
+                var root = new RenderContext(() => engine);
+                Assert.AreEqual(FontResolutionMode.Default, root.ResolutionMode);
+
+                var embedded = root.ForTarget(FontRenderTarget.Web, false, FontResolutionMode.WebEmbedded);
+                var byName = root.ForTarget(FontRenderTarget.Web, false, FontResolutionMode.WebByName);
+                Assert.AreEqual(FontResolutionMode.WebEmbedded, embedded.ResolutionMode);
+                Assert.AreEqual(FontResolutionMode.WebByName, byName.ResolutionMode);
+                Assert.AreNotSame(embedded, byName);
+                Assert.AreSame(embedded, embedded.ForTarget(FontRenderTarget.Web, false, FontResolutionMode.WebEmbedded));
+                Assert.AreSame(root, embedded.ForTarget(FontRenderTarget.Document, false));
+            }
+        }
+
+        [TestMethod]
         public void RenderContext_Views_ShareTheRootEngineAndReturnRootWhenEqual()
         {
             using (var engine = new OpenTypeFontEngine(cfg => cfg.SearchSystemDirectories = false))
@@ -105,18 +123,32 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
         // -----------------------------------------------------------------------------------------
 
         [TestMethod]
-        public void SvgRenderOptions_EmbedFonts_DefaultsToTrue()
+        public void SvgRenderOptions_EmbedFonts_DefaultsToFalse()
         {
-            Assert.IsTrue(new SvgRenderOptions().EmbedFonts);
+            Assert.IsFalse(new SvgRenderOptions().EmbedFonts);
         }
 
         [TestMethod]
-        public void Shape_EmbedFonts_MeasuresAndWritesRequestedFont()
+        public void Shape_EmbedFonts_NoEmbeddableFont_MeasuresAndEmbedsArchivoNarrow()
         {
             using (var p = CreatePackage())
             {
+                // Neither Aptos Narrow nor a font of its chain is in the test folder, so the text is
+                // measured with and embedded as the bundled Archivo Narrow. No web substitution.
                 var svg = ShapeSvg(p, "Aptos Narrow", o => o.EmbedFonts = true);
-                Assert.AreEqual("'Aptos Narrow'", FirstTspanFamily(svg));
+                StringAssert.Matches(FirstTspanFamily(svg), new Regex("^'[A-Z]{6}\\+Archivo Narrow'$"));
+                // No web substitution: the requested font follows the subset, not Calibri.
+                StringAssert.Contains(svg, "+Archivo Narrow', 'Aptos Narrow'");
+            }
+        }
+
+        [TestMethod]
+        public void Shape_EmbedFonts_FirstEmbeddableChainFontIsMeasuredAndEmbedded()
+        {
+            using (var p = CreatePackage(cfg => cfg.FontFallbacks["Aptos Narrow"] = new[] { "Roboto" }))
+            {
+                var svg = ShapeSvg(p, "Aptos Narrow", o => o.EmbedFonts = true);
+                StringAssert.Matches(FirstTspanFamily(svg), new Regex("^'[A-Z]{6}\\+Roboto'$"));
             }
         }
 
@@ -131,26 +163,46 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
         }
 
         [TestMethod]
-        public void Shape_NoEmbedFonts_DocumentTarget_KeepsRequestedFont()
+        public void SvgRenderOptions_SubstituteWebFonts_DefaultsToTrue()
+        {
+            Assert.IsTrue(new SvgRenderOptions().SubstituteWebFonts);
+        }
+
+        [TestMethod]
+        public void Shape_NoEmbedFonts_SubstituteWebFontsFalse_KeepsRequestedFont()
         {
             using (var p = CreatePackage())
             {
                 var svg = ShapeSvg(p, "Aptos Narrow", o =>
                 {
                     o.EmbedFonts = false;
-                    o.FontTarget = FontRenderTarget.Document;
+                    o.SubstituteWebFonts = false;
                 });
                 Assert.AreEqual("'Aptos Narrow'", FirstTspanFamily(svg));
             }
         }
 
         [TestMethod]
-        public void Chart_EmbedFonts_MeasuresAndWritesRequestedFont()
+        public void Chart_NoEmbedFonts_SubstituteWebFontsFalse_KeepsRequestedFont()
         {
             using (var p = CreatePackage())
             {
                 var chart = AddColumnChart(p, "Aptos Narrow");
-                Assert.AreEqual("'Aptos Narrow'", FirstTspanFamily(chart.ToSvg(o => o.EmbedFonts = true)));
+                Assert.AreEqual("'Aptos Narrow'", FirstTspanFamily(chart.ToSvg(o =>
+                {
+                    o.EmbedFonts = false;
+                    o.SubstituteWebFonts = false;
+                })));
+            }
+        }
+
+        [TestMethod]
+        public void Chart_EmbedFonts_MeasuresWithAnEmbeddableFont()
+        {
+            using (var p = CreatePackage())
+            {
+                var chart = AddColumnChart(p, "Aptos Narrow");
+                StringAssert.Matches(FirstTspanFamily(chart.ToSvg(o => o.EmbedFonts = true)), new Regex("^'[A-Z]{6}\\+Archivo Narrow'$"));
                 Assert.AreEqual("'Calibri'", FirstTspanFamily(chart.ToSvg(o => o.EmbedFonts = false)));
             }
         }

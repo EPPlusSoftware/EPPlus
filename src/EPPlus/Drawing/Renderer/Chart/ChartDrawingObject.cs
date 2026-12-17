@@ -223,12 +223,21 @@ namespace EPPlusImageRenderer.Svg
         /// <summary>
         /// The number of series in all chart types of the chart. The series index (c:idx) counts the series of all chart types,
         /// so a secondary chart type must be colored with the total count, not the count of its own chart type.
+        /// Excel spreads the colors over the highest c:idx + 1, so a gap in the indexes (for example 0, 1 and 3) counts as a series.
         /// </summary>
         internal static int GetLegacySeriesCount(ExcelChart chart)
         {
             var count = 0;
-            foreach (var ct in chart.PlotArea.ChartTypes) count += ct.Series.Count;
-            return Math.Max(count, chart.Series.Count);
+            var maxIndex = -1;
+            foreach (var ct in chart.PlotArea.ChartTypes)
+            {
+                count += ct.Series.Count;
+                foreach (var s in ct.Series)
+                {
+                    if (s is ExcelChartStandardSerie ss && ss.Index > maxIndex) maxIndex = ss.Index;
+                }
+            }
+            return Math.Max(Math.Max(count, chart.Series.Count), maxIndex + 1);
         }
 
         internal static Color? GetLegacySeriesColor(ExcelTheme theme, ExcelChart chart, int index, int count)
@@ -528,19 +537,20 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+
         /// <summary>
-        /// If the first line style of the theme has color transforms, as in the Office 2007 - 2010 theme (shade and satMod).
-        /// The Office 2013 and later themes have none.
+        /// True if the chart has a c14:style element, as written by Excel 2010 and later.
+        /// The Style property returns the same value for c14:style and c:style.
         /// </summary>
-        private static bool HasThemedLineTransforms(ExcelTheme theme)
+        internal bool HasC14Style
         {
-            var styles = theme?.FormatScheme?.BorderStyle;
-            if (styles == null || styles.Count == 0) return false;
-            var line = styles[0];
-            return line.HasFill && line.Fill.SolidFill?.Color?.Transforms != null && line.Fill.SolidFill.Color.Transforms.Count > 0;
+            get
+            {
+                return Chart.ChartXml?.GetElementsByTagName("style", "http://schemas.microsoft.com/office/drawing/2007/8/2/chart").Count > 0;
+            }
         }
 
-        internal static Color? GetDefaultBorderColorForElement(ExcelTheme theme, ChartElement element, int ChartStyleId)
+        internal static Color? GetDefaultBorderColorForElement(ExcelTheme theme, ChartElement element, int ChartStyleId, bool hasC14Style = false)
         {
             //Built-in chart styles after 2010 have essentially moved from 1->48 to 101->148
             if (ChartStyleId > 100 && ChartStyleId < 149)
@@ -551,13 +561,11 @@ namespace EPPlusImageRenderer.Svg
 
             if ((ChartElement.Axis | ChartElement.MajorGridLines).HasFlag(element))
             {
-                //No c:style and the legacy styles 1-40: Excel draws axis lines, tick marks and major gridlines in text 1 without tint
-                //(black with the default theme). The chart area border keeps the 75% tint (#898989), see GetThemedLine.
+                //Axis lines, tick marks and major gridlines use text 1 by default.
                 if (IsLegacyLightStyle(ChartStyleId))
                 {
-                    //The Office 2007 - 2010 theme has a shade on the first line style. With that theme Excel draws axis lines, tick marks and
-                    //major gridlines in the same gray as the chart area border (#868686), not in text 1. Not verified for the dark styles 41-48.
-                    if (GetLegacyStyleId(ChartStyleId) < 41 && HasThemedLineTransforms(theme))
+                    //With c14:style (light styles 1-40) they use the chart area border color instead.
+                    if (ChartStyleId != (int)eChartStyle.None && GetLegacyStyleId(ChartStyleId) < 41 && hasC14Style)
                     {
                         GetThemedLine(theme, ChartElement.ChartArea, ChartStyleId, false, out Color? chartAreaLineColor);
                         if (chartAreaLineColor.HasValue) return chartAreaLineColor;

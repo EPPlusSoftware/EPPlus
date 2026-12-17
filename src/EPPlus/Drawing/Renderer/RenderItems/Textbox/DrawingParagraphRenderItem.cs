@@ -27,7 +27,8 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
       : base(renderContext, parent, textBody)
         {
             DefaultParagraphFont = new FontFormatBase(textBody._defaultFont);
-            ParagraphLineSpacing = GetParagraphLineSpacingInPoints(100, (ITextShaper)RenderContext.FontEngine.GetShaperForFont(DefaultParagraphFont), DefaultParagraphFont.Size);
+            ResolveDefaultParagraphFont(textBody);
+            ParagraphLineSpacing = GetParagraphLineSpacingInPoints(100, RenderContext.GetMeasurementShaperForFamily(DefaultParagraphFont.Family, DefaultParagraphFont.SubFamily), DefaultParagraphFont.Size);
         }
 
         /// <summary>
@@ -41,6 +42,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
            : this(renderContext, textBody, parent)
         {
             DefaultParagraphFont = new FontFormatBase(textBody._defaultFont);
+            ResolveDefaultParagraphFont(textBody);
             ImportLinesAndTextRunsDefault(text);
         }
 
@@ -68,6 +70,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             else
             {
                 var measureFont = p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont);
+                measureFont.FontFamily = DrawingTextBody.ResolveThemeFont(textBody.Theme, measureFont.FontFamily);
                 //Ensure the default font is corrected by default run props
                 //Neccesary for e.g. the test "LineChartSvgTests.GenerateSimplestChart
                 ((DrawingTextBody)ParentTextBody)._defaultFont = measureFont;
@@ -75,9 +78,21 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
                 DefaultParagraphFont = new FontFormatBase(measureFont);
             }
 
+            ResolveDefaultParagraphFont(textBody);
             ImportLineSpacing(p.LineSpacing.LineSpacingType, p.LineSpacing.Value);
 
             ImportLinesAndTextRuns(p, textIfEmpty);
+        }
+
+        /// <summary>
+        /// Replaces a theme font reference, such as +mn-lt, in the default font with the typeface of the theme.
+        /// </summary>
+        private void ResolveDefaultParagraphFont(DrawingTextBody textBody)
+        {
+            if (DefaultParagraphFont != null)
+            {
+                DefaultParagraphFont.Family = DrawingTextBody.ResolveThemeFont(textBody.Theme, DefaultParagraphFont.Family);
+            }
         }
 
         private double GetParagraphLineSpacingInPoints(double spacingValue, ITextShaper fmExact, float fontSize)
@@ -134,12 +149,21 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             return true;
         }
 
+        ExcelTextFont _fallbackFont;
+        bool _hasFallbackStyle;
         internal void ImportLinesAndTextRunsDefault(string textIfEmpty, ExcelTextFont font = null)
         {
+            _hasFallbackStyle = true;
+            _fallbackFont = font;
             RichTextFormatSimple defaults = null;
             if(font != null)
             {
                 defaults = new RichTextFormatSimple();
+
+                //Capitalization and character spacing of the default run properties, e.g. cap="all" spc="100" from a chart style.
+                textIfEmpty = font.GetCapitalizedText(textIfEmpty);
+                defaults.SmallCaps = font.Capitalization == eTextCapsType.Small;
+                defaults.Spacing = font.Spacing;
 
                 defaults.Bold = font.Bold;
                 defaults.Italic = font.Italic;
@@ -305,6 +329,19 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
                 lineSpacingValue,
                 shaper,
                 DefaultParagraphFont.Size);
+        }
+
+        protected override void ImportStylesForNewText()
+        {
+            if (_hasFallbackStyle == false)
+            {
+                base.ImportStylesForNewText();
+                return;
+            }
+            foreach (var run in Runs)
+            {
+                ImportStyleFallback(_fallbackFont, (DrawingTextRunRenderItem)run);
+            }
         }
 
         void ImportStyleFallback(ExcelTextFont font, DrawingTextRunRenderItem run)

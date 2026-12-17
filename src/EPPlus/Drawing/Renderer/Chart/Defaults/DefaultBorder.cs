@@ -19,7 +19,8 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
             var chartStyle = (int)chart.Style;
             if (chartStyle >= 9 && chartStyle <= 16)
             {
-                ret.width = chart.IsTypeLine() ? 5 : theme.FormatScheme.BorderStyle[0].Width;
+                //Width in points. The theme line width is in EMU.
+                ret.width = chart.IsTypeLine() ? 5 : (double)theme.FormatScheme.BorderStyle[0].Width / ExcelDrawing.EMU_PER_POINT;
                 ret.color = theme.ColorScheme.Light1.GetColor();
             }
             else if (chartStyle >= 33 && chartStyle <= 40)
@@ -57,6 +58,15 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart.Defaults
             {
                 ret.width = 0;
                 ret.color = Color.Empty;
+                return ret;
+            }
+
+            //Apply the color transforms of the theme's first line style, if any (the Office 2007 - 2010 theme darkens the color slightly).
+            var themeLine = theme.FormatScheme.BorderStyle[0];
+            var transforms = themeLine.HasFill ? themeLine.Fill.SolidFill?.Color?.Transforms : null;
+            if (transforms != null && transforms.Count > 0)
+            {
+                ret.color = tc.ColorConverter.ApplyTransforms(ret.color, transforms);
             }
             return ret;
         }

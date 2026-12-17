@@ -153,14 +153,14 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
         {
             var tb = options.Axis.TextBody;
             if (tb == null) return 0D;
-            var stacked = ChartAxisRenderer.IsStackedLabelText(tb);
+            var texts = labels.Select(v => GetLabelText(v, options)).ToList();
+            var stacked = ChartAxisRenderer.IsStackedLabelText(tb, texts);
             var rot = tb.RotationAdjustedForTextVertical;
             if (stacked == false && Math.Abs(Math.Sin(rot * Math.PI / 180D)) < 1e-6) return 0D;
 
             var largest = 0D;
-            foreach (var v in labels)
+            foreach (var text in texts)
             {
-                var text = GetLabelText(v, options);
                 double footprint;
                 if (stacked)
                 {
@@ -196,8 +196,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             var labelHasFill = options.Axis.Fill != null && options.Axis.Fill.Style != eFillStyle.NoFill;
             var labelHeight = labelHasFill ? textHeight : fontSize;
 
-            //Rotated or stacked labels need the height of their bounding box, not one line. Like rotated labels on a
-            //horizontal axis, Excel keeps the angle and skips labels until the widest one fits (e.g. every second month at 90°).
+            //Rotated and stacked labels need the height of their bounding box. As on a horizontal axis, the angle is kept
+            //and labels are skipped until the largest one fits.
             var margin = 0D;
             if (options.IsMulti == false)
             {

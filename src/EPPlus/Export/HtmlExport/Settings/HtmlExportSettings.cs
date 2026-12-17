@@ -191,5 +191,31 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// If true checkboxes are enabled
         /// </summary>
         public bool CheckboxesEnabled { get; set; } = false;
+
+        /// <summary>
+        /// When true (the default), fonts that browsers are unlikely to have are replaced by fonts they
+        /// are likely to have, e.g. Aptos Narrow with Calibri and Aptos with Arial. Applies to the
+        /// font-family of cells, including the runs of rich text cells, and to charts and shapes
+        /// exported as svg, so they use the same fonts.
+        /// The font-family of cells is followed by the fallback fonts of the font and a generic family,
+        /// e.g. <c>Calibri, Carlito, Liberation Sans, Arial, Helvetica, sans-serif</c>, whether this
+        /// property is true or false, so a browser without the font uses a similar one. The fallback
+        /// chains are configured in <c>IEpplusFontConfiguration.FontFallbacks</c>.
+        /// The substitutes are configured in <c>IEpplusFontConfiguration.WebFontSubstitutions</c>, see
+        /// <see cref="ExcelWorkbook.ConfigureFonts"/>.
+        /// Set to false to keep the font names of the workbook first, for instance when the page provides
+        /// the fonts as web fonts.
+        /// Svg output follows <see cref="EPPlus.DrawingRenderer.Svg.SvgRenderOptions.SubstituteWebFonts"/>, which is set from this
+        /// property before <see cref="HtmlDrawingSettings.SvgOptions"/> is applied, so <see cref="HtmlDrawingSettings.SvgOptions"/>
+        /// can still change it for drawings. Embedded fonts are never substituted, see
+        /// <see cref="EPPlus.DrawingRenderer.Svg.SvgRenderOptions.EmbedFonts"/>.
+        /// <see cref="OfficeOpenXml.Style.ExcelRichTextCollection.HtmlText"/> is not affected: it always
+        /// writes the font names of the workbook.
+        /// </summary>
+        public bool SubstituteWebFonts
+        {
+            get { return Drawings.SubstituteWebFonts; }
+            set { Drawings.SubstituteWebFonts = value; }
+        }
     }
 }

@@ -67,6 +67,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             Encoding = Encoding.UTF8;
             Css.ResetToDefault();
             Pictures.ResetToDefault();
+            SubstituteWebFonts = true;
         }
         /// <summary>
         /// Copy the values from another settings object.
@@ -89,6 +90,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             Encoding = copy.Encoding;
             Css.Copy(copy.Css);
             Pictures.Copy(copy.Pictures);
+            SubstituteWebFonts = copy.SubstituteWebFonts;
         }
     }
 }

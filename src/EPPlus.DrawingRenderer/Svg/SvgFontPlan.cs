@@ -231,8 +231,9 @@ namespace EPPlus.DrawingRenderer.Svg
             if (_renderContext == null || font == null || string.IsNullOrEmpty(font.Family) || string.IsNullOrEmpty(text))
                 return null;
 
-            // The family is already substituted for the target, so the engine is asked directly.
-            var shaper = _renderContext.FontEngine.GetMeasurementShaper(font.Family, font.SubFamily);
+            // The family is already substituted for the target, so it is resolved as is, with the
+            // resolution mode the render items were measured with.
+            var shaper = _renderContext.GetMeasurementShaperForFamily(font.Family, font.SubFamily);
             if (shaper == null)
                 return null;
             return shaper.ShapeLight(text).GetWidthInPoints(font.Size);

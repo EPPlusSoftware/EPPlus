@@ -348,8 +348,15 @@ namespace OfficeOpenXml.Style
 
         internal void WriteHtmlText(StringBuilder sb)
         {
+            WriteHtmlText(sb, null);
+        }
+
+        /// <param name="sb">The string builder to write to.</param>
+        /// <param name="getCssFontFamily">Returns the css font-family value for the font name, e.g. with its web substitute and fallbacks. Null writes the name as is.</param>
+        internal void WriteHtmlText(StringBuilder sb, Func<string, string> getCssFontFamily)
+        {
             sb.Append("<span style=\"");
-            HtmlRichText.GetRichTextStyle(this, sb);
+            HtmlRichText.GetRichTextStyle(this, sb, getCssFontFamily);
             sb.Append("\">");
             sb.Append(ConvertUtil.ExcelEscapeString(Text));
             sb.Append("</span>");

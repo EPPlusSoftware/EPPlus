@@ -96,8 +96,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         //var parentHolder = dataPoints[j].Parent;
 
                         var globalDPBounds = dataPoints[j].GetGlobalBoundingbox();
-                        //chartBaseY is in the plot area's coordinates, as are the local bounds of the bar.
-                        //Compare it with those, and place the base and end points from the global bounds only,
+                        //chartBaseY and the local bounds are in plot area coordinates. The base and end points use the global bounds,
                         //so both points are in the same coordinates.
                         var localDPBounds = dataPoints[j];
 
@@ -426,6 +425,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                             rect.Width = yPos - chartBaseY;
                         }
                     }
+                }
+
+                //A reversed value axis gives a negative extent. SVG does not draw a rect with a negative width or height.
+                if (rect.Width < 0)
+                {
+                    rect.Left += rect.Width;
+                    rect.Width = -rect.Width;
+                }
+                if (rect.Height < 0)
+                {
+                    rect.Top += rect.Height;
+                    rect.Height = -rect.Height;
                 }
 
                 if (i >= 0 && serie.DataPoints.ContainsKey(i))

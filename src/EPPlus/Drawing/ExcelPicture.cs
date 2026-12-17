@@ -686,7 +686,7 @@ namespace OfficeOpenXml.Drawing
         /// Renders the picture to svg. The image is embedded as it is, stretched to the size of the drawing,
         /// with the rotation and flips of the picture. Cropping, borders and effects are not rendered.
         /// </summary>
-        internal string ToSvg(SvgRenderOptions options)
+        internal string RenderSvg(SvgRenderOptions options)
         {
             var mimeType = GetSvgMimeType(Image?.Type);
             if (mimeType == null || Image.HasImage == false)

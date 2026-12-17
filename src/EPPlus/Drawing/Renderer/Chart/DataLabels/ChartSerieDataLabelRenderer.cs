@@ -159,6 +159,11 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                     if (clonedIcon is LineRenderItem lineIcon)
                     {
+                        //Start the line at x=0, like the rectangle icons below. The icon group is already positioned,
+                        //so the line's legend offset must not be added again.
+                        var lineLength = lineIcon.X2 - lineIcon.X1;
+                        lineIcon.X1 = 0;
+                        lineIcon.X2 = lineLength;
                         lineIcon.Y1 = 0;
                         lineIcon.Y2 = 0;
                     }

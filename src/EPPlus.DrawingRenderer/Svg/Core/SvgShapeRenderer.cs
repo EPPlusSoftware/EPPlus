@@ -43,6 +43,8 @@ namespace EPPlus.DrawingRenderer
         /// has no bold or italic file, and the face is declared with the weight and style of that file,
         /// so the browser synthesizes exactly where no matching face exists, as Excel does. The widths
         /// are kept by textLength either way.
+        /// A run with character spacing overrides letter-spacing with an important declaration in its
+        /// own style attribute, which wins over this rule.
         /// </summary>
         internal const string TextStyleRule =
             "." + RootClass + " text,." + RootClass + " tspan{" +
@@ -293,15 +295,24 @@ namespace EPPlus.DrawingRenderer
                     {
                         foreach (var run in paragraph.Runs)
                         {
-                            _fontPlan.AddText(run._measurementFont, run.CurrentText);
+                            _fontPlan.AddText(run._measurementFont, GetOutputText(run));
                         }
                     }
                 }
                 else if (t is TextRunRenderItem run)
                 {
-                    _fontPlan.AddText(run._measurementFont, run.CurrentText);
+                    _fontPlan.AddText(run._measurementFont, GetOutputText(run));
                 }
             }
+        }
+
+        /// <summary>
+        /// The characters the run is written with: in small caps the lowercase letters are written as
+        /// capitals, so the embedded subset needs those glyphs.
+        /// </summary>
+        static string GetOutputText(TextRunRenderItem run)
+        {
+            return run._smallCaps && run.CurrentText != null ? run.CurrentText.ToUpperInvariant() : run.CurrentText;
         }
 
         Dictionary<string, string> _defsCache = new Dictionary<string, string>();

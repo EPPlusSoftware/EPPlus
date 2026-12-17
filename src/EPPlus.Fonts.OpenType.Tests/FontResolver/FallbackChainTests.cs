@@ -26,7 +26,7 @@ namespace EPPlus.Fonts.OpenType.Tests.FontResolver
             using (var engine = CreateEngine())
             {
                 CollectionAssert.AreEqual(
-                    new[] { "Liberation Sans Narrow", "Arial Narrow", "Carlito", "Liberation Sans", "Arial" },
+                    new[] { "Carlito", "Calibri", "Liberation Sans Narrow", "Arial Narrow", "Liberation Sans", "Arial" },
                     engine.GetFallbackChain("Aptos Narrow"));
             }
         }

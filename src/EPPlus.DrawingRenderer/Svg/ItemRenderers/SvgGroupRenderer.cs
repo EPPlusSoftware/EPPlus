@@ -148,7 +148,7 @@ namespace EPPlus.DrawingRenderer.Svg
             if (font != null && string.IsNullOrEmpty(font.Family) == false)
             {
                 defFontAttributes = $" font-family=\"{FontPlan.GetFontFamilyAttributeValue(font)}\" " +
-                $"font-size=\"{SvgNumberFormat.ToSvgNumber(font.Size)}px\" ";
+                $"font-size=\"{SvgNumberFormat.ToSvgPixels(font.Size)}px\" ";
 
                 if (font.Italic)
                 {

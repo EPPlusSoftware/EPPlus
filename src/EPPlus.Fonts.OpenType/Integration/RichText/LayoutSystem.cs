@@ -1,4 +1,8 @@
-﻿using OfficeOpenXml.Interfaces.RichText;
+﻿using EPPlus.Fonts.OpenType.Integration.DataHolders;
+using EPPlus.Fonts.OpenType.TextShaping;
+using OfficeOpenXml.Interfaces.Drawing.Text;
+using OfficeOpenXml.Interfaces.Fonts;
+using OfficeOpenXml.Interfaces.RichText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -32,16 +36,29 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
         TextLineCollection WrappedLineCollection;
         private readonly OpenTypeFontEngine _engine;
 
+        // How the fonts of the fragments are resolved, see FontResolutionMode.
+        private readonly FontResolutionMode _resolutionMode;
+
         public LayoutSystem(OpenTypeFontEngine engine, List<TextFragment> preFragments)
             : this(engine, preFragments.Cast<ITextFragmentBase>().ToList())
         {
         }
 
         public LayoutSystem(OpenTypeFontEngine engine, IEnumerable<IRichTextFormatEssential> preFragments)
+            : this(engine, preFragments, FontResolutionMode.Default)
+        {
+        }
+
+        /// <summary>
+        /// Creates a layout system that resolves the fonts of the fragments for the given output
+        /// kind, see <see cref="FontResolutionMode"/>.
+        /// </summary>
+        public LayoutSystem(OpenTypeFontEngine engine, IEnumerable<IRichTextFormatEssential> preFragments, FontResolutionMode resolutionMode)
         {
             if (engine == null)
                 throw new ArgumentNullException("engine");
             _engine = engine;
+            _resolutionMode = resolutionMode;
 
             InputFragments = new List<ITextFragmentBase>();
             foreach (var preFrag in preFragments)
@@ -53,10 +70,20 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
         }
 
         public LayoutSystem(OpenTypeFontEngine engine, IEnumerable<ITextFragmentBase> fragments)
+            : this(engine, fragments, FontResolutionMode.Default)
+        {
+        }
+
+        /// <summary>
+        /// Creates a layout system that resolves the fonts of the fragments for the given output
+        /// kind, see <see cref="FontResolutionMode"/>.
+        /// </summary>
+        public LayoutSystem(OpenTypeFontEngine engine, IEnumerable<ITextFragmentBase> fragments, FontResolutionMode resolutionMode)
         {
             if (engine == null)
                 throw new ArgumentNullException("engine");
             _engine = engine;
+            _resolutionMode = resolutionMode;
 
             InputFragments = fragments.ToList();
             InitializeLayout();
@@ -231,15 +258,12 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
                     foreach (var styleRun in StyleRuns)
                     {
                         var inputFrag = InputFragments[styleRun.FragmentIndex];
-                        var shaper = _engine.GetMeasurementShaper(inputFrag.RichTextOptions.Family, inputFrag.RichTextOptions.SubFamily);
+                        var shaper = _engine.GetMeasurementShaper(inputFrag.RichTextOptions.Family, inputFrag.RichTextOptions.SubFamily, _resolutionMode);
 
                         if (shapeLight)
                         {
-                            var shapedGlyphs = shaper.ShapeLight(styleRun.Text);
-
-                            double[] charWidths = new double[styleRun.Length + 1];
-                            shapedGlyphs.FillCharWidths((float)inputFrag.RichTextOptions.Size, charWidths, styleRun.Length + 1);
-                            var spaceWidth = shaper.Shape(" ").GetWidthInPoints((float)inputFrag.RichTextOptions.Size);
+                            double spaceWidth;
+                            var charWidths = MeasureCharWidths(styleRun, inputFrag, shaper, out spaceWidth);
 
                             inputFrag.AscentPoints = shaper.GetAscentInPoints(inputFrag.RichTextOptions.Size);
                             inputFrag.DescentPoints = shaper.GetDescentInPoints(inputFrag.RichTextOptions.Size);
@@ -264,15 +288,53 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
 
                     var lastFragment = InputFragments[InputFragments.Count - 1];
                     var lastRun = StyleRuns[StyleRuns.Count - 1];
-                    var lastShaper = _engine.GetMeasurementShaper(lastFragment.RichTextOptions.Family, lastFragment.RichTextOptions.SubFamily);
-                    var lastShapedGlyphs = lastShaper.ShapeLight(lastRun.Text);
-                    double[] lastCharWidths = new double[lastRun.Length + 1];
-                    lastShapedGlyphs.FillCharWidths((float)lastFragment.RichTextOptions.Size, lastCharWidths, lastRun.Length + 1);
-                    var LastspaceWidth = lastShaper.Shape(" ").GetWidthInPoints((float)lastFragment.RichTextOptions.Size);
+                    var lastShaper = _engine.GetMeasurementShaper(lastFragment.RichTextOptions.Family, lastFragment.RichTextOptions.SubFamily, _resolutionMode);
+                    double LastspaceWidth;
+                    var lastCharWidths = MeasureCharWidths(lastRun, lastFragment, lastShaper, out LastspaceWidth);
 
                     lastRun.SetCharWidths(lastCharWidths, LastspaceWidth);
                 }
             }
+        }
+
+        /// <summary>
+        /// The width of each character of a style run in points, and the width of a space.
+        /// When the fragment has character spacing or small caps (<see cref="ITextCharacterLayout"/>),
+        /// they are included: lowercase letters in small caps are measured as capitals at
+        /// <see cref="TextCharacterLayout.SmallCapsScale"/> of the size, and the spacing is added to every
+        /// character that gets it, see <see cref="TextCharacterLayout.IsSpacedCharacter"/>.
+        /// </summary>
+        private static double[] MeasureCharWidths(StyleRun styleRun, ITextFragmentBase fragment, ITextShaper shaper, out double spaceWidth)
+        {
+            var size = (float)fragment.RichTextOptions.Size;
+            var layout = fragment.RichTextOptions as ITextCharacterLayout;
+            var smallCaps = layout != null && layout.SmallCaps;
+            var spacing = layout != null ? layout.Spacing : 0D;
+
+            var text = styleRun.Text;
+            // Simple case mapping keeps the length, so the widths stay aligned with the text.
+            var measuredText = smallCaps && text != null ? text.ToUpperInvariant() : text;
+
+            double[] charWidths = new double[styleRun.Length + 1];
+            shaper.ShapeLight(measuredText).FillCharWidths(size, charWidths, styleRun.Length + 1);
+            spaceWidth = shaper.Shape(" ").GetWidthInPoints(size) + spacing;
+
+            if ((smallCaps || spacing != 0D) && text != null)
+            {
+                var n = Math.Min(text.Length, charWidths.Length);
+                for (int i = 0; i < n; i++)
+                {
+                    if (smallCaps && TextCharacterLayout.IsSmallCapsLetter(text[i]))
+                    {
+                        charWidths[i] *= TextCharacterLayout.SmallCapsScale;
+                    }
+                    if (spacing != 0D && TextCharacterLayout.IsSpacedCharacter(text, i))
+                    {
+                        charWidths[i] += spacing;
+                    }
+                }
+            }
+            return charWidths;
         }
 
         public List<char> AdditionalWrappingChars = new List<char>();
@@ -290,8 +352,8 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
                 return new TextLineCollection();
             }
             var inputRt = InputFragments[0];
-            var shaper = _engine.GetMeasurementShaper(inputRt.RichTextOptions.Family, inputRt.RichTextOptions.SubFamily);
-            var layoutEngine = new TextLayoutEngine(_engine, shaper);
+            var shaper = _engine.GetMeasurementShaper(inputRt.RichTextOptions.Family, inputRt.RichTextOptions.SubFamily, _resolutionMode);
+            var layoutEngine = new TextLayoutEngine(_engine, shaper, _resolutionMode);
             var wrappedLines = layoutEngine.WrapRichTextRuns(StyleRuns, maxWidth, AdditionalWrappingChars);
 
             if(wrappedLines.Count > 1)
@@ -329,8 +391,8 @@ namespace EPPlus.Fonts.OpenType.Integration.RichText
                 return new TextLineCollection();
             }
             var inputRt = InputFragments[0];
-            var shaper = _engine.GetMeasurementShaper(inputRt.RichTextOptions.Family, inputRt.RichTextOptions.SubFamily);
-            var layoutEngine = new TextLayoutEngine(_engine, shaper);
+            var shaper = _engine.GetMeasurementShaper(inputRt.RichTextOptions.Family, inputRt.RichTextOptions.SubFamily, _resolutionMode);
+            var layoutEngine = new TextLayoutEngine(_engine, shaper, _resolutionMode);
             WrappedLineCollection = layoutEngine.BuildVerticalLineCollection(InputFragments);
             return WrappedLineCollection;
         }

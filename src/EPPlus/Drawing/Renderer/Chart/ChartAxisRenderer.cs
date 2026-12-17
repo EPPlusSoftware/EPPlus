@@ -174,6 +174,8 @@ namespace EPPlusImageRenderer.Svg
                 MinorUnit = Axis.MinorUnit ?? GetAutoMinUnit(MajorUnit);
             }
             MajorDateUnit = dateUnit;
+            //Decided from the label texts, since eaVert only stacks labels without Latin letters.
+            _isStackedLabels = IsStackedLabelText(Axis.TextBody, AxisValues ?? AxisValuesMulti?.SelectMany(x => x));
             //Stacked labels are always laid out vertically. The scale calculators only know about rotation.
             LabelOrientation = IsStackedLabels ? eTextOrientation.Vertical : orientation;
 
@@ -1143,7 +1145,7 @@ namespace EPPlusImageRenderer.Svg
                 
                 //Vertical category axis: centre on the category using the real height. GetAxisItemTop only knows one line,
                 //so wrapped labels (long bar-chart categories) would otherwise hang below the middle of their slot.
-                //Rotated labels too: tb.Height is the rotated bounding box, which AlignTopWithYPos has put at tb.Top.
+                //This also applies to rotated labels, where tb.Height is the height of the rotated bounding box.
                 if (Axis.IsVertical && IsCatAx())
                 {
                     tb.Top = ticMarkY + height / 2 - tb.Height / 2;
@@ -1156,7 +1158,7 @@ namespace EPPlusImageRenderer.Svg
                     tb.Top = LabelsAbove ? Rectangle.Height - GetLabelGap() - tb.Height : GetLabelGap();
                 }
 
-                //Stacked labels are not rotated, centre the column of characters on the tick mark (or the slot for category axes with Between).
+                //Stacked labels are not rotated. Center them on the tick mark, or on the category when the axis crosses between categories.
                 if (tb.Stacked)
                 {
                     if (Axis.IsVertical)
@@ -1666,24 +1668,47 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+        bool _isStackedLabels;
         /// <summary>
         /// True when the labels are drawn as stacked text, each character upright on a line of its own.
-        /// Excel does this for wordArtVert/wordArtVertRtl and, for the label text seen in Excel output, for eaVert as well.
+        /// Set by <see cref="UpdateValueScale"/> from the label texts. See <see cref="IsStackedLabelText"/>.
         /// </summary>
         private bool IsStackedLabels
         {
             get
             {
-                return IsStackedLabelText(Axis.TextBody);
+                return _isStackedLabels;
             }
         }
         /// <summary>
-        /// True when labels with this text body are drawn stacked. See <see cref="IsStackedLabels"/>.
+        /// True if labels with this text body and these texts are drawn stacked.
+        /// wordArtVert and wordArtVertRtl are always stacked. eaVert is stacked only when no label contains Latin or
+        /// other alphabetic letters; otherwise the labels are rotated 90°.
         /// </summary>
-        internal static bool IsStackedLabelText(ExcelTextBody tb)
+        /// <param name="tb">The text body of the axis</param>
+        /// <param name="labels">The label texts</param>
+        internal static bool IsStackedLabelText(ExcelTextBody tb, IEnumerable<string> labels)
         {
             if (tb == null) return false;
-            return tb.IsStackedText || tb.VerticalText == eTextVerticalType.EastAsianVertical;
+            if (tb.IsStackedText) return true;
+            if (tb.VerticalText != eTextVerticalType.EastAsianVertical || labels == null) return false;
+            foreach (var s in labels)
+            {
+                if (HasRotatedVerticalText(s)) return false;
+            }
+            return true;
+        }
+        /// <summary>
+        /// True if the text contains alphabetic letters, such as Latin, Greek or Cyrillic, that eaVert text rotates instead of keeping upright.
+        /// </summary>
+        private static bool HasRotatedVerticalText(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (var c in s)
+            {
+                if (c < '\u1100' && char.IsLetter(c)) return true;
+            }
+            return false;
         }
         /// <summary>
         /// Height of a stacked label in points: one line per character. Line breaks are not drawn.
@@ -2731,7 +2756,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal override Color? GetDefaultBorderColor()
         {
-            return GetDefaultBorderColorForElement(ChartRenderer.Theme, ChartElement.Axis, (int)Chart.Style);
+            return GetDefaultBorderColorForElement(ChartRenderer.Theme, ChartElement.Axis, (int)Chart.Style, HasC14Style);
         }
         internal override Color? DefaultBorderColor => GetDefaultBorderColor();
 

@@ -908,7 +908,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
             if (cell.IsRichText)
             {
-                contentElement.Content = cell.RichText.HtmlText;
+                contentElement.Content = GetRichTextHtml(cell, settings);
             }
             else
             {

@@ -10,7 +10,7 @@ namespace EPPlus.Fonts.OpenType.Integration.DataHolders
     /// <summary>
     /// Defaults class mainly intended for Cells
     /// </summary>
-    public class RichTextFormatSimple : RichTextFormatBase, IRichTextFormatSimple
+    public class RichTextFormatSimple : RichTextFormatBase, IRichTextFormatSimple, ITextCharacterLayout
     {
         public RichTextFormatSimple() : base()
         {
@@ -31,6 +31,15 @@ namespace EPPlus.Fonts.OpenType.Integration.DataHolders
         public int StrikeType { get; set; } = -1;
 
         public int Capitalization { get; set; } = -1;
+        /// <summary>
+        /// Points added after each character, see <see cref="ITextCharacterLayout.Spacing"/>.
+        /// </summary>
+        public double Spacing { get; set; } = 0d;
+        /// <summary>
+        /// Lowercase letters are drawn as small capitals, see <see cref="ITextCharacterLayout.SmallCaps"/>.
+        /// The text itself keeps its case.
+        /// </summary>
+        public bool SmallCaps { get; set; } = false;
 
         public Color UnderlineColor { get; set; }
 

@@ -507,8 +507,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             return chart != null && chart.IsTypePieDoughnut() ? "\n" : ", ";
         }
         /// <summary>
-        /// Brings a rotation in degrees into the range -180 to 180. rot="-60000000" (-1000°) is rotated
-        /// as 80°, the same as Excel draws it for data labels.
+        /// Normalizes a rotation in degrees to the range -180 to 180, for example -1000° to 80°.
         /// </summary>
         private static double NormalizeRotation(double rotation)
         {
@@ -876,9 +875,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                     if (localRotation != 0)
                     {
-                        //A rotated label is fitted by the bounding box of its rotated text and placed by its centre,
-                        //as the text box rotates around its centre. It is not wrapped to fit, since wrapping changes
-                        //the width across the slice, not the rotated extent.
+                        //A rotated label is fitted and positioned by the bounding box of the rotated text.
+                        //It is not wrapped, as wrapping does not reduce the rotated size.
                         GetRotatedSize(_txtBox.TextBody.Width, _txtBox.TextBody.Height, localRotation, out var rotatedBodyWidth, out var rotatedBodyHeight);
                         var rotatedRes = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, rotatedBodyWidth, rotatedBodyHeight, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
                         if (rotatedRes.Fits)
