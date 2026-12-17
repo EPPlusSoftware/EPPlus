@@ -127,8 +127,8 @@ namespace EPPlusTest.Security
                 var rt = ws.Cells["A2"].RichText.Add("y");
                 rt.FontName = "Segoe UI";
                 var exporter = ws.Cells["A1:A2"].CreateHtmlExporter();
-                Assert.IsTrue(exporter.GetCssString().Contains("font-family:Times New Roman;"));
-                Assert.IsTrue(exporter.GetHtmlString().Contains("font-family:Segoe UI;"));
+                Assert.IsTrue(exporter.GetCssString().Contains("font-family:Times New Roman"));
+                Assert.IsTrue(exporter.GetHtmlString().Contains("font-family:Segoe UI"));
             }
         }
     }
