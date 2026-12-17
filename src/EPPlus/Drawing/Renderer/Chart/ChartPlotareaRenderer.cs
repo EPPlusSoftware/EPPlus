@@ -243,7 +243,14 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                haHeight = (topAxis.Rectangle?.RotatedHeight ?? 0D) + (topSecondAxis?.Rectangle?.RotatedHeight ?? 0D) + (topAxis.Title?.GetHeightOverlay() ?? 0D) + (topSecondAxis?.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D);
+                var axisTitleHeight = (topAxis.Title?.GetHeightOverlay() ?? 0D);
+                if (topAxis.Axis.LabelPosition == eTickLabelPosition.High && topAxis.Axis.AxisPosition == eAxisPosition.Bottom)
+                {
+                    //Axis title is left below despite label position being high
+                    //See ReadTitleAxisCase test
+                    axisTitleHeight = 0;
+                }
+                haHeight = (topAxis.Rectangle?.RotatedHeight ?? 0D) + (topSecondAxis?.Rectangle?.RotatedHeight ?? 0D) + axisTitleHeight + (topSecondAxis?.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D);
             }
 
             return (Chart.Legend?.Position == eLegendPosition.Top ? ChartRenderer.Legend.GetBottomOverlay(0) : ChartRenderer.Title?.GetBottomOverlay(TopMargin) ?? TopMargin) + haHeight;
