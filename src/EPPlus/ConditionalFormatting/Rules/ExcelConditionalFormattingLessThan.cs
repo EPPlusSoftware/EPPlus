@@ -63,13 +63,15 @@ namespace OfficeOpenXml.ConditionalFormatting
                         return Convert.ToDouble(cellValue) < result;
                     }
                 }
+                else if (cellValue != null)
+                {
+                    //The formula returns text. Compare the cell value with it, ignoring case.
+                    var compareResult = string.Compare(cellValue.ToString(), calculatedFormula1, true);
+                    return compareResult < 0;
+                }
             }
-            else if (cellValue != null)
-            {
-                var compareResult = string.Compare(calculatedFormula1, cellValue.ToString(), true);
-                return compareResult < 0;
-            }
-                return false;
+
+            return false;
         }
     }
 }
