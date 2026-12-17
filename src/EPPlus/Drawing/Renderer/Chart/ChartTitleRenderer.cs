@@ -249,6 +249,17 @@ namespace EPPlusImageRenderer.Svg
             {
                 TextBox.Rotation = _title.TextBody.Rotation.Value;
             }
+            else if (_title.TextBody.VerticalText == eTextVerticalType.Vertical270)
+            {
+                //Vertical text is drawn as text rotated a quarter, vert270 counterclockwise.
+                TextBox.Rotation = -90;
+            }
+            else if (_title.TextBody.VerticalText == eTextVerticalType.Vertical ||
+                     _title.TextBody.VerticalText == eTextVerticalType.EastAsianVertical ||
+                     _title.TextBody.VerticalText == eTextVerticalType.MongolianVertical)
+            {
+                TextBox.Rotation = 90;
+            }
             else if(_title.Rotation != 0)
             {
                 TextBox.Rotation = _title.Rotation;

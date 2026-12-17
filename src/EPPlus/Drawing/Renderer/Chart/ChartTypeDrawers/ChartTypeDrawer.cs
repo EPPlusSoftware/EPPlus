@@ -131,21 +131,50 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         /// <param name="list"></param>
         internal static void AddTrendlineForwarding(ChartRenderer chartRenderer, List<object> list)
         {
-            if (chartRenderer.TrendLineForward > 0)
+            if (chartRenderer.TrendLineForward > 0 && list.Count > 0)
             {
                 for (double i = 0; i < chartRenderer.TrendLineForward; i += 1)
                 {
-                    if (ConvertUtil.IsExcelNumeric(list[list.Count - 1]))
-                    {
-                        var d = ConvertUtil.GetValueDouble(list[list.Count - 1]);
-                        list.Add(d + 1);
-                    }
-                    else
-                    {
-                        list.Add("");
-                    }
+                    list.Add(GetAdjacentCategory(list[list.Count - 1], 1));
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds items before the first category for the backward forecast of trendlines.
+        /// Only for date axes, where the categories are placed by their value.
+        /// </summary>
+        internal static void AddTrendlineBackward(ChartRenderer chartRenderer, List<object> list)
+        {
+            if (chartRenderer.TrendLineBackward > 0 && list.Count > 0)
+            {
+                for (double i = 0; i < chartRenderer.TrendLineBackward; i += 1)
+                {
+                    list.Insert(0, GetAdjacentCategory(list[0], -1));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The category one step before or after <paramref name="category"/>. Dates are moved by days and numbers by one.
+        /// Other categories get an empty text.
+        /// </summary>
+        private static object GetAdjacentCategory(object category, int step)
+        {
+            var arr = category as object[];
+            var value = arr != null && arr.Length > 3 ? arr[3] : category;
+            if (value is DateTime dt)
+            {
+                var date = dt.AddDays(step);
+                if (arr == null) return date;
+                //Same layout as the source categories (text, address, header, sort value). The address keeps the item unique.
+                return new object[] { "", $"{arr[1]}#Trendline{date.ToOADate()}", arr[2], date };
+            }
+            if (arr == null && ConvertUtil.IsExcelNumeric(category))
+            {
+                return ConvertUtil.GetValueDouble(category) + step;
+            }
+            return "";
         }
 
         /// <summary>
