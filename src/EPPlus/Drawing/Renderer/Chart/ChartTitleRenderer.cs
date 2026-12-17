@@ -49,16 +49,14 @@ namespace EPPlusImageRenderer.Svg
         /// If the title belongs to a vertical axis. Excel rotates these titles -90 degrees when the text body has no rotation.
         /// </summary>
         bool _isVerticalAxisTitle;
-        bool _isChartTitle;
         /// <summary>
-        /// If the title is drawn over the plot area. Excel draws the chart title over the plot area when the title has no overlay element.
+        /// If the title is drawn over the plot area.
         /// </summary>
         internal bool Overlay
         {
             get
             {
-                return _title.Overlay ||
-                    (_isChartTitle && _svgChart.Chart._isChartEx == false && _title.ExistsNode($"{_title._topPath}/c:overlay") == false);
+                return _title.Overlay;
             }
         }
 
@@ -74,7 +72,6 @@ namespace EPPlusImageRenderer.Svg
         {
             _svgChart = sc;
             _isVerticalAxisTitle = axis != null && axis.Axis.IsVertical;
-            _isChartTitle = axis == null && isDisplayUnitTitle == false;
 
             //These are hard coded margins for the title box.
             LeftMargin = RightMargin = 3; //4px
