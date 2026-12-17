@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using static Microsoft.IO.RecyclableMemoryStreamManager;
 
 namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
 {
@@ -31,7 +32,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             CalculateMajorUnit(axisOptions.LockedMin ?? dataMin, axisOptions.LockedMax ?? dataMax, axisOptions.AddPadding, out double majorValue, out double axisMin, out double axisMax, out double minorUnit, out eTimeUnit majorUnit);
             if(axisOptions.LockedInterval.HasValue)
             {
-                majorValue = axisOptions.LockedInterval.Value;
+                majorValue = Math.Max(1, (int)axisOptions.LockedInterval.Value);
             }
             var ax = axisOptions.Axis;
             if (HasFixedRotation(ax) == false)
@@ -366,7 +367,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             bool lockedInterval;
             if (options.LockedInterval.HasValue)
             {
-                interval = (int)options.LockedInterval.Value;
+                interval = Math.Max(1, (int)options.LockedInterval.Value);
                 unit = options.LockedIntervalUnit ?? eTimeUnit.Days;
                 lockedInterval = true;
             }
@@ -647,7 +648,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             var textHeight = GetTextHeight(shaper, minString, fontSize);
             if (options.LockedInterval.HasValue)
             {
-                interval = (int)options.LockedInterval.Value;
+                interval = Math.Max(1, (int)options.LockedInterval.Value);
                 unit = options.LockedIntervalUnit ?? eTimeUnit.Days;
             }
             else

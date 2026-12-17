@@ -4,22 +4,16 @@ using EPPlus.DrawingRenderer.RenderItems.SvgItem;
 using EPPlus.DrawingRenderer.RenderItems.SvgPresets;
 using EPPlus.DrawingRenderer.RenderItems.Textbox;
 using EPPlus.DrawingRenderer.Svg;
-using EPPlus.Export.ImageRenderer.RenderItems.SvgItem;
-using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Fonts.OpenType;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
-using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
-using EPPlus.Graphics.Primitives;
 using EPPlus.Graphics.TransformPrimitives;
-using EPPlusImageRenderer;
 using OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeDrawers;
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Drawing;
 using System.Text;
-using static OfficeOpenXml.Drawing.OleObject.Structures.OleObjectDataStructures;
 
-namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
+namespace EPPlus.Export.ImageRenderer.Tests.StandAlone
 {
     [TestClass]
     public class SvgStandAloneTests : TestBase
