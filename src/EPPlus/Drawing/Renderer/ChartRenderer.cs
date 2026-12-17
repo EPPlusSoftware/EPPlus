@@ -195,21 +195,21 @@ namespace EPPlusImageRenderer
                 }
                 else
                 {
-                    axis.DisplayUnitTitle.TextBox.Left = axis.Line.GlobalLeft - axis.DisplayUnitTitle.TextBox.GetActualWidth() - axis.LeftMargin;
+                    axis.DisplayUnitTitle.TextBox.Left = axis.Line.GlobalLeft - axis.DisplayUnitTitle.TextBox.RotatedWidth - axis.LeftMargin;
                 }
-                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.GetActualHeight();
+                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.RotatedHeight;
             }
             else
             {
                 if(ax.ActualAxisPosition==eAxisPosition.Top)
                 {
-                    axis.DisplayUnitTitle.TextBox.Top = Plotarea.Rectangle.Top + axis.DisplayUnitTitle.TextBox.GetActualWidth() - axis.TopMargin;
+                    axis.DisplayUnitTitle.TextBox.Top = Plotarea.Rectangle.Top + axis.DisplayUnitTitle.TextBox.RotatedWidth - axis.TopMargin;
                 }
                 else
                 {
                     axis.DisplayUnitTitle.TextBox.Left = axis.Line.GlobalLeft + axis.BottomMargin;
                 }
-                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.GetActualHeight();
+                axis.DisplayUnitTitle.TextBox.Top = Plotarea.Group.Top + axis.DisplayUnitTitle.TextBox.RotatedHeight;
             }
         }
 
@@ -338,7 +338,7 @@ namespace EPPlusImageRenderer
                 horizontalAxis.Title.Rectangle.Width = horizontalAxis.Rectangle?.Width ?? Plotarea.Rectangle.Width;
 
                 var tb = horizontalAxis.Title.TextBox;
-                var actualHeight = tb.GetActualHeight();
+                var actualHeight = tb.RotatedHeight;
                 double top;
                 if (horizontalAxis.Axis.AxisPosition == eAxisPosition.Top)
                 {
@@ -353,7 +353,7 @@ namespace EPPlusImageRenderer
                 {
                     top = GetBottomAxisTitlePos() + 1.5;
                 }
-                var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.GetActualWidth() / 2);
+                var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.RotatedWidth / 2);
 
                 //The textbox is rotated around its top left corner, so move it by the offset of its rotated bounds.
                 GetRotatedBoundsOffset(tb.Width, tb.Height, tb.Rotation, out double offsetX, out double offsetY);
@@ -531,16 +531,16 @@ namespace EPPlusImageRenderer
                 if(rot >= 0 && rot < 180)
                 {
                     //verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
-                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
+                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) - ((verticalAxis.Title.TextBox.BoxHeight * cosRot + verticalAxis.Title.TextBox.BoxWidth * sinRot) / 2);
                 }
                 else
                 {
-                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) + ((verticalAxis.Title.TextBox.Height * cosRot + verticalAxis.Title.TextBox.Width * sinRot) / 2);
+                    verticalAxis.Title.TextBox.Top = Plotarea.Group.Top + (Plotarea.Rectangle.Height / 2) + ((verticalAxis.Title.TextBox.BoxHeight * cosRot + verticalAxis.Title.TextBox.BoxWidth * sinRot) / 2);
                 }
 
                 if (verticalAxis.Axis.AxisPosition == eAxisPosition.Left)
                 {
-                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.GetActualWidth() - 1.5;
+                    verticalAxis.Title.TextBox.Left = GetLeftAxisTitlePos() - verticalAxis.Title.TextBox.RotatedWidth - 1.5;
                 }
                 else
                 {
@@ -804,7 +804,7 @@ namespace EPPlusImageRenderer
             }
             else if (Title != null)
             {
-                return Title.Rectangle.Bottom + margin;
+                return Title.TextBox.Height + margin; //The title's height, turned if its text is (InnerRotation).
             }
             else
             {

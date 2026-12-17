@@ -100,12 +100,16 @@ internal class ValueAxisScaleCalculator
 
         //The major unit. A locked unit is used as is, but the min and max are still calculated and rounded to it.
         double scaleInterval;
-        if (axisOptions.LockedInterval.HasValue && axisOptions.LockedInterval.Value > 0)
+
+        const int MaxMajorTicks = 1000; //'Sanity check' limit
+
+        if (axisOptions.LockedInterval.HasValue && axisOptions.LockedInterval.Value > 0 && (axisMax - axisMin) / axisOptions.LockedInterval.Value <= MaxMajorTicks)
         {
             scaleInterval = axisOptions.LockedInterval.Value;
         }
         else
         {
+            //Unusable unit (zero, negative, or too many ticks for the range): use the automatic one.
             scaleInterval = GetAutoMajorUnit(axisMin, axisMax, desiredTicks, shaper, fontSize, axisOptions);
         }
 
@@ -326,6 +330,7 @@ internal class ValueAxisScaleCalculator
         var expMax = CeilLog(dataMax, b);
         var unit = axisOptions.LockedInterval ?? b;
         res.Min = axisOptions.LockedMin ?? 1;
+        res.Min = res.Min > 0 ? res.Min : 1;
         res.Max = axisOptions.LockedMax ?? Math.Pow(unit, expMax);
         if (res.Max <= res.Min) res.Max = res.Min * unit;
         res.MajorInterval = b;

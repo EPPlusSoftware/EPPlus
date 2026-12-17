@@ -471,7 +471,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             var lineToStart = new PathCommand(PathCommandType.Line, _startPoint.Left, _startPoint.Top);
 
             var arcCommand = new PathCommand(PathCommandType.Arc, new double[] { _radius, _radius, 0, Degrees > 180 ? 1 : 0, 1, _endPoint.Left, _endPoint.Top });
-            var end = new PathCommand(PathCommandType.End, _endPoint.Left, _endPoint.Top);
+            var end = new PathCommand(PathCommandType.End);
 
             //Get max and min values
             var localMax = GetTranslationMaxLocal(globalAreaBounds.Width, globalAreaBounds.Height);
@@ -522,7 +522,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
             var lineToBottomRight = new PathCommand(PathCommandType.Line, ExtremePoints.Right, ExtremePoints.Bottom);
             var lineToBottomLeft = new PathCommand(PathCommandType.Line, ExtremePoints.Left, ExtremePoints.Bottom);
-            var end = new PathCommand(PathCommandType.End, ExtremePoints.Left, ExtremePoints.Top);
+            var end = new PathCommand(PathCommandType.End);
 
             _debugBoundsPath.Commands.Add(lineToTopRight);
             _debugBoundsPath.Commands.Add(lineToBottomRight);

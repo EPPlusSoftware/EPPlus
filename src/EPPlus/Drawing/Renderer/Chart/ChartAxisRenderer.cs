@@ -39,13 +39,13 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using static OfficeOpenXml.ExcelErrorValue;
 
 namespace EPPlusImageRenderer.Svg
 {
     internal class ChartAxisRenderer : ChartDrawingObjectWithBackground, IDrawingChartAxis
     {
         private const double COS45 = 0.70710678118654757; //Constant for Math.Sin(Math.PI / 4) --45 degrees
+        private const int MaxAxisSteps = 1000; //'Sanity check' limit
 
         internal override System.Drawing.Color? DefaultFillColor { get; }
         int _axisMaxItems=-1;
@@ -149,33 +149,37 @@ namespace EPPlusImageRenderer.Svg
             Max = max ?? (Values.Count > 0 ? ConvertUtil.GetValueDouble(Values[Values.Count - 1], false, true) : 0D);
             if (IsDateAutoAxis || IsDateScale)
             {
-                _snapBaseUnit = null;   //The values can change between layout passes.
                 Min = SnapToBaseUnit(Min);
                 Max = SnapToBaseUnit(Max);
             }
 
             MajorUnit = majorUnit ?? 1;
             LabelInterval = (AutoAxisType == eAxisType.Cat && IsCount == false) ? Math.Max(1, (int)(majorUnit ?? 1)) : 1;
+            var tickMarkSkip = GetUsableTickMarkSkip();
             if (IsCatAx() && IsDateAutoAxis == false && IsCount == false)
             {
                 //Text axis: tick marks follow tickMarkSkip (Excel default 1), independent of the label interval.
-                MajorUnit = Axis.TickMarksSkipped ?? 1;
+                MajorUnit = tickMarkSkip ?? 1;
             }
-            else if (AutoAxisType == eAxisType.Cat && Axis.TickMarksSkipped.HasValue)
+            else if (AutoAxisType == eAxisType.Cat && tickMarkSkip.HasValue)
             {
-                MajorUnit = Axis.TickMarksSkipped.Value;
+                MajorUnit = tickMarkSkip.Value;
             }
+
+            var minorUnit = GetUsableMinorUnit();
             if (AutoAxisType == eAxisType.Cat && !(IsDateAutoAxis || IsDateScale))
             {
-                MinorUnit = (Axis.MinorUnit ?? MajorUnit) / 2D;
+                //On a category axis (c:catAx) MinorUnit reads c:tickMarkSkip, so use the checked skip, not the raw value GetUsableMinorUnit reads.
+                var skip = Axis.AxisType == eAxisType.Cat ? tickMarkSkip : minorUnit;
+                MinorUnit = (skip ?? MajorUnit) / 2D;
             }
             else if (IsDateAutoAxis || IsDateScale)
             {
-                MinorUnit = Axis.MinorUnit ?? 1;
+                MinorUnit = minorUnit ?? 1;
             }
             else
             {
-                MinorUnit = Axis.MinorUnit ?? GetAutoMinUnit(MajorUnit);
+                MinorUnit = minorUnit ?? GetAutoMinUnit(MajorUnit);
             }
             MajorDateUnit = dateUnit;
             //Decided from the label texts, since eaVert only stacks labels without Latin letters.
@@ -221,6 +225,31 @@ namespace EPPlusImageRenderer.Svg
                     Line.Style.BorderWidth = 1;
                 }
             }
+        }
+
+        /// <summary>
+        /// The minor unit set on the axis, or null to use the automatic one.
+        /// A unit that is not a positive number, or that would divide the axis into more than
+        /// <see cref="MaxAxisSteps"/> parts, can not be drawn and is ignored.
+        /// </summary>
+        private double? GetUsableMinorUnit()
+        {
+            if (Axis.MinorUnit is not double unit) return null;
+            if (double.IsNaN(unit) || double.IsInfinity(unit) || unit <= 0) return null;
+            var range = Max - Min;
+            if (range > 0 && range / unit > MaxAxisSteps) return null;
+            return unit;
+        }
+
+        /// <summary>
+        /// The tick mark skip of a category axis (c:tickMarkSkip, set through MinorUnit on a category axis), or null to use the default.
+        /// A skip counts categories, so it must be a whole number of at least 1. Anything else can not be drawn and is ignored.
+        /// </summary>
+        private double? GetUsableTickMarkSkip()
+        {
+            if (Axis.TickMarksSkipped is not double skip) return null;
+            if (double.IsNaN(skip) || double.IsInfinity(skip) || skip < 1) return null;
+            return Math.Floor(skip);//Truncated, as the label interval (tickLblSkip) is.
         }
 
         /// <summary>
@@ -1082,8 +1111,8 @@ namespace EPPlusImageRenderer.Svg
                     }
                 }
 
-                var tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, availableTextLength, maxHeight + TopMargin + BottomMargin);
-                tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                var tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, availableTextLength, maxHeight + TopMargin + BottomMargin);
+                tb.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
                 tb.Stacked = IsStackedLabels;
 
 
@@ -1119,8 +1148,6 @@ namespace EPPlusImageRenderer.Svg
                 //calculate bounds
                 //Space-margin makes very close paragraphs look nicer
                 tb.TextBody.RecalculateParagraphs(true);
-                //Trigger margin calculation
-                tb.BottomMargin = tb.BottomMargin;
 
                 if (Axis.AxisPosition == eAxisPosition.Right)
                 {
@@ -1143,9 +1170,10 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
                     tb.AlignTopWithYPos();
-                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90) && tb.Stacked == false)
+                    //On a vertical axis the labels are right-aligned by Left + Width (see the IsVertical block that uses widest),
+                    //which is the turned box's right edge only once it starts at Left. Unrotated labels already do (ContentOffset is 0).
+                    if (Axis.IsVertical && tb.Stacked == false)
                     {
                         tb.AlignLeftWithXPos();
                     }
@@ -1350,9 +1378,9 @@ namespace EPPlusImageRenderer.Svg
                         AddGroupLinesVertical(x, lineHeight + margin + heightAdd);
                     }
 
-                    tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
+                    tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
                     tbIndex = i;
-                    tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                    tb.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
                     var p = Axis.TextBody.Paragraphs.FirstOrDefault();
 
                     if (p != null)
@@ -1460,8 +1488,8 @@ namespace EPPlusImageRenderer.Svg
                     x = ticMarkX;
                     y = ticMarkY;
 
-                    tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
-                    tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                    tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, GetMaxWidthForEmptyRows(maxWidth, isTopRow, i, j), maxHeight);
+                    tb.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
                     if (isTopRow == false)
                     {
                         tb.TextBody.Rotation = -90;
@@ -1758,7 +1786,8 @@ namespace EPPlusImageRenderer.Svg
         {
             var rad = MathHelper.Radians(tb.InnerRotation);
             var cos = Math.Cos(rad);
-            var bboxHeight = w * Math.Abs(Math.Sin(rad)) + h * Math.Abs(cos);
+            //The container's size is the turned box.
+            var bboxHeight = tb.Height;
             var isTop = LabelsAbove;
 
             //Text direction is (cos, sin) in screen coordinates. On a bottom axis, negative rotation reads upwards,
@@ -1767,7 +1796,7 @@ namespace EPPlusImageRenderer.Svg
             var centerX = endIsNearest ? anchorX - (w / 2) * cos : anchorX + (w / 2) * cos;
             var gap = GetLabelGap();
             var centerY = isTop ? Rectangle.Height - gap - bboxHeight / 2 : gap + bboxHeight / 2;            
-            var bboxWidth = w * Math.Abs(cos) + h * Math.Abs(Math.Sin(rad));
+            var bboxWidth = tb.Width;
             LabelOverflowLeft = Math.Max(LabelOverflowLeft, -(centerX - bboxWidth / 2));
 
             _bandLeft = Math.Min(_bandLeft, centerX - bboxWidth / 2);
@@ -1993,8 +2022,17 @@ namespace EPPlusImageRenderer.Svg
             double d = Min;
             double minorUnit = 1;
             var maxPos = Max + units * 1e-12; //To avoid rounding errors when comparing d to maxPos, we add a small epsilon value to the comparison.
+
+            var steps = 0;
             while (d <= maxPos)
             {
+                //Safety-net
+                steps++;
+                if(Min <= 0 || steps >= MaxAxisSteps)
+                {
+                    break;
+                }
+                
                 var addPosition = (d - Min);
                 double x1, y1, x2, y2;
                 switch (Axis.ActualAxisPosition)
@@ -2088,16 +2126,18 @@ namespace EPPlusImageRenderer.Svg
             var maxPos = IsCatAx() ? max + 1 : max;
             double d = min;
             maxPos += units * 1e-12; //To avoid rounding errors when comparing d to maxPos, we add a small epsilon value to the comparison.
-            bool skipTickmark = double.IsNaN(parentUnit) || parentUnit==units;
+            bool skipTickmark = double.IsNaN(parentUnit) || parentUnit == units;
             //A date axis has one slot per base unit (day, month or year). The tick marks are on the slot borders, so a month is placed by its slot, not by its number of days.
             var isSlotAxis = IsDateSlotAxis;
             var baseUnit = isSlotAxis ? GetBaseUnit() : eTimeUnit.Days;
             var lastSlot = isSlotAxis ? ToDateSlot(Max, baseUnit) + 1 : 0D;
-            while (isSlotAxis ? ToDateSlot(d, baseUnit) <= lastSlot : d <= maxPos)
+
+            var steps = 0;
+            while ((isSlotAxis ? ToDateSlot(d, baseUnit) <= lastSlot : d <= maxPos) && steps++ < MaxAxisSteps)
             {
                 var addPosition = (d - min);
                 var fraction = isSlotAxis ? GetDateSlotPosition(d, 1D, true) : addPosition / diff;
-                if (skipTickmark==false || addPosition % parentUnit != 0)
+                if (skipTickmark == false || addPosition % parentUnit != 0)
                 {
                     double x1, y1, x2, y2;
                     switch (Axis.ActualAxisPosition)
@@ -2145,7 +2185,15 @@ namespace EPPlusImageRenderer.Svg
                 switch (dateUnit)
                 {
                     case eTimeUnit.Years:
-                        d = DateTime.FromOADate(d).AddYears((int)units).ToOADate();
+                        if (units >= 1D)
+                        {
+                            d = DateTime.FromOADate(d).AddYears((int)units).ToOADate();
+                        }
+                        else
+                        {
+                            var dt = DateTime.FromOADate(d);
+                            d += (DateTime.IsLeapYear(dt.Year) ? 366 : 365) * units;
+                        }
                         break;
                     case eTimeUnit.Months:
                         if (units >= 1D)
@@ -2297,8 +2345,16 @@ namespace EPPlusImageRenderer.Svg
             var minorUnit = 1D;
             var maxPos = Max + units * 1e-12; //To avoid rounding errors when comparing d to maxPos, we add a small epsilon value to the comparison.
             var d = Min;
+
+            var steps = 0;
             while (d <= maxPos)
             {
+                //Safety-net
+                steps++;
+                if(Min <= 0 || steps >= MaxAxisSteps)
+                {
+                    break;
+                }
                 switch (Axis.AxisPosition)
                 {
                     case eAxisPosition.Left:
@@ -2358,8 +2414,10 @@ namespace EPPlusImageRenderer.Svg
 
             var points = new List<EPPlus.Graphics.TranformPoint>();
             var group = ChartRenderer.Plotarea.Group;
-            for (double d = min; d <= Max + units * 1e-12; d += units)
-                {
+
+            if (units <= 0 || double.IsNaN(units)) return points;
+            for (double d = min; d <= Max + units * 1e-12 && points.Count < MaxAxisSteps; d += units)
+            {
                 switch (Axis.AxisPosition)
                 {
                     case eAxisPosition.Left:
@@ -2670,19 +2728,19 @@ namespace EPPlusImageRenderer.Svg
                 IsDateAutoAxis = true;
                 IsDateScale = (dateUnit != eTimeUnit.Days || majorUnit > 1) && _values.Count > 31;
 
-                while (dt <= maxDt)
+                while (dt <= maxDt && l.Count < MaxAxisSteps)
                 {
                     l.Add(dt);
                     switch (res.MajorDateUnit ?? eTimeUnit.Days)
                     {
                         case eTimeUnit.Years:
-                            dt = dt.AddYears((int)res.MajorInterval);
+                            dt = dt.AddYears(Math.Max(1, (int)res.MajorInterval));
                             break;
                         case eTimeUnit.Months:
-                            dt = dt.AddMonths((int)res.MajorInterval);
+                            dt = dt.AddMonths(Math.Max(1, (int)res.MajorInterval));
                             break;
                         case eTimeUnit.Days:
-                            dt = dt.AddDays((int)res.MajorInterval);
+                            dt = dt.AddDays(Math.Max(1, (int)res.MajorInterval));
                             break;
                     }
                 }
@@ -2692,20 +2750,25 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                var res = ValueAxisScaleCalculator.Calculate(min ?? 0, max ?? 0, length, options, shaper, fontSize); 
-                if (ax.LogBase > 1)
+
+                var res = ValueAxisScaleCalculator.Calculate(min ?? 0, max ?? 0, length, options, shaper, fontSize);
+                //A log scale needs min > 0 and a base > 1, or v never passes max.
+                if (ax.LogBase > 1 && res.MajorInterval > 1)
                 {
-                    for (var v = res.Min; Math.Round(v, 12) <= Math.Round(res.Max, 12); v *= res.MajorInterval)
+                    for (var v = res.Min; Math.Round(v, 12) <= Math.Round(res.Max, 12) && l.Count < MaxAxisSteps; v *= res.MajorInterval)
                     {
                         l.Add(v);
                         if (res.MajorInterval == 0) break;
                     }
                 }
-                else
+                else if (res.MajorInterval > 0)
                 {
-                    for (var v = res.Min; Math.Round(v, 12) <= Math.Round(res.Max, 12); v += res.MajorInterval)
-                    {
-                        l.Add(v);
+                    var steps = Math.Floor(Math.Round((res.Max - res.Min) / res.MajorInterval, 9));
+                    var count = (int)Math.Min(steps + 1, MaxAxisSteps);   //In double first, so a huge count can't overflow int.
+
+                    for (var i = 0; i < count; i++)
+                    { 
+                        l.Add(res.Min + i * res.MajorInterval);            //No drift from adding a rounded step many times.
                         if (res.MajorInterval == 0) break;
                     }
                 }
@@ -2930,7 +2993,6 @@ namespace EPPlusImageRenderer.Svg
                 }
             }
         }
-        eTimeUnit? _snapBaseUnit;
         /// <summary>
         /// Excel places a value on a date axis at the start of its base unit: the time of day is ignored for days,
         /// the day for months, and the month for years. Points with the same date therefore share one position.
@@ -2938,8 +3000,7 @@ namespace EPPlusImageRenderer.Svg
         private double SnapToBaseUnit(double val)
         {
             if (double.IsNaN(val) || (IsDateAutoAxis == false && IsDateScale == false)) return val;
-            if (_snapBaseUnit.HasValue == false) _snapBaseUnit = GetBaseUnit();
-            switch (_snapBaseUnit.Value)
+            switch (GetBaseUnit())
             {
                 case eTimeUnit.Months:
                     var m = DateTime.FromOADate(val);
@@ -2951,12 +3012,15 @@ namespace EPPlusImageRenderer.Svg
                     return Math.Floor(val);
             }
         }
-        internal eTimeUnit GetBaseUnit()
+
+        eTimeUnit? _baseUnit;
+
+        private eTimeUnit CalculateBaseUnit()
         {
             if (Axis.BaseTimeUnit.HasValue) return Axis.BaseTimeUnit.Value;
-            DateTime? prevDate=null;
+            DateTime? prevDate = null;
             bool isMonth = false, isYear = false;
-            int min=int.MaxValue, max=0;
+            int min = int.MaxValue, max = 0;
             var nullCount = 0;
             foreach (var v in Axis.GetAxisValues(out _, out _, out _, out _))
             {
@@ -2967,7 +3031,7 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    d= ConvertUtil.GetValueDate(v);
+                    d = ConvertUtil.GetValueDate(v);
                 }
                 if (d == null)
                 {
@@ -2982,14 +3046,14 @@ namespace EPPlusImageRenderer.Svg
                     {
                         return eTimeUnit.Days;
                     }
-                    else if(dt.Month == pdt.AddMonths(nullCount + 1).Month && dt.Year == pdt.AddMonths(nullCount + 1).Year)
+                    else if (dt.Month == pdt.AddMonths(nullCount + 1).Month && dt.Year == pdt.AddMonths(nullCount + 1).Year)
                     {
                         min = Math.Min(min, d.Value.Day);
                         max = Math.Max(max, d.Value.Day);
                         if (max - min > 4) return eTimeUnit.Days;
                         isMonth = true;
                     }
-                    else if (d.Value.Year == prevDate.Value.AddYears((nullCount + 1)).Year && isMonth==false)
+                    else if (d.Value.Year == prevDate.Value.AddYears((nullCount + 1)).Year && isMonth == false)
                     {
                         isYear = true;
                     }
@@ -3001,15 +3065,21 @@ namespace EPPlusImageRenderer.Svg
                 nullCount = 0;
                 prevDate = d.Value;
             }
-            if(isYear && isMonth==false)
+            if (isYear && isMonth == false)
             {
                 return eTimeUnit.Years;
             }
-            if(isMonth)
+            if (isMonth)
             {
                 return eTimeUnit.Months;
             }
             return eTimeUnit.Days;
+        }
+
+        internal eTimeUnit GetBaseUnit()
+        {
+            if (_baseUnit.HasValue == false) _baseUnit = CalculateBaseUnit();
+            return _baseUnit.Value;
         }
 
         internal double GetAxisPosition(double cv)

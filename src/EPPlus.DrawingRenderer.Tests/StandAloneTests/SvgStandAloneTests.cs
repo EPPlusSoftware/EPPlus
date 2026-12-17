@@ -4,22 +4,16 @@ using EPPlus.DrawingRenderer.RenderItems.SvgItem;
 using EPPlus.DrawingRenderer.RenderItems.SvgPresets;
 using EPPlus.DrawingRenderer.RenderItems.Textbox;
 using EPPlus.DrawingRenderer.Svg;
-using EPPlus.Export.ImageRenderer.RenderItems.SvgItem;
-using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Fonts.OpenType;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
-using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
-using EPPlus.Graphics.Primitives;
 using EPPlus.Graphics.TransformPrimitives;
-using EPPlusImageRenderer;
 using OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeDrawers;
 using OfficeOpenXml.Interfaces.Fonts;
 using System.Drawing;
 using System.Text;
-using static OfficeOpenXml.Drawing.OleObject.Structures.OleObjectDataStructures;
 
-namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
+namespace EPPlus.Export.ImageRenderer.Tests.StandAlone
 {
     [TestClass]
     public class SvgStandAloneTests : TestBase
@@ -307,13 +301,13 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             GenerateSvgFile("textBodyAlignVBottom", baseGroup, baseGroup);
         }
 
-        private RenderTextbox GenerateTextBox(out GroupRenderItem group)
+        private TextContainer GenerateTextBox(out GroupRenderItem group)
         {
             group = GenerateGroupRenderItem();
 
-            var textbox = new RenderTextbox(group, 500d, 500d);
             var engine = new OpenTypeFontEngine(x => x.SearchSystemDirectories = true);
             var rc = new RenderContext(() => engine);
+            var textbox = new TextContainer(group, rc);
 
             if (engine.GetFontAvailability("Aptos Narrow") == FontAvailability.NotFound)
             {
@@ -342,12 +336,11 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
         public void BasicTextBox()
         {
             var textbox = GenerateTextBox(out GroupRenderItem group);
-            textbox.PrepareForRender();
 
             double delta = 0.001;
 
-            Assert.AreEqual(115.2d, textbox.Width, delta, $"textbox.Width was {textbox.Width}, not 107.952 as expected");
-            Assert.AreEqual(34.979735851287842d, textbox.Height, delta, $"textbox.Height was {textbox.Height}, not 34.978 as expected");
+            Assert.AreEqual(115.2d, textbox.BoxWidth, delta, $"textbox.BoxWidth was {textbox.BoxWidth}, not 107.952 as expected");
+            Assert.AreEqual(34.979735851287842d, textbox.BoxHeight, delta, $"textbox.BoxHeight was {textbox.BoxHeight}, not 34.978 as expected");
 
             GenerateSvgFile("BasicTextBox", group, group);
         }
@@ -362,7 +355,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.LeftMargin = 10d;
             textbox.TopMargin = 10d;
 
-            textbox.PrepareForRender();
 
             //Assert local position unchanged
             Assert.AreEqual(0d, textbox.TextBody.Left);
@@ -373,8 +365,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             Assert.AreEqual(10d, textbox.TextBody.Position.Y);
 
             //Assert width and height changed by margins
-            Assert.AreEqual(125.2, textbox.Width, delta);
-            Assert.AreEqual(44.979735851287842d, textbox.Height, delta);
+            Assert.AreEqual(125.2, textbox.BoxWidth, delta);
+            Assert.AreEqual(44.979735851287842d, textbox.BoxHeight, delta);
 
 
             GenerateSvgFile("MarginTextBox", group, group);
@@ -393,15 +385,62 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.RightMargin = 10d;
             textbox.BottomMargin = 10d;
 
-            textbox.PrepareForRender();
 
             GenerateSvgFile("AllMarginsTextBox", group, group);
 
             //Assert width and height changed by margins
-            Assert.AreEqual(135.2d, textbox.Width, delta);
-            Assert.AreEqual(54.979735851287842d, textbox.Height, delta);
+            Assert.AreEqual(135.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
         }
 
+        [TestMethod]
+        public void TextContainerWithAllMarginsRotated()
+        {
+            var textbox = GenerateTextBox(out GroupRenderItem group);
+
+            double delta = 0.001;
+
+            textbox.LeftMargin = 10d;
+            textbox.TopMargin = 10d;
+            textbox.RightMargin = 10d;
+            textbox.BottomMargin = 10d;
+
+            textbox.InnerRotationAnchor = RotationAnchor.Middle;
+            textbox.SetRotationPointToCenterOfGroup(90);
+            textbox.InnerRotation = 45;
+
+
+            GenerateSvgFile("AllMarginsTextContainerRotated", group, group);
+
+            //Assert width and height changed by margins
+            Assert.AreEqual(135.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
+        }
+
+
+
+        [TestMethod]
+        public void TextContainerNewTest()
+        {
+            var textbox = GenerateTextBox(out GroupRenderItem group);
+
+            double delta = 0.001;
+
+            textbox.LeftMargin = 10d;
+            textbox.TopMargin = 10d;
+            textbox.RightMargin = 10d;
+            textbox.BottomMargin = 10d;
+
+            textbox.InnerRotationAnchor = RotationAnchor.Middle;
+            textbox.InnerRotation = 20;
+
+
+            GenerateSvgFile("AllMarginsTextContainerRotated", group, group);
+
+            //Assert width and height changed by margins
+            Assert.AreEqual(135.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(54.979735851287842d, textbox.BoxHeight, delta);
+        }
 
         /// <summary>
         /// TODO: Discuss. Should it really work like this?
@@ -426,11 +465,10 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             textbox.RightMargin = 10d;
             textbox.BottomMargin = 10d;
 
-            textbox.PrepareForRender();
 
             //Assert width and height changed by margins and textbody
-            Assert.AreEqual(150.2d, textbox.Width, delta);
-            Assert.AreEqual(69.979735851287842d, textbox.Height, delta);
+            Assert.AreEqual(150.2d, textbox.BoxWidth, delta);
+            Assert.AreEqual(69.979735851287842d, textbox.BoxHeight, delta);
 
             GenerateSvgFile("TextAnchor_TextBox", group, group);
         }
@@ -457,8 +495,6 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
             }
 
             GenerateSvgFile("SinglePieSlice", baseGroup, baseGroup);
-
-            //pTrans.Slices.
         }
 
         [TestMethod]
@@ -466,7 +502,8 @@ namespace EPPlus.Export.ImageRenderer.Tests.DrawingShapeRenderer
         {
             SvgCanvas canvas = new SvgCanvas(400, 400);
 
-            TextContainer container = new TextContainer(canvas);
+            var engine = new OpenTypeFontEngine(x => x.SearchSystemDirectories = true);
+            TextContainer container = new TextContainer(canvas, new RenderContext(() => engine));
 
             container.AddText("My Text");
             var rtItem = new RichTextFormatSimple("Second paragraph", "Archivo Narrow", 16f, true);

@@ -22,9 +22,21 @@ namespace EPPlus.DrawingRenderer.RenderItems.SvgPresets
     public class SvgCanvas : GroupRenderItem
     {
         RectRenderItem backgroundRect;
+        readonly RenderContext _renderContext;
 
-        public SvgCanvas(double width, double height) 
+        public SvgCanvas(double width, double height) : this(width, height, null)
         {
+        }
+
+        /// <summary>
+        /// Creates a canvas.
+        /// </summary>
+        /// <param name="width">The width</param>
+        /// <param name="height">The height</param>
+        /// <param name="renderContext">The render context the text container preset measures fonts with. Only that preset needs it.</param>
+        public SvgCanvas(double width, double height, RenderContext renderContext)
+        {
+            _renderContext = renderContext;
             Width = width;
             Height = height;
 
@@ -148,7 +160,11 @@ namespace EPPlus.DrawingRenderer.RenderItems.SvgPresets
 
         private void AddTextContainer(double rotation)
         {
-            TextContainer container = new TextContainer(this);
+            if (_renderContext == null)
+            {
+                throw new InvalidOperationException("The text container preset needs a render context. Pass one to the SvgCanvas constructor.");
+            }
+            TextContainer container = new TextContainer(this, _renderContext);
 
             container.AddText("My Text");
             var rtItem = new RichTextFormatSimple("Second paragraph", "Archivo Narrow", 16f, true);

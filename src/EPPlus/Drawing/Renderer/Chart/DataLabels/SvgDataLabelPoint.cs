@@ -13,6 +13,7 @@ using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart.DataLabels;
+using OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Logical;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
@@ -39,13 +40,20 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         bool _haveAdjustedForIcon = false;
         bool _renderConnectionPointLines = false;
 
-        private DrawingTextBox _txtBox;
+        private DrawingTextContainer _txtBox;
         BoundingBox _parentPoint;
         List<LineRenderItem> _leaderLines = new List<LineRenderItem>();
         Coordinate _manualLayoutOffset = new Coordinate (0, 0);
         PointLines _connectionPointLines;
 
         RectRenderItem ManualLayoutRect = null;
+        //Where a leader line ends, in DataLabelPointContainer's coordinates: the outer edge of a pie slice, otherwise the data point's origin.
+        Vector2 _leaderLineAnchor = Vector2.Zero;
+
+        /// <summary>
+        /// True if the label was placed by hand (manual layout). Such labels are not moved to avoid overlaps.
+        /// </summary>
+        internal bool HasManualLayout => _hasManualLayout;
 
         eLabelPosition _labelPosition;
 
@@ -72,6 +80,21 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
         private GroupRenderItem _contentGroup { get; set; }
 
+        //The counter-rotation (CounterRotation) turns the content around the text box centre. A Transform turns around
+        //its own origin, so a group at the centre holds the rotation and the group under it moves the content back.
+        //Everything drawn in the label is a child of _rotatedContent; with no counter-rotation both groups are at 0,0.
+        GroupRenderItem _counterRotationGroup;
+        GroupRenderItem _rotatedContent;
+
+        Vector2 GetCounterRotationPivot()
+        {
+            if (double.IsNaN(CounterRotation) || _txtBox == null)
+            {
+                return Vector2.Zero;
+            }
+            return _txtBox.BoxCenterInParent;
+        }
+
         //public SvgChartDataLabelStandard(DrawingChart chart, string dataLabelText) : base(chart)
         //{
         //    var txtBox = new SvgTextBox(chart, chart.Bounds, chart.Bounds);
@@ -92,8 +115,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             _contentGroup = new GroupRenderItem(DataLabelPointContainer);
             _contentGroup.Name = "ContentGrp";
+            _rotatedContent = GroupRenderItemRotOffset.CreatePivot(_contentGroup, GetCounterRotationPivot, out var counterRotationGroup, "CounterRotation");
+            _counterRotationGroup = counterRotationGroup;
 
-            Rectangle = new RectRenderItem(_contentGroup);
+            Rectangle = new RectRenderItem(_rotatedContent);
             Rectangle.Name = "Datapoint_Rect";
             Rectangle.Style.FillColor = "none";
 
@@ -251,19 +276,30 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     if (yValue != null)
                     {
+                        string yValString = "";
                         if (yValue.IsNumeric())
                         {
+                            var nf = new ExcelFormatTranslator(dataLabel.Format, 0);
                             if (string.IsNullOrEmpty(dataLabel.Format) == false)
                             {
-                                var nf = new ExcelFormatTranslator(dataLabel.Format, 0);
-                                yValue = ValueToTextHandler.FormatValue((double)yValue, false, nf, null, out bool isValidFormat);
+                                yValString = ValueToTextHandler.FormatValue((double)yValue, false, nf, null, out bool isValidFormat);
                             }
                             else
                             {
-                                yValue = Math.Round((double)yValue, numDecimals);
+                                double doubleYValue;
+                                if(yValue is int)
+                                {
+                                    doubleYValue = Convert.ToDouble(yValue);
+                                }
+                                else
+                                {
+                                    doubleYValue = (double)yValue;
+                                }
+
+                                yValString = ValueToTextHandler.FormatValue(Math.Round(doubleYValue, numDecimals), false, nf, null, out bool isValidFormat);
                             }
                         }
-                        _dlblStrings.Add(yValue?.ToString()??"");
+                        _dlblStrings.Add(yValString ?? "");
                     }
                 }
                 if (dataLabel.ShowPercent && ChartSerieDataLabelRenderer.ShowsPercent(serie._chart))
@@ -290,7 +326,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 finalString = dataLabel.Text;
             }
 
-            var txtBox = new DrawingTextBox(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
+            var txtBox = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, _rotatedContent, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
+            txtBox.Name = "Textbox_Group";
+            txtBox.HasBackground = true;
 
             txtBox.TextBody.Style.SetDrawingPropertiesFill(Chart.GetRenderTheme(), dataLabel.TextSettings.Fill, Chart.StyleManager.Style?.DataLabel.FontReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartRenderer.GetDefaultFontColor());
 
@@ -306,8 +344,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 if (defaultParagraph == null)
                 {
-                    //Default font size for an item within a drawing is 10pt if unspecified
-                    var rtItem = new RichTextFormatSimple(finalString, "Aptos Narrow", 10f);
+                    //Default font size for an item within a drawing is 10pt if unspecified. The font is the theme's minor (body) font.
+                    var rtItem = new RichTextFormatSimple(finalString, ChartRenderer.Theme.GetFontByCode("+mn-lt"), 10f);
                     TypeConverter converter = TypeDescriptor.GetConverter(typeof(Color));
                     rtItem.FontColor = (Color)converter.ConvertFromString(txtBox.TextBody.Style.FillColor);
                     //rtItem.FontColor = Color.Black;
@@ -358,10 +396,15 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             //txtBox.Left += txtBox.LeftMargin;
             //txtBox.Top += txtBox.TopMargin;
 
-            //Center the label on the origin point. A rotated label is positioned by the bounding box of the rotated text box.
-            var boxWidth = txtBox.Rectangle.Width;
-            var boxHeight = txtBox.Rectangle.Height;
-            GetRotatedSize(boxWidth, boxHeight, localRotation, out _labelWidth, out _labelHeight);
+            //Center the label at the origin point. A rotated label is placed by the bounding box of the rotated
+            //text box, as Excel does. The text box turns around its centre, and its size is the turned box.
+            if (localRotation != 0)
+            {
+                txtBox.InnerRotationAnchor = EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle;
+                txtBox.InnerRotation = localRotation;
+            }
+            _labelWidth = txtBox.Width;
+            _labelHeight = txtBox.Height;
             _contentGroup.Left -= _labelWidth / 2;
             _contentGroup.Top -= _labelHeight / 2;
 
@@ -369,9 +412,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             _contentGroup.Width = _labelWidth;
             _contentGroup.Height = _labelHeight;
 
-            //Centre the unrotated text box in the rotated bounding box.
-            txtBox.Left += (_labelWidth - boxWidth) / 2;
-            txtBox.Top += (_labelHeight - boxHeight) / 2;
+            //Move the text box so the turned box starts at the label's top left.
+            txtBox.Left -= txtBox.ContentOffset.X;
+            txtBox.Top -= txtBox.ContentOffset.Y;
 
             _txtBox = txtBox;
             _txtBox.Rectangle.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dataLabel.Fill, null, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
@@ -404,10 +447,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     _hasManualLayout = true;
                     var rect = GetRectFromManualLayout(ChartRenderer, individualLabel.Layout);
 
+                    //The offset is added once the label has its default position (ApplyManualLayoutOffset).
                     ManualLayoutRect = rect;
-
-                    _contentGroup.Left += rect.Left;
-                    _contentGroup.Top += rect.Top;
 
                     _manualLayoutOffset = new Coordinate(rect.Left, rect.Top);
 
@@ -477,6 +518,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         }
         /// <summary>
         /// The size of the bounding box of a rectangle rotated around its centre.
+        /// Only used for the text body without its margins, which no container measures; the label itself reads its container's size.
         /// </summary>
         private static void GetRotatedSize(double width, double height, double rotation, out double rotatedWidth, out double rotatedHeight)
         {
@@ -642,6 +684,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                 if (gTop < chartMinY)
                 {
+                    //Excel also moves a label it pushes down from above the chart sideways, by half the plot area's left margin.
+                    //Intentional: reproduces Excel, so the label is no longer centred on its point.
                     _contentGroup.Position = new Vector2(_contentGroup.Position.X - (ChartRenderer.Plotarea.LeftMargin/2d), chartMinY);
                 }
                 if (gLeft < chartMinX)
@@ -651,6 +695,33 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             }
         }
 
+        /// <summary>
+        /// The leader line anchor in the coordinates the lines are drawn in (_rotatedContent), so that after the
+        /// counter-rotation the line ends at the anchor.
+        /// </summary>
+        private Vector2 GetLeaderLineAnchorInRotatedContent()
+        {
+            return _rotatedContent.TransformPointToLocal(DataLabelPointContainer.TransformPointToWorld(_leaderLineAnchor));
+        }
+
+        /// <summary>
+        /// Moves a hand-placed label by its manual layout offset from its default position. The offset is in the chart's
+        /// coordinates, so a label in a rotated layer (a pie with a first slice angle) gets it turned back by the counter-rotation.
+        /// </summary>
+        private void ApplyManualLayoutOffset()
+        {
+            if (ManualLayoutRect == null) return;
+            var offset = new Vector2(ManualLayoutRect.Left, ManualLayoutRect.Top);
+            if (double.IsNaN(CounterRotation) == false)
+            {
+                offset = offset * Matrix3x3.Rotation(CounterRotation);
+            }
+            _contentGroup.LocalPosition += offset;
+        }
+
+        /// <summary>
+        /// Draws the leader line from the label to its anchor. Runs when the label is rendered, after its manual offset and counter-rotation are set.
+        /// </summary>
         private void AdjustLeaderLinesForManualLayout()
         {
             if (_hasManualLayout)
@@ -661,17 +732,17 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     var cPoints = new ConnectionPointsMiddle(0, 0, _contentGroup.Width, _contentGroup.Height);
 
                     //Ready to draw the lines so that we can visualize the distances to each point
-                    _connectionPointLines = new PointLines(ChartRenderer, _contentGroup, cPoints);
+                    _connectionPointLines = new PointLines(ChartRenderer, _rotatedContent, cPoints);
 
                     //Adjust if there is a margin
                     _connectionPointLines.Rectangle.Left += LeftMargin;
                     _connectionPointLines.UpdateLines();
 
-                    //Get the offset between those points and the origin point
-                    var offsetToParentPoint = new Coordinate(-(_contentGroup.Left + LeftMargin), -(_contentGroup.Top + TopMargin));
+                    //The anchor where the line is drawn (inside the counter-rotation), and in the connection point lines' coordinates.
+                    var anchor = GetLeaderLineAnchorInRotatedContent();
 
                     //Calculate closest point
-                    var index = GetClosestConnectionPointCoordinateIndex(offsetToParentPoint);
+                    var index = GetClosestConnectionPointCoordinateIndex(new Coordinate(anchor.X - LeftMargin, anchor.Y));
 
                     _leaderLines.Clear();
 
@@ -694,14 +765,24 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                         _leaderLines.Add(extraLine);
                         
-                        _seriesIcon?.Left += -xOffset + LeftMargin;
-                        _txtBox.Left += -xOffset + LeftMargin;
+                        var textShift = -xOffset + LeftMargin;
+                        _seriesIcon?.Left += textShift;
+                        _txtBox.Left += textShift;
+                        if (double.IsNaN(CounterRotation) == false)
+                        {
+                            //The text box centre is the counter-rotation pivot and moves with it, so the shift lands along the
+                            //rotated layer's x axis. Move the label so the shift is along the chart's x axis, as without rotation.
+                            var shift = new Vector2(textShift, 0);
+                            _contentGroup.LocalPosition += shift * Matrix3x3.Rotation(CounterRotation) - shift;
+                        }
                     }
+                    //Moving the text moves the counter-rotation pivot, so get the anchor again.
+                    anchor = GetLeaderLineAnchorInRotatedContent();
                     var mainLine = new LineRenderItem(ChartRenderer.Bounds);
                     mainLine.X1 = _connectionPointLines.ConnectionPoints.Points[index].X + xOffset + LeftMargin;
                     mainLine.Y1 = _connectionPointLines.ConnectionPoints.Points[index].Y;
-                    mainLine.X2 = offsetToParentPoint.X + LeftMargin;
-                    mainLine.Y2 = offsetToParentPoint.Y;
+                    mainLine.X2 = anchor.X;
+                    mainLine.Y2 = anchor.Y;
 
                     mainLine.Style.BorderColor = "gray";
                     mainLine.Style.BorderWidth = 0.5;
@@ -743,6 +824,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             //At this point our _contentGroup globally is centered on the top-left of the object.
             //And endVector is the top center position.
+
+            //A leader line ends at the outer edge of the slice. DataLabelPointContainer's origin is basePoint.Parent's.
+            _leaderLineAnchor = endPoint.LocalPosition;
 
             //--- Visualize positions for debugging purposes
             //CreateDebugPoints(basePoint, endPoint, centerPoint, maxBoundsPieSlice);
@@ -972,7 +1056,6 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     throw new InvalidOperationException($"The datalabel position {_labelPosition} has not been implemented yet");
             }
 
-            AdjustLeaderLinesForManualLayout();
             AdjustPositionIfOutsideChartAndNotManualLayout();
         }
 
@@ -1031,19 +1114,15 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     throw new InvalidOperationException($"The datalabel position {_labelPosition} has not been implemented yet");
             }
 
-            if(ManualLayoutRect != null)
-            {
-                _contentGroup.Left += ManualLayoutRect.Left;
-                _contentGroup.Top += ManualLayoutRect.Top;
-            }
+            //A leader line ends at the data point's origin.
+            _leaderLineAnchor = Vector2.Zero;
 
-            AdjustLeaderLinesForManualLayout();
             AdjustPositionIfOutsideChartAndNotManualLayout();
         }
 
         private void AppendDebugBounds(List<Transform> renderItems)
         {
-            var rect = new RectRenderItem(_contentGroup);
+            var rect = new RectRenderItem(_rotatedContent);
             rect.Left = LeftMargin;
             rect.Top = 0;
             rect.Width = _contentGroup.Width;
@@ -1092,24 +1171,22 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             Rectangle.Height = _contentGroup.Height;
 
             var titleItem = new TitleRenderItem("DataLabel size adjustment + margin");
-            _contentGroup.AddChildItem(titleItem);
+            _rotatedContent.AddChildItem(titleItem);
 
             //parentPointGroup.ChildObjects.Add(group);
 
-            _contentGroup.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.Width / 2), _txtBox.Top + (_txtBox.Height / 2));
+            //Turns around the text box centre (GetCounterRotationPivot), in the model as in the SVG.
             if(double.IsNaN(CounterRotation) == false)
             {
-                _contentGroup.Rotation = CounterRotation;
+                _counterRotationGroup.Rotation = CounterRotation;
             }
+
+            //Both need the final counter-rotation.
+            ApplyManualLayoutOffset();
+            AdjustLeaderLinesForManualLayout();
             //_txtBox._contentGroup.Parent = group;
             //_txtBox.TextBody.Parent = group;
             //_txtBox.AppendRenderItems(_contentGroup.ChildObjects);
-            if(localRotation != 0)
-            {
-                //Rotate around the centre, so the text stays centred in the bounding box it was placed by.
-                _txtBox.CenterRotationPoint();
-                _txtBox.Rotation = localRotation;
-            }
             //_txtBox._contentGroup.Parent = group;
             //group.AddChild(_txtBox._contentGroup);
             //_txtBox.TextBody.Parent = group;
@@ -1119,7 +1196,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 if (_connectionPointLines != null)
                 {
-                    _connectionPointLines.AppendRenderItems(_contentGroup.ChildObjects);
+                    _connectionPointLines.AppendRenderItems(_rotatedContent.ChildObjects);
                 }
             }
 
@@ -1128,10 +1205,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var height = _contentGroup.Height;
                 if (height == 0)
                 {
-                    height = _txtBox.Height;
+                    height = _txtBox.BoxHeight;
                 }
                 //Currently series icon always has a y1 y2 of 2
-                var iconGrp = new GroupRenderItem(_contentGroup);
+                var iconGrp = new GroupRenderItem(_rotatedContent);
                 iconGrp.Name = "iconGrp_" + DataLabelPointContainer.Name;
                 iconGrp.Left = _seriesIcon.Left;
 
@@ -1170,100 +1247,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             {
                 foreach (var line in _leaderLines)
                 {
-                    line.Parent = _contentGroup;
+                    line.Parent = _rotatedContent;
                     //group.ChildObjects.Add(line);
                 }
             }
 
             parent.AddChild(DataLabelPointContainer);
-        }
-
-        public override void AppendRenderItems(List<Transform> renderItems)
-        {
-            var titleItemOrigin = new TitleRenderItem("DataLabel originpoint/Data point position");
-            titleItemOrigin.Parent = DataLabelPointContainer;
-            //parentPointGroup.AddChildItem(titleItemOrigin);
-
-            if (originPointRect != null)
-            {
-                DataLabelPointContainer.AddChildItem(originPointRect);
-            }
-            if (basePositionRect != null)
-            {
-                DataLabelPointContainer.AddChildItem(basePositionRect);
-            }
-            if (endPositionRect != null)
-            {
-                DataLabelPointContainer.AddChildItem(endPositionRect);
-            }
-            if (centerPositionRect != null)
-            {
-                DataLabelPointContainer.AddChildItem(centerPositionRect);
-            }
-            if (maxBoundsCircle != null)
-            {
-                DataLabelPointContainer.AddChildItem(maxBoundsCircle);
-            }
-            if (endPointCircle != null)
-            {
-                DataLabelPointContainer.AddChildItem(endPointCircle);
-            }
-
-            //renderItems.Add(parentPointGroup);
-
-            var group = new GroupRenderItem(DataLabelPointContainer);
-            group.Left = _contentGroup.Left;
-            group.Top = _contentGroup.Top;
-
-            var titleItem = new TitleRenderItem("DataLabel size adjustment + margin");
-            group.AddChildItem(titleItem);
-
-            //parentPointGroup.ChildObjects.Add(group);
-
-            group.RotationPoint = new Graphics.TranformPoint(_txtBox.Left + (_txtBox.Width / 2), _txtBox.Top + (_txtBox.Height / 2));
-            group.Rotation = CounterRotation;
-            //_txtBox._contentGroup.Parent = group;
-            //_txtBox.TextBody.Parent = group;
-            _txtBox.AppendRenderItems(group.ChildObjects);
-            //_txtBox._contentGroup.Parent = group;
-            //group.AddChild(_txtBox._contentGroup);
-            //_txtBox.TextBody.Parent = group;
-            //_txtBox.AppendRenderItems(group.ChildObjects);
-
-            if (_renderConnectionPointLines)
-            {
-                if (_connectionPointLines != null)
-                {
-                    _connectionPointLines.AppendRenderItems(group.ChildObjects);
-                }
-            }
-
-            if (_seriesIcon != null)
-            {
-                var height = _contentGroup.Height;
-                if (height == 0)
-                {
-                    height = _txtBox.Height;
-                }
-                //Currently series icon always has a y1 y2 of 2
-                var iconGrp = new GroupRenderItem(group);
-                iconGrp.Name = "iconGrp_" + DataLabelPointContainer.Name;
-                iconGrp.Left = _seriesIcon.Left;
-                iconGrp.Top = (height / 2) - 2;
-
-                _seriesIcon.Parent = iconGrp;
-            }
-
-            if (_leaderLines != null && _leaderLines.Count > 0)
-            {
-                foreach (var line in _leaderLines)
-                {
-                    line.Parent = group;
-                    //group.ChildObjects.Add(line);
-                }
-            }
-
-            renderItems.Add(DataLabelPointContainer);
         }
 
         internal override Color? GetDefaultFillColor()

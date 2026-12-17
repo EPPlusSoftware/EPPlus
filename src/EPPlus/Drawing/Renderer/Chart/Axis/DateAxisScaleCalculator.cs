@@ -1,17 +1,12 @@
 ﻿using EPPlus.Export.Renderer;
-using OfficeOpenXml;
 using OfficeOpenXml.Drawing.Chart;
-using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
-using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Style.XmlAccess;
-using OfficeOpenXml.Utils.DateUtils;
 using OfficeOpenXml.Utils.String;
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.Linq;
 
 namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
@@ -31,7 +26,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             CalculateMajorUnit(axisOptions.LockedMin ?? dataMin, axisOptions.LockedMax ?? dataMax, axisOptions.AddPadding, out double majorValue, out double axisMin, out double axisMax, out double minorUnit, out eTimeUnit majorUnit);
             if(axisOptions.LockedInterval.HasValue)
             {
-                majorValue = axisOptions.LockedInterval.Value;
+                majorValue = Math.Max(1, (int)axisOptions.LockedInterval.Value);
             }
             var ax = axisOptions.Axis;
             if (HasFixedRotation(ax) == false)
@@ -366,7 +361,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             bool lockedInterval;
             if (options.LockedInterval.HasValue)
             {
-                interval = (int)options.LockedInterval.Value;
+                interval = Math.Max(1, (int)options.LockedInterval.Value);
                 unit = options.LockedIntervalUnit ?? eTimeUnit.Days;
                 lockedInterval = true;
             }
@@ -647,7 +642,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.Util
             var textHeight = GetTextHeight(shaper, minString, fontSize);
             if (options.LockedInterval.HasValue)
             {
-                interval = (int)options.LockedInterval.Value;
+                interval = Math.Max(1, (int)options.LockedInterval.Value);
                 unit = options.LockedIntervalUnit ?? eTimeUnit.Days;
             }
             else

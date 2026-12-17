@@ -142,7 +142,7 @@ namespace EPPlusImageRenderer.Svg
                     }
                 }
                 
-                vaHeight += (bottomAxis.Rectangle?.Height ?? 0D) + (bottomAxis.Title?.GetHeightOverlay(0) ?? 0D) + (bottomAxis.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D) + (bottomSecondAxis?.Rectangle?.Height ?? 0D);
+                vaHeight += (bottomAxis.Rectangle?.Height ?? 0D) + (bottomAxis.Title?.GetHeightOverlay(0) ?? 0D) + (bottomAxis.DisplayUnitTitle?.TextBox.RotatedHeight ?? 0D) + (bottomSecondAxis?.Rectangle?.Height ?? 0D);
             }
             else
             {
@@ -239,7 +239,7 @@ namespace EPPlusImageRenderer.Svg
             {
                 //If the axis is not on the top, we should check if there is an axis that has the position on the top. If there is, we should reserve space for the title of the axis. This can happen when LabelPosition is set to Low and the axis is on the bottom, but the position of the axis is set to top.
                 topAxis = GetAxisByPosition(eAxisPosition.Top);
-                haHeight = (topSecondAxis?.Rectangle?.Height ?? 0D) + (topAxis?.Title?.GetHeightOverlay() ?? 0D) + (topSecondAxis?.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D);
+                haHeight = (topSecondAxis?.Rectangle?.Height ?? 0D) + (topAxis?.Title?.GetHeightOverlay() ?? 0D) + (topSecondAxis?.DisplayUnitTitle?.TextBox.RotatedHeight ?? 0D);
             }
             else
             {
@@ -250,7 +250,7 @@ namespace EPPlusImageRenderer.Svg
                     //See ReadTitleAxisCase test
                     axisTitleHeight = 0;
                 }
-                haHeight = (topAxis.Rectangle?.RotatedHeight ?? 0D) + (topSecondAxis?.Rectangle?.RotatedHeight ?? 0D) + axisTitleHeight + (topSecondAxis?.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D);
+                haHeight = (topAxis.Rectangle?.RotatedHeight ?? 0D) + (topSecondAxis?.Rectangle?.RotatedHeight ?? 0D) + axisTitleHeight + (topSecondAxis?.DisplayUnitTitle?.TextBox.RotatedHeight ?? 0D);
             }
 
             return (Chart.Legend?.Position == eLegendPosition.Top ? ChartRenderer.Legend.GetBottomOverlay(0) : ChartRenderer.Title?.GetBottomOverlay(TopMargin) ?? TopMargin) + haHeight;
@@ -274,11 +274,11 @@ namespace EPPlusImageRenderer.Svg
                     if (columns > 0) space += ax.LeftMargin;   //Gap between stacked columns, see AddTickmarksAndValues.
                     space += ax.Rectangle.Width;
                     columns++;
-                    if (ax.DisplayUnitTitle != null) space += ax.DisplayUnitTitle.TextBox.GetActualWidth();
+                    if (ax.DisplayUnitTitle != null) space += ax.DisplayUnitTitle.TextBox.RotatedWidth;
                 }
                 if (ax.Title != null && ax.Title.Overlay == false && ax.Axis.AxisPosition == titleSide)
                 {
-                    space += ax.Title.TextBox.GetActualWidth() + 1.5;
+                    space += ax.Title.TextBox.RotatedWidth + 1.5;
                 }
             }
             return space;

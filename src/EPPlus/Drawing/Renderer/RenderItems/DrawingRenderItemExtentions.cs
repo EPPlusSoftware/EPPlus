@@ -71,7 +71,7 @@ namespace EPPlusImageRenderer.RenderItems
                 style.FillColor = fillNew;
             }
 
-            if (opacity != double.NaN)
+            if (!double.IsNaN(opacity))
             {
                 style.FillOpacity = opacity;
             }

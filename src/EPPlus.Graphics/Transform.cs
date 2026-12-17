@@ -23,7 +23,10 @@ namespace EPPlus.Graphics
     {
         public string Name;
 
-        public Vector2 LocalPosition { get; set; } = Vector2.Zero;
+        /// <summary>
+        /// The position relative to the parent. Virtual so an item can compute its position from other values and never go stale.
+        /// </summary>
+        public virtual Vector2 LocalPosition { get; set; } = Vector2.Zero;
 
         public Vector2 GetWorldCoordinates()
         {
@@ -155,7 +158,10 @@ namespace EPPlus.Graphics
             }
         }
 
-        public Vector2 Size { get; set; } = Vector2.Zero;
+        /// <summary>
+        /// The size of the item. Virtual so an item can compute its size from other values and never go stale.
+        /// </summary>
+        public virtual Vector2 Size { get; set; } = Vector2.Zero;
 
         public int Z { get; set; } = 0;
 
