@@ -353,7 +353,7 @@ namespace EPPlusImageRenderer
                 {
                     top = GetBottomAxisTitlePos() + 1.5;
                 }
-                var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.GetActualWidth() / 2);
+                var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.RotatedWidth / 2);
 
                 //The textbox is rotated around its top left corner, so move it by the offset of its rotated bounds.
                 GetRotatedBoundsOffset(tb.Width, tb.Height, tb.Rotation, out double offsetX, out double offsetY);
