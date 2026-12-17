@@ -51,41 +51,9 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             _defaultFont = defaultFont == null
                 ? new MeasurementFont()
                 : new MeasurementFont { FontFamily = defaultFont.FontFamily, Size = defaultFont.Size, Style = defaultFont.Style };
-            if (string.IsNullOrEmpty(_defaultFont.FontFamily))
-            {
-                _defaultFont.FontFamily = Theme.FontScheme.MinorFont.FirstOrDefault(x => x is ExcelDrawingFontSpecial fs && fs.Type == eFontType.Latin)?.Typeface ?? "Aptos Narrow";
-            }
-            //Always substitute, also when the caller supplied the family.
-            _defaultFont.FontFamily = RenderContext.GetFamilyForTarget(ResolveThemeFont(Theme, _defaultFont.FontFamily));
-        }
-
-        /// <summary>
-        /// Returns the typeface for a theme font reference, such as +mn-lt for the minor latin font.
-        /// Other names are returned unchanged.
-        /// </summary>
-        internal static string ResolveThemeFont(ExcelTheme theme, string family)
-        {
-            if (string.IsNullOrEmpty(family))
-            {
-                return family;
-            }
-            var code = family.Replace(" ", "");
-            if (code.Length == 0 || code[0] != '+')
-            {
-                return family;
-            }
-            var ret = theme?.GetFontByCode(code);
-            //A theme override may refer back to the theme font, so fall back to the workbook theme.
-            if (IsThemeFontCode(ret) && theme?._wb != null)
-            {
-                ret = theme._wb.ThemeManager.GetOrCreateTheme().GetFontByCode(code);
-            }
-            return IsThemeFontCode(ret) ? "Aptos Narrow" : ret;
-        }
-
-        private static bool IsThemeFontCode(string family)
-        {
-            return string.IsNullOrWhiteSpace(family) || family.TrimStart()[0] == '+';
+            //The minor theme font is the default. Always substitute, also when the caller supplied the family.
+            var family = string.IsNullOrEmpty(_defaultFont.FontFamily) ? "+mn-lt" : _defaultFont.FontFamily;
+            _defaultFont.FontFamily = RenderContext.GetFamilyForTarget(Theme.ResolveFontName(family));
         }
 
         public void ImportParagraph(ExcelDrawingParagraph item, double startingY, string text = null, bool applyDefaultMargins = false)
@@ -282,7 +250,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             var mf = style != null && style.DefaultRunProperties.Size >= 0
                    ? style.DefaultRunProperties.GetMeasureFont(_defaultFont) : _defaultFont;
             var font = new FontFormatBase(mf);
-            font.Family = ResolveThemeFont(Theme, font.Family);
+            font.Family = Theme.ResolveFontName(font.Family);
             _numberFont = font;
             _numberTargetFamily = RenderContext.GetFamilyForTarget(font.Family);
 

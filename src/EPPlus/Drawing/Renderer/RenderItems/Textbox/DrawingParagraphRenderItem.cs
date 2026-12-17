@@ -70,7 +70,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             else
             {
                 var measureFont = p.DefaultRunProperties.GetMeasureFont(textBody._defaultFont);
-                measureFont.FontFamily = DrawingTextBody.ResolveThemeFont(textBody.Theme, measureFont.FontFamily);
+                measureFont.FontFamily = textBody.Theme.ResolveFontName(measureFont.FontFamily);
                 //Ensure the default font is corrected by default run props
                 //Neccesary for e.g. the test "LineChartSvgTests.GenerateSimplestChart
                 ((DrawingTextBody)ParentTextBody)._defaultFont = measureFont;
@@ -91,7 +91,7 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         {
             if (DefaultParagraphFont != null)
             {
-                DefaultParagraphFont.Family = DrawingTextBody.ResolveThemeFont(textBody.Theme, DefaultParagraphFont.Family);
+                DefaultParagraphFont.Family = textBody.Theme.ResolveFontName(DefaultParagraphFont.Family);
             }
         }
 

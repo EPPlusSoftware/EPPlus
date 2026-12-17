@@ -111,7 +111,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             {
                 mf = Chart.Font.GetMeasureFont(DefaultFonts2007Style.DataTable);
             }
-            mf.FontFamily = DrawingTextBody.ResolveThemeFont(svgChart.Chart.GetRenderTheme(), mf.FontFamily);
+            mf.FontFamily = svgChart.Chart.GetRenderTheme().ResolveFontName(mf.FontFamily);
             var subFamily = (mf.Style & MeasurementFontStyles.Bold) == MeasurementFontStyles.Bold ? FontSubFamily.Bold : default(FontSubFamily);
             _fontShaper = RenderContext.GetMeasurementShaperForFamily(RenderContext.GetFamilyForTarget(mf.FontFamily), subFamily);
             _fontSize = mf.Size;
