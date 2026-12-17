@@ -39,7 +39,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using static OfficeOpenXml.ExcelErrorValue;
 
 namespace EPPlusImageRenderer.Svg
 {
@@ -150,7 +149,6 @@ namespace EPPlusImageRenderer.Svg
             Max = max ?? (Values.Count > 0 ? ConvertUtil.GetValueDouble(Values[Values.Count - 1], false, true) : 0D);
             if (IsDateAutoAxis || IsDateScale)
             {
-                _snapBaseUnit = null;   //The values can change between layout passes.
                 Min = SnapToBaseUnit(Min);
                 Max = SnapToBaseUnit(Max);
             }
@@ -3001,8 +2999,7 @@ namespace EPPlusImageRenderer.Svg
         private double SnapToBaseUnit(double val)
         {
             if (double.IsNaN(val) || (IsDateAutoAxis == false && IsDateScale == false)) return val;
-            if (_snapBaseUnit.HasValue == false) _snapBaseUnit = GetBaseUnit();
-            switch (_snapBaseUnit.Value)
+            switch (GetBaseUnit())
             {
                 case eTimeUnit.Months:
                     var m = DateTime.FromOADate(val);
@@ -3014,12 +3011,15 @@ namespace EPPlusImageRenderer.Svg
                     return Math.Floor(val);
             }
         }
-        internal eTimeUnit GetBaseUnit()
+
+        eTimeUnit? _baseUnit;
+
+        private eTimeUnit CalculateBaseUnit()
         {
             if (Axis.BaseTimeUnit.HasValue) return Axis.BaseTimeUnit.Value;
-            DateTime? prevDate=null;
+            DateTime? prevDate = null;
             bool isMonth = false, isYear = false;
-            int min=int.MaxValue, max=0;
+            int min = int.MaxValue, max = 0;
             var nullCount = 0;
             foreach (var v in Axis.GetAxisValues(out _, out _, out _, out _))
             {
@@ -3030,7 +3030,7 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
-                    d= ConvertUtil.GetValueDate(v);
+                    d = ConvertUtil.GetValueDate(v);
                 }
                 if (d == null)
                 {
@@ -3045,14 +3045,14 @@ namespace EPPlusImageRenderer.Svg
                     {
                         return eTimeUnit.Days;
                     }
-                    else if(dt.Month == pdt.AddMonths(nullCount + 1).Month && dt.Year == pdt.AddMonths(nullCount + 1).Year)
+                    else if (dt.Month == pdt.AddMonths(nullCount + 1).Month && dt.Year == pdt.AddMonths(nullCount + 1).Year)
                     {
                         min = Math.Min(min, d.Value.Day);
                         max = Math.Max(max, d.Value.Day);
                         if (max - min > 4) return eTimeUnit.Days;
                         isMonth = true;
                     }
-                    else if (d.Value.Year == prevDate.Value.AddYears((nullCount + 1)).Year && isMonth==false)
+                    else if (d.Value.Year == prevDate.Value.AddYears((nullCount + 1)).Year && isMonth == false)
                     {
                         isYear = true;
                     }
@@ -3064,15 +3064,21 @@ namespace EPPlusImageRenderer.Svg
                 nullCount = 0;
                 prevDate = d.Value;
             }
-            if(isYear && isMonth==false)
+            if (isYear && isMonth == false)
             {
                 return eTimeUnit.Years;
             }
-            if(isMonth)
+            if (isMonth)
             {
                 return eTimeUnit.Months;
             }
             return eTimeUnit.Days;
+        }
+
+        internal eTimeUnit GetBaseUnit()
+        {
+            if (_baseUnit.HasValue == false) _baseUnit = CalculateBaseUnit();
+            return _baseUnit.Value;
         }
 
         internal double GetAxisPosition(double cv)
