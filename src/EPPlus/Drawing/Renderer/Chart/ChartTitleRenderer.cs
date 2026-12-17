@@ -112,8 +112,18 @@ namespace EPPlusImageRenderer.Svg
                 if (axis == null)
                 {
                     InitTextBox(maxWidth, maxHeight, DefaultFonts2007Style.Title);
+                    if (TextBox.Rotation != 0)
+                    {
+                        //A rotated chart title turns in place around its centre, and is placed by the turned box,
+                        //so it stays centred below the top edge instead of swinging around its top-left corner.
+                        TextBox.InnerRotationAnchor = RotationAnchor.Middle;
+                        TextBox.InnerRotation = TextBox.Rotation;
+                        TextBox.Rotation = 0;
+                        TextBox.AlignLeftWithXPos();
+                        TextBox.AlignTopWithYPos();
+                    }
                     TextBox.Top = (float)6;                                       //6 point for the chart title standard offset.
-                    TextBox.Left = (float)(sc.Bounds.Width - TextBox.BoxWidth) / 2;
+                    TextBox.Left = (float)(sc.Bounds.Width - TextBox.Width) / 2;
                 }
                 else
                 {
@@ -163,7 +173,7 @@ namespace EPPlusImageRenderer.Svg
                     TextBox.Left = GetHorizontalLeft(sc);
                     break;
                 case eAxisPosition.Top:
-                    TextBox.Top = sc.Title != null && sc.Title._title.Layout.HasLayout==false ? sc.Title.Rectangle.Bottom+margin : margin;
+                    TextBox.Top = sc.Title != null && sc.Title._title.Layout.HasLayout==false ? sc.Title.TextBox.Height+margin : margin;
                     TextBox.Left = GetHorizontalLeft(sc);
                     break;
                 //case eActualAxisPosition.BottomSecond:
@@ -371,11 +381,12 @@ namespace EPPlusImageRenderer.Svg
                     
                     //Excel spaces the bottom one line lower than the rect
                     var lineSpace = lastLine.LargestDescent*2d;
-                    return Rectangle.GlobalBottom + lineSpace;
+                    //The container's bottom: the title's bottom also when its text is turned (InnerRotation).
+                    return TextBox.GlobalBottom + lineSpace;
                 }
                 else
                 {
-                    return Rectangle.GlobalBottom;
+                    return TextBox.GlobalBottom;
                 }
             }
         }

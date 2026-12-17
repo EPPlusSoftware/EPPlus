@@ -684,6 +684,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                 if (gTop < chartMinY)
                 {
+                    //Excel also moves a label it pushes down from above the chart sideways, by half the plot area's left margin.
+                    //Intentional: reproduces Excel, so the label is no longer centred on its point.
                     _contentGroup.Position = new Vector2(_contentGroup.Position.X - (ChartRenderer.Plotarea.LeftMargin/2d), chartMinY);
                 }
                 if (gLeft < chartMinX)

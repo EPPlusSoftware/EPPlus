@@ -804,7 +804,7 @@ namespace EPPlusImageRenderer
             }
             else if (Title != null)
             {
-                return Title.Rectangle.Bottom + margin;
+                return Title.TextBox.Height + margin; //The title's height, turned if its text is (InnerRotation).
             }
             else
             {

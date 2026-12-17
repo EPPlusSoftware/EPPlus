@@ -6,7 +6,7 @@ using System.Drawing;
 namespace EPPlus.DrawingRenderer.Tests.Chart.ClaudeTextContainer
 {
     /// <summary>
-    /// The charts the SVG geometry snapshots and the model and SVG consistency tests are made from.
+    /// The charts the layout tests (ChartLayoutTests) and the model and SVG consistency tests are made from.
     /// They cover every place that sets a rotation point: text boxes (titles, axis titles, rotated
     /// axis labels, rotated data labels, trendline labels), rotated and exploded pie charts, and the
     /// counter-rotated data labels inside them, plus rotated shapes with text. (Doughnut charts cannot be rendered to SVG.)
