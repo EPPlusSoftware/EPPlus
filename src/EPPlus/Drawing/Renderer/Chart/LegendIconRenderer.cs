@@ -164,12 +164,12 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             }
         }
 
-        internal static void SetLineLegend<T>(ChartRenderer chart, T parent, ExcelChart ct, int index, DrawingLegendSerie pSls, ExcelChartSerie s, DrawingLegendSerie sls, double entryWidth, double entryHeight, double maxIconLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        internal static void SetLineLegend<T>(ChartRenderer chart, T parent, ExcelChart ct, int index, DrawingLegendSerie pSls, ExcelChartSerie s, DrawingLegendSerie sls, double entryWidth, double entryHeight, double maxIconLength, double lineLength = LineLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
         {
             var ls = (ExcelLineChartSerie)s;
 
             var numSeries = ct.Series.Count() == 1 ? s.NumberOfItems : ct.Series.Count();
-            var si = GetLineSeriesIcon(chart, parent, ls, pSls, entryWidth, entryHeight, numSeries);
+            var si = GetLineSeriesIcon(chart, parent, ls, pSls, entryWidth, entryHeight, numSeries, lineLength);
             sls.SeriesIcon = si;
 
             var tbLeft = si.X1 + (IsHorizontalLegend(parent) ? si.X2 - si.X1 : maxIconLength) + MarginIconText;
@@ -410,7 +410,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             }
         }
 
-        internal static LineRenderItem GetLineSeriesIcon<T>(ChartRenderer chart, T parent, ExcelChartStandardSerie cStandardSerie, DrawingLegendSerie pSls, double entryWidth, double entryHeight, int numSeries) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        internal static LineRenderItem GetLineSeriesIcon<T>(ChartRenderer chart, T parent, ExcelChartStandardSerie cStandardSerie, DrawingLegendSerie pSls, double entryWidth, double entryHeight, int numSeries, double lineLength = LineLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
         {
             var line = new LineRenderItem(parent.Rectangle);
             //Default style is NoLine NoFill
@@ -425,7 +425,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, pSls?.GetIconCenterY() ?? 0D, out double x, out double y);
 
             line.X1 = x;
-            line.X2 = x + LineLength;
+            line.X2 = x + lineLength;
             line.Y1 = y;
             line.Y2 = y;
             line.Style.LineCap = LineCap.Round;

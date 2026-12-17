@@ -427,6 +427,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     }
                 }
 
+                //A reversed value axis gives a negative extent. SVG does not draw a rect with a negative width or height.
+                if (rect.Width < 0)
+                {
+                    rect.Left += rect.Width;
+                    rect.Width = -rect.Width;
+                }
+                if (rect.Height < 0)
+                {
+                    rect.Top += rect.Height;
+                    rect.Height = -rect.Height;
+                }
+
                 if (i >= 0 && serie.DataPoints.ContainsKey(i))
                 {
                     var dp = serie.DataPoints[i];

@@ -223,12 +223,21 @@ namespace EPPlusImageRenderer.Svg
         /// <summary>
         /// The number of series in all chart types of the chart. The series index (c:idx) counts the series of all chart types,
         /// so a secondary chart type must be colored with the total count, not the count of its own chart type.
+        /// Excel spreads the colors over the highest c:idx + 1, so a gap in the indexes (for example 0, 1 and 3) counts as a series.
         /// </summary>
         internal static int GetLegacySeriesCount(ExcelChart chart)
         {
             var count = 0;
-            foreach (var ct in chart.PlotArea.ChartTypes) count += ct.Series.Count;
-            return Math.Max(count, chart.Series.Count);
+            var maxIndex = -1;
+            foreach (var ct in chart.PlotArea.ChartTypes)
+            {
+                count += ct.Series.Count;
+                foreach (var s in ct.Series)
+                {
+                    if (s is ExcelChartStandardSerie ss && ss.Index > maxIndex) maxIndex = ss.Index;
+                }
+            }
+            return Math.Max(Math.Max(count, chart.Series.Count), maxIndex + 1);
         }
 
         internal static Color? GetLegacySeriesColor(ExcelTheme theme, ExcelChart chart, int index, int count)

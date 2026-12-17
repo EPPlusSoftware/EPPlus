@@ -382,11 +382,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             else
             {
                 legacyVariationCount = 0;
-                //The series index counts the series of all chart types (for example a secondary axis), so the count must too.
-                //With only this chart type's count, every series of a second chart type was clamped to the last color of the first.
-                var totalSeriesCount = 0;
-                foreach (var chartType in chart.PlotArea.ChartTypes) totalSeriesCount += chartType.Series.Count;
-                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, serieIndex, Math.Max(totalSeriesCount, ct.Series.Count)) ?? GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
+                //Legacy styles color a series by its c:idx, counted over the series of all chart types, as the line series do.
+                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, cStandardSerie.Index, ChartDrawingObject.GetLegacySeriesCount(chart)) ?? GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
                 //SetDataPointFill also applies the gradient of the legacy intense styles (rows 25-32 and 41-48).
                 SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }

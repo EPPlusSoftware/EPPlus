@@ -536,10 +536,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
         public void Relayout()
         {
             WrapTextFragmentsAndGenerateTextRuns();
-            if (Runs.Count != 0)
-            {
-                ImportStyles();
-            }
+            ImportStylesForNewText();
         }
 
         protected abstract TextRunRenderItem CreateTextRun(BoundingBox parent, string displayText, int origRtIdx);
@@ -549,6 +546,18 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.Shared
             _textFragments[0].Text = value;
             while (_textFragments.Count > 1) _textFragments.RemoveAt(1);
             WrapTextFragmentsAndGenerateTextRuns();
+            ImportStylesForNewText();
+        }
+
+        /// <summary>
+        /// Imports the font and fill of the text runs after they have been created again, by <see cref="SetNewText(string)"/> or <see cref="Relayout"/>.
+        /// </summary>
+        protected virtual void ImportStylesForNewText()
+        {
+            if (Runs.Count != 0)
+            {
+                ImportStyles();
+            }
         }
 
         List<char> _additionalWrappingChars = new List<char>();

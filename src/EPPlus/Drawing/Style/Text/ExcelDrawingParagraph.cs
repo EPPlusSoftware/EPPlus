@@ -65,8 +65,6 @@ namespace OfficeOpenXml.Drawing
         {
             get;
         }
-
-
         public bool HasTextRuns => _textRun != null;
 
         ExcelDrawingTextRunCollection _textRun = null;

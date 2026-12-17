@@ -56,7 +56,36 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
                 _defaultFont.FontFamily = Theme.FontScheme.MinorFont.FirstOrDefault(x => x is ExcelDrawingFontSpecial fs && fs.Type == eFontType.Latin)?.Typeface ?? "Aptos Narrow";
             }
             //Always substitute, also when the caller supplied the family.
-            _defaultFont.FontFamily = RenderContext.GetFamilyForTarget(_defaultFont.FontFamily);
+            _defaultFont.FontFamily = RenderContext.GetFamilyForTarget(ResolveThemeFont(Theme, _defaultFont.FontFamily));
+        }
+
+        /// <summary>
+        /// Returns the typeface for a theme font reference, such as +mn-lt for the minor latin font.
+        /// Other names are returned unchanged.
+        /// </summary>
+        internal static string ResolveThemeFont(ExcelTheme theme, string family)
+        {
+            if (string.IsNullOrEmpty(family))
+            {
+                return family;
+            }
+            var code = family.Replace(" ", "");
+            if (code.Length == 0 || code[0] != '+')
+            {
+                return family;
+            }
+            var ret = theme?.GetFontByCode(code);
+            //A theme override may refer back to the theme font, so fall back to the workbook theme.
+            if (IsThemeFontCode(ret) && theme?._wb != null)
+            {
+                ret = theme._wb.ThemeManager.GetOrCreateTheme().GetFontByCode(code);
+            }
+            return IsThemeFontCode(ret) ? "Aptos Narrow" : ret;
+        }
+
+        private static bool IsThemeFontCode(string family)
+        {
+            return string.IsNullOrWhiteSpace(family) || family.TrimStart()[0] == '+';
         }
 
         public void ImportParagraph(ExcelDrawingParagraph item, double startingY, string text = null, bool applyDefaultMargins = false)
@@ -234,6 +263,8 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         }
         double _numberValue = double.NaN;
         ExcelFormatTranslator _nf = null;
+        FontFormatBase _numberFont = null;
+        string _numberTargetFamily = null;
         /// <summary>
         /// Adds a numeric value that will be formatted according to the number format of the cell and rounded to fit the max width.
         /// A textbox containing a value can be a single paragraph-textrun only. 
@@ -251,17 +282,32 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
             var mf = style != null && style.DefaultRunProperties.Size >= 0
                    ? style.DefaultRunProperties.GetMeasureFont(_defaultFont) : _defaultFont;
             var font = new FontFormatBase(mf);
-            font.Family = RenderContext.GetFamilyForTarget(font.Family);
-            var shaper = RenderContext.GetMeasurementShaperForFamily(font.Family, font.SubFamily);
+            font.Family = ResolveThemeFont(Theme, font.Family);
+            _numberFont = font;
+            _numberTargetFamily = RenderContext.GetFamilyForTarget(font.Family);
 
-            string chosen = null;
-            foreach (var s in NumberFitFormatter.GetCandidates(value, nf))
-            {
-                chosen = s;
-                if (shaper.MeasureTextInPoints(s, font.Size) <= maxWidth) break;
-            }
+            var chosen = GetFittingNumberText(maxWidth);
             if (style == null) AddParagraph(chosen); else ImportParagraph(style, 0, chosen);
             return Paragraphs[Paragraphs.Count - 1];
+        }
+        /// <summary>
+        /// Formats the number with as many digits as fit in the width.
+        /// The text is measured with the font it is drawn with, which depends on the font options of the render target.
+        /// </summary>
+        private string GetFittingNumberText(double maxWidth)
+        {
+            var drawnShaper = RenderContext.GetMeasurementShaperForFamily(_numberTargetFamily, _numberFont.SubFamily);
+
+            string chosen = null;
+            foreach (var s in NumberFitFormatter.GetCandidates(_numberValue, _nf))
+            {
+                chosen = s;
+                if (drawnShaper.MeasureTextInPoints(s, _numberFont.Size) <= maxWidth)
+                {
+                    break;
+                }
+            }
+            return chosen;
         }
         /// <summary>
         /// This method is used to set the maximum width of the text body and recalculate the paragraphs accordingly.
@@ -273,20 +319,21 @@ namespace OfficeOpenXml.Drawing.Renderer.TextBox
         {
             if (_nf != null)
             {
-                var font = Paragraphs[0].DefaultParagraphFont;
-                var shaper = RenderContext.GetMeasurementShaperForFamily(font.Family, font.SubFamily);
-
-                string chosen = null;
-                foreach (var s in NumberFitFormatter.GetCandidates(_numberValue, _nf))
+                Paragraphs[0].SetNewText(GetFittingNumberText(newMaxWidth));
+                if (AutoSize)
                 {
-                    chosen = s;
-                    if (shaper.MeasureTextInPoints(s, font.Size) <= newMaxWidth) break;
+                    //The text is usually shorter now, so the text body must shrink with it to be centered correctly.
+                    Width = Paragraphs[0].Width;
                 }
-                Paragraphs[0].SetNewText(chosen);
             }
             else
             {
                 MaxWidth = newMaxWidth;
+                //Wrap the text again to the new width.
+                foreach (var paragraph in Paragraphs)
+                {
+                    paragraph.Relayout();
+                }
                 RecalculateParagraphs();
             }
         }
