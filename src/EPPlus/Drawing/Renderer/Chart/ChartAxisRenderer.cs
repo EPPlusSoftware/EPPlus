@@ -2993,7 +2993,6 @@ namespace EPPlusImageRenderer.Svg
                 }
             }
         }
-        eTimeUnit? _snapBaseUnit;
         /// <summary>
         /// Excel places a value on a date axis at the start of its base unit: the time of day is ignored for days,
         /// the day for months, and the month for years. Points with the same date therefore share one position.
