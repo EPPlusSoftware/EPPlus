@@ -95,6 +95,40 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             return _txtBox.BoxCenterInParent;
         }
 
+        /// <summary>
+        /// A group at the counter-rotation pivot (<see cref="GetCounterRotationPivot"/>), or, when <c>negated</c>, the group under it
+        /// that moves the content back by the same amount. The pivot is the text box centre, which follows the measured text,
+        /// so it is read from the label when the position is read; the stored position is kept as an extra offset.
+        /// </summary>
+        sealed class CounterRotationPivotGroup : GroupRenderItem
+        {
+            readonly SvgDataLabelPoint _label;
+            readonly bool _negated;
+
+            public CounterRotationPivotGroup(BoundingBox parent, SvgDataLabelPoint label, bool negated) : base(parent)
+            {
+                _label = label;
+                _negated = negated;
+            }
+
+            Vector2 Pivot
+            {
+                get
+                {
+                    //The label is null while the base constructor runs.
+                    if (_label == null) return Vector2.Zero;
+                    var pivot = _label.GetCounterRotationPivot();
+                    return _negated ? -pivot : pivot;
+                }
+            }
+
+            public override Vector2 LocalPosition
+            {
+                get { return base.LocalPosition + Pivot; }
+                set { base.LocalPosition = value - Pivot; }
+            }
+        }
+
         //public SvgChartDataLabelStandard(DrawingChart chart, string dataLabelText) : base(chart)
         //{
         //    var txtBox = new SvgTextBox(chart, chart.Bounds, chart.Bounds);
@@ -115,8 +149,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             _contentGroup = new GroupRenderItem(DataLabelPointContainer);
             _contentGroup.Name = "ContentGrp";
-            _rotatedContent = GroupRenderItemRotOffset.CreatePivot(_contentGroup, GetCounterRotationPivot, out var counterRotationGroup, "CounterRotation");
-            _counterRotationGroup = counterRotationGroup;
+            _counterRotationGroup = new CounterRotationPivotGroup(_contentGroup, this, false);
+            _counterRotationGroup.Name = "CounterRotation";
+            _rotatedContent = new CounterRotationPivotGroup(_counterRotationGroup, this, true);
+            _rotatedContent.Name = "CounterRotationOffset";
 
             Rectangle = new RectRenderItem(_rotatedContent);
             Rectangle.Name = "Datapoint_Rect";

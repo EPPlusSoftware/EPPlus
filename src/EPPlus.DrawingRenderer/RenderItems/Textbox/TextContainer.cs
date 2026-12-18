@@ -102,17 +102,25 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         RectRenderItem bgFillRect;
 
         //Nothing below needs a layout call after it changes: every size, position and rotation point
-        //that depends on it is computed when it is read (see the "Live parts" region).
+        //that depends on it is either stored in the hierarchy or computed when it is read (see the "Computed parts" region).
 
         /// <summary>
-        /// The space between the left edge of the box and the text. The margin group, and so the text, follows it.
+        /// The space between the left edge of the box and the text. Stored as the margin group's position, so the text follows it.
         /// </summary>
-        public double LeftMargin { get; set; }
+        public double LeftMargin
+        {
+            get { return _marginGroup.Left; }
+            set { _marginGroup.Left = value; }
+        }
 
         /// <summary>
-        /// The space between the top edge of the box and the text. The margin group, and so the text, follows it.
+        /// The space between the top edge of the box and the text. Stored as the margin group's position, so the text follows it.
         /// </summary>
-        public double TopMargin { get; set; }
+        public double TopMargin
+        {
+            get { return _marginGroup.Top; }
+            set { _marginGroup.Top = value; }
+        }
 
         /// <summary>
         /// The space between the text and the right edge of the box. Only the box size uses it.
@@ -176,32 +184,32 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _innerGroup = new GroupRenderItem(this);
             _innerGroup.Name = "innerGroup/Position adjust";
 
-            //The parts below compute their position or size when read (see LiveRect and LiveGroupRenderItem), so they are never stale.
+            //The parts that depend on the measured text (see the "Computed parts" region) read the container when read, so they are never stale.
 
             //The axis-aligned bounds of the turned box: the container's Size, drawn. Only filled when the owner asks for it
             //(e.g. ChartAxisRenderer via GetStyleBg().SetDrawingPropertiesFill).
-            bgFillRect = new LinkedRectRenderItem(_innerGroup, GetBoundsPosition, GetBoundsSize);
+            bgFillRect = new TurnedBoundsRect(_innerGroup, this);
             bgFillRect.Style.FillColor = "none";
 
             //A Transform turns around its own origin, so InnerRotation is held by a group placed at the rotation point,
             //and the group under it moves the box back by the same amount. Unrotated, the box is where it would be without the pivot.
-            _pivotOffsetGroup = GroupRenderItemRotOffset.CreatePivot(_innerGroup, GetRotationPivot, out var rotationGroup, "Rotation");
-            _rotationGroup = rotationGroup;
+            _rotationGroup = new PivotGroup(_innerGroup, this, false);
+            _rotationGroup.Name = "Rotation";
+            _pivotOffsetGroup = new PivotGroup(_rotationGroup, this, true);
+            _pivotOffsetGroup.Name = "RotationOffset";
 
             //The fill covers the whole text box (margins included) and is the text box background (see Rectangle).
             //It is the first child of the offset group, at 0,0: it is drawn below the text, turns with both
             //Rotation and InnerRotation, and its local Left/Top/Right/Bottom are those of the box.
-            //BoxWidth/BoxHeight read the margins from the margin group, which is created next.
-            marginGroupFill = new LinkedRectRenderItem(_pivotOffsetGroup, null,
-                () => _marginGroup == null ? Vector2.Zero : new Vector2(BoxWidth, BoxHeight));
+            marginGroupFill = new BoxRect(_pivotOffsetGroup, this);
             SetHelperFill();
 
-            //Placed at the left and top margins, read when its position is read.
-            _marginGroup = new GroupRenderItemRotOffset(_pivotOffsetGroup, () => new Vector2(LeftMargin, TopMargin));
+            //Its position is the left and top margins (see LeftMargin/TopMargin), so the text follows them.
+            _marginGroup = new GroupRenderItem(_pivotOffsetGroup);
             _marginGroup.Name = "MarginGroup";
         }
 
-        TranformPoint RotationPoint = Vector2.Zero;
+        TranformPoint RotationPoint = new TranformPoint();
 
         /// <summary>
         /// The point InnerRotation turns the box around, relative to where the box starts:
@@ -517,35 +525,87 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         #endregion
 
-        #region Live parts
+        #region Computed parts
+        //The values below are arithmetic on the measured text (callers change TextBody directly), so they cannot be
+        //held by the hierarchy alone. Each part reads its container when read; the stored value is kept as an extra offset.
+        //The container is null while the base constructors run, and the margin group until Init has created it.
+
         /// <summary>
-        /// A rectangle whose position and size are computed when read.
-        /// It is Linked to the input function
-        /// The position function is added to the stored position; the size function replaces the stored size.
-        /// A null function keeps the stored value.
+        /// The text box background: sized to <see cref="BoxWidth"/> x <see cref="BoxHeight"/>.
         /// </summary>
-        sealed class LinkedRectRenderItem : RectRenderItem
+        sealed class BoxRect : RectRenderItem
         {
-            readonly Func<Vector2> _positionOffset;
-            readonly Func<Vector2> _size;
+            readonly TextContainer _container;
 
-            public LinkedRectRenderItem(Transform parent, Func<Vector2> positionOffset, Func<Vector2> size) : base(parent)
+            public BoxRect(Transform parent, TextContainer container) : base(parent)
             {
-                _positionOffset = positionOffset;
-                _size = size;
-            }
-
-            public override Vector2 LocalPosition
-            {
-                //The functions are null while the base constructor runs.
-                get { return _positionOffset == null ? base.LocalPosition : base.LocalPosition + _positionOffset(); }
-                set { base.LocalPosition = _positionOffset == null ? value : value - _positionOffset(); }
+                _container = container;
             }
 
             public override Vector2 Size
             {
-                get { return _size == null ? base.Size : _size(); }
+                get
+                {
+                    if (_container?._marginGroup == null) return base.Size;
+                    return new Vector2(_container.BoxWidth, _container.BoxHeight);
+                }
                 set { base.Size = value; }
+            }
+        }
+
+        /// <summary>
+        /// The axis-aligned bounds of the turned box, in the inner group's coordinates.
+        /// </summary>
+        sealed class TurnedBoundsRect : RectRenderItem
+        {
+            readonly TextContainer _container;
+
+            public TurnedBoundsRect(Transform parent, TextContainer container) : base(parent)
+            {
+                _container = container;
+            }
+
+            public override Vector2 LocalPosition
+            {
+                get { return _container == null ? base.LocalPosition : base.LocalPosition + _container.GetBoundsPosition(); }
+                set { base.LocalPosition = _container == null ? value : value - _container.GetBoundsPosition(); }
+            }
+
+            public override Vector2 Size
+            {
+                get { return _container == null ? base.Size : _container.GetBoundsSize(); }
+                set { base.Size = value; }
+            }
+        }
+
+        /// <summary>
+        /// A group at the rotation pivot (<see cref="GetRotationPivot"/>), or, when <c>negated</c>, the group under it that moves the box back by the same amount.
+        /// </summary>
+        sealed class PivotGroup : GroupRenderItem
+        {
+            readonly TextContainer _container;
+            readonly bool _negated;
+
+            public PivotGroup(BoundingBox parent, TextContainer container, bool negated) : base(parent)
+            {
+                _container = container;
+                _negated = negated;
+            }
+
+            Vector2 Pivot
+            {
+                get
+                {
+                    if (_container == null) return Vector2.Zero;
+                    var pivot = _container.GetRotationPivot();
+                    return _negated ? -pivot : pivot;
+                }
+            }
+
+            public override Vector2 LocalPosition
+            {
+                get { return base.LocalPosition + Pivot; }
+                set { base.LocalPosition = value - Pivot; }
             }
         }
 

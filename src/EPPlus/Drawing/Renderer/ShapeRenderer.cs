@@ -77,9 +77,15 @@ namespace OfficeOpenXml.Drawing.Renderer
             var shapeGroup = new GroupRenderItem(parentBounds, 0);
             shapeGroup.Name = "ShapeGroup";
             shapeGroup.GroupDefaultFont = ShapeDefaultFont;
-            //A shape is rotated around its center: a group at the centre holds the rotation, and the paths are added to the group under it.
-            var rotatedShape = GroupRenderItemRotOffset.CreatePivot(shapeGroup, () => new Vector2(parentBounds.Width / 2, parentBounds.Height / 2), out var shapeRotation, "ShapeRotation");
-            shapeRotation.LocalRotation = shape.Rotation;
+            //A shape is rotated around its center: a group at the centre holds the rotation, and the paths are added to the group under it,
+            //which moves them back by the same amount. The shape's bounds are fixed, so the centre is stored once.
+            var shapeCenter = new Vector2(parentBounds.Width / 2, parentBounds.Height / 2);
+            var shapeRotation = new GroupRenderItem(shapeGroup, shape.Rotation);
+            shapeRotation.Name = "ShapeRotation";
+            shapeRotation.LocalPosition = shapeCenter;
+            var rotatedShape = new GroupRenderItem(shapeRotation);
+            rotatedShape.Name = "ShapeRotationOffset";
+            rotatedShape.LocalPosition = -shapeCenter;
 
             RenderItems.Add(shapeGroup);
 
@@ -285,20 +291,32 @@ namespace OfficeOpenXml.Drawing.Renderer
             MarginTextBox.Width = InsetTextBox.Width - r - l;
             MarginTextBox.Height = InsetTextBox.Height - b - t;
 
-            var insetGrp = new GroupRenderItem(this.Bounds);
+            //The text is rotated with the shape, around the center of the shape: a group at the shape centre holds the rotation,
+            //and the group under it moves back to the shape's origin. The inset group goes under that, so the inset is not part of the pivot.
+            var shapeRotationAngle = Drawing is ExcelShape textShape ? textShape.Rotation : 0;
+            BoundingBox insetParent = this.Bounds;
+            //The outermost group of the text, added to the render items.
+            GroupRenderItem textRoot = null;
+            if (shapeRotationAngle != 0)
+            {
+                var shapeCenter = new Vector2(Bounds.Width / 2, Bounds.Height / 2);
+                var textRotation = new GroupRenderItem(this.Bounds, shapeRotationAngle);
+                textRotation.Name = "TextRotation";
+                textRotation.LocalPosition = shapeCenter;
+                var textRotationOffset = new GroupRenderItem(textRotation);
+                textRotationOffset.Name = "TextRotationOffset";
+                textRotationOffset.LocalPosition = -shapeCenter;
+                insetParent = textRotationOffset;
+                textRoot = textRotation;
+            }
+
+            var insetGrp = new GroupRenderItem(insetParent);
             insetGrp.Left = InsetTextBox.Left;
             insetGrp.Top = InsetTextBox.Top;
             insetGrp.Name = $"{Drawing.Name}_InsetTextBox_Pos";
-            //The text is rotated with the shape, around the center of the shape: a group at the centre holds the rotation.
-            var shapeRotationAngle = Drawing is ExcelShape textShape ? textShape.Rotation : 0;
-            BoundingBox textParent = insetGrp;
-            if (shapeRotationAngle != 0)
-            {
-                textParent = GroupRenderItemRotOffset.CreatePivot(insetGrp, () => new Vector2(Bounds.Width / 2 - InsetTextBox.Left, Bounds.Height / 2 - InsetTextBox.Top), out var textRotation, "TextRotation");
-                textRotation.LocalRotation = shapeRotationAngle;
-            }
+            textRoot = textRoot ?? insetGrp;
 
-            var marginGroup = new GroupRenderItem(textParent);
+            var marginGroup = new GroupRenderItem(insetGrp);
             marginGroup.Left = MarginTextBox.Left;
             marginGroup.Top = MarginTextBox.Top;
             marginGroup.Name = $"{Drawing.Name}_MarginTextbox_Pos";
@@ -339,7 +357,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             //txtBodyItem.Left += InsetTextBox.Left;
             //txtBodyItem.Top += InsetTextBox.Top;
 
-            RenderItems.Add(insetGrp);
+            RenderItems.Add(textRoot);
 
             //ChartAreaRenderItems.Add(new SvgEndGroupItem(this, Bounds));
 
@@ -604,4 +622,4 @@ namespace OfficeOpenXml.Drawing.Renderer
             }
         }
     }
-}
+}
