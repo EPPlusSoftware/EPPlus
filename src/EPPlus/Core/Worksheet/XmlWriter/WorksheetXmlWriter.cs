@@ -673,10 +673,12 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
             var xmlFormula = ConvertUtil.ExcelEscapeAndEncodeString(formula, false);
             var formulaValue = GetFormulaValue(value, prefix);
 
-            var cellNode = GetSingleCellNode(cTag, cellAddress, styleID, cellType, mdAttr, formulaValue);
+            var formulaValueAlt = $"{{1}}";
+
+            var cellNode = GetSingleCellNode(cTag, cellAddress, styleID, cellType, mdAttr, formulaValueAlt);
             var formulaNode = GetSingleCellFormulaNode(fTag, refStr, mdAttrForFTag, xmlFormula);
 
-            return string.Format(cellNode, formulaNode);
+            return string.Format(cellNode, formulaNode, formulaValue);
         }
 
         private string GetSingleCellNode(string cTag, string cellAddress, string styleID, string cellType,string mdAttr, object formulaValue)

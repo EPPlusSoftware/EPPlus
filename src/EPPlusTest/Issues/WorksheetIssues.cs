@@ -1232,5 +1232,14 @@ namespace EPPlusTest.Issues
             }
         }
 
+        [TestMethod]
+        public void i2664()
+        {
+            using (ExcelPackage p = OpenTemplatePackage("i2664.xlsx"))
+            {
+                SaveAndCleanup(p);
+            }
+        }
+
     }
 }
