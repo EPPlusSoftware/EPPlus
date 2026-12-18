@@ -1408,11 +1408,13 @@ namespace OfficeOpenXml
                     if (xr.LocalName != "col") break;
                     if (xr.NodeType == XmlNodeType.Element)
                     {
-                        int min = int.Parse(xr.GetAttribute("min"));
+                        //Clamp min/max to the valid column range. Untrusted files may contain values outside the Excel limits.
+                        int min = Math.Min(Math.Max(int.Parse(xr.GetAttribute("min")), 1), ExcelPackage.MaxColumns);
+                        int max = Math.Min(Math.Max(int.Parse(xr.GetAttribute("max")), min), ExcelPackage.MaxColumns);
 
                         ExcelColumn col = new ExcelColumn(this, min);
 
-                        col.ColumnMax = int.Parse(xr.GetAttribute("max"));
+                        col.ColumnMax = max;
                         col.Width = xr.GetAttribute("width") == null ? 0 : double.Parse(xr.GetAttribute("width"), CultureInfo.InvariantCulture);
                         col.BestFit = GetBoolFromString(xr.GetAttribute("bestFit"));
                         col.Collapsed = GetBoolFromString(xr.GetAttribute("collapsed"));
