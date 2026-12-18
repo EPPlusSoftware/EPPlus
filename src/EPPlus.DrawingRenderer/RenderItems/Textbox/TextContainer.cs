@@ -209,8 +209,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _marginGroup.Name = "MarginGroup";
         }
 
-        TranformPoint RotationPoint = new TranformPoint();
-
         /// <summary>
         /// The point InnerRotation turns the box around, relative to where the box starts:
         /// <see cref="BoxCenter"/> with <see cref="RotationAnchor.Middle"/>, 0,0 with <see cref="RotationAnchor.TopLeft"/>.
@@ -527,7 +525,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
 
         #region Computed parts
         //The values below are arithmetic on the measured text (callers change TextBody directly), so they cannot be
-        //held by the hierarchy alone. Each part reads its container when read; the stored value is kept as an extra offset.
+        //held by the hierarchy alone. Each part reads its container when read. A stored position is kept as an extra offset;
+        //a stored size is ignored, so writing a computed size has no effect.
         //The container is null while the base constructors run, and the margin group until Init has created it.
 
         /// <summary>

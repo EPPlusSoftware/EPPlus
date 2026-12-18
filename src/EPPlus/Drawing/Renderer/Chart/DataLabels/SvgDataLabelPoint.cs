@@ -802,7 +802,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                         _leaderLines.Add(extraLine);
                         
                         var textShift = -xOffset + LeftMargin;
-                        _seriesIcon?.Left += textShift;
+                        if (_seriesIcon != null)
+                        {
+                            _seriesIcon.Left += textShift;
+                        }
                         _txtBox.Left += textShift;
                         if (double.IsNaN(CounterRotation) == false)
                         {
