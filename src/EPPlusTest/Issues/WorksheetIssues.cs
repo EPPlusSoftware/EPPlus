@@ -1241,5 +1241,17 @@ namespace EPPlusTest.Issues
             }
         }
 
+        [TestMethod]
+        public void i2664_Generated()
+        {
+            using var p = new ExcelPackage();
+            var ws = p.Workbook.Worksheets.Add("Sheet1");
+            ws.Cells["A1"].CreateArrayFormula("\"[A-Za-z]{2}\\d{2}-\\d{4}\"");
+            ws.Calculate();
+            p.Save(); // threw FormatException before the fix
+            using var p2 = new ExcelPackage(p.Stream);
+            Assert.AreEqual(@"[A-Za-z]{2}\d{2}-\d{4}", p2.Workbook.Worksheets[0].Cells["A1"].Value);
+        }
+
     }
 }
