@@ -246,9 +246,11 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 var ySerie = _yValues[i];
                 var serie = lct.Series[i];
 
-                if (serie.HasDataLabel)
+                ChartSerieDataLabelRenderer datalabel = null;
+                var dlbl = GetDataLabel(lct, serie);
+                if (dlbl != null)
                 {
-                    var datalabel = new ChartSerieDataLabelRenderer(ChartRenderer, serie.DataLabel, ChartRenderer.Bounds, serie, xSerie, ySerie, i);
+                    datalabel = new ChartSerieDataLabelRenderer(ChartRenderer, dlbl, ChartRenderer.Bounds, serie, xSerie, ySerie, i);
                     serieDataLabels.Add(datalabel);
                 }
 
@@ -257,12 +259,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
 
                 AddLine(_chartType.As.Chart.LineChart, serie, xSerie, ySerie, dataPoints, i, startSerie);
 
-                if (serie.HasDataLabel)
+                if (datalabel != null)
                 {
                     for (int j = 0; j < dataPoints.Count; j++)
                     {
                         //j is the value index, so blanks no longer shift the labels after them.
-                        if (dataPoints[j] != null) serieDataLabels[i].SetParentPoint(dataPoints[j], j);
+                        if (dataPoints[j] != null) datalabel.SetParentPoint(dataPoints[j], j);
                     }
                 }
             }
@@ -296,6 +298,27 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             }
             return _chartType.Series.Count;
         }
+        /// <summary>
+        /// The data labels of the series. Labels set on the chart type apply to the series that have none of their own,
+        /// if they show anything.
+        /// </summary>
+        private static ExcelChartDataLabel GetDataLabel(ExcelLineChart chartType, ExcelLineChartSerie serie)
+        {
+            if (serie.HasDataLabel)
+            {
+                return serie.DataLabel;
+            }
+            if (chartType.HasDataLabel)
+            {
+                var dl = chartType.DataLabel;
+                if (dl.ShowValue || dl.ShowCategory || dl.ShowSeriesName || dl.ShowPercent)
+                {
+                    return dl;
+                }
+            }
+            return null;
+        }
+
         private new void SumSeries(List<List<object>> series)
         {
             for(var i=1;i < series.Count;i++)
@@ -338,6 +361,12 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             var hasErrorBars = serie.HasErrorBars();
             var nullPos = new List<(int index, object nullValue)>();
             var isNa = false;
+
+            //With vary colors, a single line series has one line per segment, colored as the point the segment ends at.
+            var varyColors = chartType.VaryColors && chartType.Series.Count == 1 && serie.Smooth == false &&
+                             (serie.Border.IsEmpty || serie.Border.Fill.IsEmpty);
+            double prevX = 0, prevY = 0;
+            var hasPrev = false;
 
             _totalDataPoints = serie?.DataPoints?.Count == null ? 0 : serie.DataPoints.Count;
             if(_totalDataPoints == 0 && yValues.Count > 0)
@@ -435,6 +464,24 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     SetMarker(serie, serie.Marker, markerItems, xPos, yPos, pt, startSerie + serieIndex);
                 }
 
+                if (varyColors)
+                {
+                    if (pt != null)
+                    {
+                        if (hasPrev && serie.DataPoints.ContainsKey(i) == false)
+                        {
+                            dataPointOverrides.Add(GetVaryColorSegment(chartType, serie, i, yValues.Count, prevX, prevY, xPos, yPos));
+                        }
+                        prevX = xPos;
+                        prevY = yPos;
+                        hasPrev = true;
+                    }
+                    else if (chartType.DisplayBlanksAs == eDisplayBlanksAs.Gap)
+                    {
+                        hasPrev = false;
+                    }
+                }
+
                 //Draw individual formatted lines between points, if the previous point has a different formatting than the current point.
                 if (i > 0 && serie.DataPoints.ContainsKey(i))
                 {
@@ -490,14 +537,32 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                 }
             }
             linePath.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index, chartType.Series.Count() / 6, true), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
+            ChartTypeFallback.ApplyLine3DRibbonColor(linePath.Style, ChartRenderer.Theme, chartType, serie);
             linePath.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, serie.Effect);
             linePath.Style.FillColor = "none";    //No fill for line
             linePath.Style.StrokeMiterLimit = 4;  //A much higher value of the miter limit, might cause the "spike" to get beyond the data point on the vertical scale..
             linePath.Style.LineJoin = LineJoin.Round;
-            SeriesRenderItems.Add(linePath);
+            if (varyColors == false)
+            {
+                SeriesRenderItems.Add(linePath);
+            }
             SeriesRenderItems.AddRange(dataPointOverrides);
             SeriesRenderItems.AddRange(markerItems);
             SeriesRenderItems.AddRange(errorBars);
+        }
+
+        private LineRenderItem GetVaryColorSegment(ExcelLineChart chartType, ExcelLineChartSerie serie, int pointIndex, int pointCount, double x1, double y1, double x2, double y2)
+        {
+            var segment = new LineRenderItem(ChartRenderer.Plotarea.Rectangle);
+            segment.X1 = x1;
+            segment.Y1 = y1;
+            segment.X2 = x2;
+            segment.Y2 = y2;
+            var color = ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, pointIndex, pointCount) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, pointIndex, pointCount / 6, true);
+            segment.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, serie.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => color, ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
+            segment.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, serie.Effect);
+            segment.Style.LineCap = LineCap.Round;
+            return segment;
         }
 
         private void AddSmoothLineWithNullHandling(PathRenderItem linePath, List<double> coords, List<(int index, object nullValue)> nullPos)

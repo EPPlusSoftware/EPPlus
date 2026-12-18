@@ -17,7 +17,6 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
         public new eDrawingUnderLineType UnderlineType { get => (eDrawingUnderLineType)base.UnderlineType; set => base.UnderlineType = (int)value; }
 
         public Color? HighLightColor { get; set; }
-        public double Spacing { get; set; } = 0d;
 
         double _baseLine = 0d;
 

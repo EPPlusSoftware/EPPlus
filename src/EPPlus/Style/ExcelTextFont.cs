@@ -840,16 +840,12 @@ namespace OfficeOpenXml.Style
         /// Returns the text according to the capitalization settings. 
         /// </summary>
         /// <param name="text">The text</param>
-        /// <returns>If Capitalization is None, the original text is returned. If Capitalization is All, the text is converted to upper case. If Capitalization is Small, the text is converted to lower case.</returns>
+        /// <returns>If Capitalization is All, the text is converted to upper case. Otherwise the original text is returned: small caps keeps the case of the text, and the renderer draws its lowercase letters as reduced capitals.</returns>
         internal string GetCapitalizedText(string text)
         {
-            if (Capitalization == eTextCapsType.All)
+            if (Capitalization == eTextCapsType.All && text != null)
             {
                 return text.ToUpper(CultureInfo.InvariantCulture);
-            }
-            else if (Capitalization == eTextCapsType.Small)
-            {
-                return text.ToLower(CultureInfo.InvariantCulture);
             }
             else
             {

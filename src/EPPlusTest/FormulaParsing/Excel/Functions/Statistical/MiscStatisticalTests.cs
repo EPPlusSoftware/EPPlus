@@ -493,5 +493,37 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 Assert.AreEqual(1.35335283, System.Math.Round((double)result, 8));
             }
         }  
+
+        [TestMethod]
+        public void FisherShouldAcceptValuesBetweenMinusOneAndOne()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "FISHER(0)";
+                sheet.Cells["A2"].Formula = "FISHER(-0.5)";
+                sheet.Cells["A3"].Formula = "FISHER(-1)";
+                sheet.Calculate();
+                Assert.AreEqual(0d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+                Assert.AreEqual(-0.5493061443340549, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-12);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A3"].Value);
+            }
+        }
+
+        [TestMethod]
+        public void ChiSqDistRtShouldBeAccurateForSmallProbabilities()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "CHISQ.DIST.RT(100,3)";
+                sheet.Cells["A2"].Formula = "CHIDIST(100,3)";
+                sheet.Calculate();
+                Assert.AreEqual(1.554159431389605E-21, System.Convert.ToDouble(sheet.Cells["A1"].Value), System.Math.Abs(1.554159431389605E-21) * 1E-9);
+                Assert.AreEqual(1.554159431389605E-21, System.Convert.ToDouble(sheet.Cells["A2"].Value), System.Math.Abs(1.554159431389605E-21) * 1E-9);
+            }
+        }
     }
 }

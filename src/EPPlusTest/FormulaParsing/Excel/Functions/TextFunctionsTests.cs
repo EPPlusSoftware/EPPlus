@@ -190,6 +190,23 @@ namespace EPPlusTest.Excel.Functions.Text
         }
 
         [TestMethod]
+        public void TextFunctionsShouldTruncateDecimalArguments()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "LEFT(\"Hello\",2.9)";
+                sheet.Cells["A2"].Formula = "REPT(\"X\",3.5)";
+                sheet.Cells["A3"].Formula = "MID(\"Hello\",1.9,2.9)";
+                sheet.Calculate();
+                Assert.AreEqual("He", sheet.Cells["A1"].Value);
+                Assert.AreEqual("XXX", sheet.Cells["A2"].Value);
+                Assert.AreEqual("He", sheet.Cells["A3"].Value);
+            }
+        }
+
+        [TestMethod]
         public void ExactShouldReturnFalseWhenTwoEqualStringsWithDifferentCase()
         {
             var func = new Exact();
@@ -366,6 +383,85 @@ namespace EPPlusTest.Excel.Functions.Text
         }
 
         [TestMethod]
+        public void SearchShouldSupportWildcards()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "SEARCH(\"m?r\",\"Profit Margin\")";
+                sheet.Cells["A2"].Formula = "SEARCH(\"p*t\",\"Profit Margin\")";
+                sheet.Cells["A3"].Formula = "SEARCH(\"~?\",\"what? yes\")";
+                sheet.Cells["A4"].Formula = "SEARCH(\"M*n\",\"Profit Margin\",2)";
+                sheet.Cells["A5"].Formula = "SEARCH(\"x?\",\"abc\")";
+                sheet.Calculate();
+                Assert.AreEqual(8d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(5d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(8d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A5"].Value);
+            }
+        }
+
+        [TestMethod]
+        public void ValueShouldHandleCurrencyAndRejectInvalidNumbers()
+        {
+            // Issue #2643
+            var culture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+            try
+            {
+                using (var package = new ExcelPackage())
+                {
+                    var sheet = package.Workbook.Worksheets.Add("test");
+                    sheet.Cells["A1"].Formula = "VALUE(\"$1,000\")";
+                    sheet.Cells["A2"].Formula = "VALUE(\"1.2.3\")";
+                    sheet.Cells["A3"].Formula = "VALUE(\"1,234.5\")";
+                    sheet.Calculate();
+                    Assert.AreEqual(1000d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                    Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A2"].Value);
+                    Assert.AreEqual(1234.5, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-12);
+                }
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = culture;
+            }
+        }
+
+        [TestMethod]
+        public void FixedShouldRoundHalfAwayFromZero()
+        {
+            // Issue #2643
+            var culture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("en-US");
+            try
+            {
+                using (var package = new ExcelPackage())
+                {
+                    var sheet = package.Workbook.Worksheets.Add("test");
+                    sheet.Cells["A1"].Formula = "FIXED(125.45,-1)";
+                    sheet.Cells["A2"].Formula = "FIXED(2.5,0)";
+                    sheet.Cells["A3"].Formula = "FIXED(-2.5,0)";
+                    sheet.Cells["A4"].Formula = "FIXED(1.005,2)";
+                    sheet.Cells["A5"].Formula = "FIXED(1234.567,1)";
+                    sheet.Cells["A6"].Formula = "FIXED(1234.567,1,TRUE)";
+                    sheet.Calculate();
+                    Assert.AreEqual("130", sheet.Cells["A1"].Value);
+                    Assert.AreEqual("3", sheet.Cells["A2"].Value);
+                    Assert.AreEqual("-3", sheet.Cells["A3"].Value);
+                    Assert.AreEqual("1.01", sheet.Cells["A4"].Value);
+                    Assert.AreEqual("1,234.6", sheet.Cells["A5"].Value);
+                    Assert.AreEqual("1234.6", sheet.Cells["A6"].Value);
+                }
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = culture;
+            }
+        }
+
+        [TestMethod]
         public void NumberValueInternalLogicCurrencyAndDoubleParse()
         {
             //This logic is used to make 
@@ -494,6 +590,46 @@ namespace EPPlusTest.Excel.Functions.Text
                 Assert.AreEqual(1234567.89, sheet.Cells["A2"].Value);
             }
             Thread.CurrentThread.CurrentCulture = cc;
+        }
+
+        [TestMethod]
+        public void FindWithEmptyFindTextShouldReturnStartNum()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "FIND(\"\",\"abc\",3)";
+                sheet.Cells["A2"].Formula = "FIND(\"\",\"abc\")";
+                sheet.Cells["A3"].Formula = "FIND(\"b\",\"abc\")";
+                sheet.Cells["A4"].Formula = "FIND(\"\",\"abc\",5)";
+                sheet.Calculate();
+                Assert.AreEqual(3d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(2d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A4"].Value);
+            }
+        }
+
+        [TestMethod]
+        public void UnicharAndUnicodeShouldHandleAllCodePoints()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "UNICHAR(40000)";
+                sheet.Cells["A2"].Formula = "ISERROR(UNICHAR(1114112))";
+                sheet.Cells["A3"].Formula = "UNICHAR(0)";
+                sheet.Cells["A4"].Formula = "UNICODE(UNICHAR(128512))";
+                sheet.Cells["A5"].Formula = "UNICODE(\"A\")";
+                sheet.Calculate();
+                Assert.AreEqual("\u9C40", sheet.Cells["A1"].Value);
+                Assert.AreEqual(true, sheet.Cells["A2"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A3"].Value);
+                Assert.AreEqual(128512d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(65d, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+            }
         }
     }
 }

@@ -433,7 +433,9 @@ namespace OfficeOpenXml.Drawing.Style.Coloring
                 v7.AddLuminanceModulation(60);
                 v7.AddLuminanceOffset(30);
 
-                _defaultVariations.AddRange([v1, v2, v3, v4, v5, v6, v7]);
+                //Not a collection expression ([v1, ...]): passed as an IEnumerable it compiles to the synthesized <>z__ReadOnlyArray<T>,
+                //which throws a TypeLoadException on some target frameworks.
+                _defaultVariations.AddRange(new ExcelColorTransformCollection[] { v1, v2, v3, v4, v5, v6, v7 });
             }
             //_defaultVariations is initialized to null and we Can't lock on null
             //Commented out for now

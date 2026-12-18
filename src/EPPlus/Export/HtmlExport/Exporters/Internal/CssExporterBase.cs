@@ -71,6 +71,14 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
         }
 
         protected HtmlExportSettings Settings;
+
+        internal override HtmlDrawingSettings DrawingSettings
+        {
+            get
+            {
+                return Settings?.Drawings;
+            }
+        }
         protected EPPlusReadOnlyList<ExcelRangeBase> _ranges = new EPPlusReadOnlyList<ExcelRangeBase>();
         internal const string TableStyleClassPrefix = "ts-";
 
@@ -163,7 +171,11 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                 LoadRangeDrawings(_ranges._list);
                 foreach (var p in _rangePictures)
                 {
-                    cssTranslator.AddPictureToCss(p);
+                    //Pictures without image data, like a linked picture that is not included, are not exported.
+                    if (p.LoadImage(Settings.Drawings))
+                    {
+                        cssTranslator.AddPictureToCss(p);
+                    }
                 }
             }
 

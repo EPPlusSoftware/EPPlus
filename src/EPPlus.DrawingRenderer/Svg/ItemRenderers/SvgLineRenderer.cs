@@ -37,7 +37,7 @@ namespace EPPlus.DrawingRenderer.Svg
 
                     RenderLineItem(li, style.BorderWidth, "white", null);
                     RenderLineItem(li, style.BorderWidth * (3D / 7D), "black", null);
-                    sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
+                    sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
                     break;
                 case CompoundLineStyle.DoubleThickThin:
                     WriteThickThin(li, "double-thick-thin-stroke-{0}", (style.BorderWidth ?? 1D) * 1D / 7D);
@@ -50,13 +50,13 @@ namespace EPPlus.DrawingRenderer.Svg
                     var gapOffset = 5 * style.BorderWidth.Value / 16;
                     name = $"triple-stroke-{guid}";
                     sb.Append($"<defs>");
-                    sb.Append($"<filter id=\"gap-left-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\" filterUnits=\"userSpaceOnUse\"><feOffset dx=\"0\" dy=\"-{gapOffset.PointToPixel().ToString(CultureInfo.InvariantCulture)}\" /></filter>");
-                    sb.Append($"<filter id=\"gap-right-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\" filterUnits=\"userSpaceOnUse\"><feOffset dx=\"0\" dy=\"{gapOffset.PointToPixel().ToString(CultureInfo.InvariantCulture)}\" /></filter>");
+                    sb.Append($"<filter id=\"gap-left-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\" filterUnits=\"userSpaceOnUse\"><feOffset dx=\"0\" dy=\"-{gapOffset.ToSvgPixels()}\" /></filter>");
+                    sb.Append($"<filter id=\"gap-right-{guid}\" x=\"-500%\" y=\"-500%\" width=\"1100%\" height=\"1100%\" filterUnits=\"userSpaceOnUse\"><feOffset dx=\"0\" dy=\"{gapOffset.ToSvgPixels()}\" /></filter>");
                     sb.Append($"<mask id=\"{name}\">");
                     RenderLineItem(li, style.BorderWidth, "white", null);
                     RenderLineItem(li, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-left-{guid})\"");
                     RenderLineItem(li, style.BorderWidth * (1D / 8D), "black", $"filter=\"url(#gap-right-{guid})\"");
-                    sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
+                    sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{style.BorderColor}\" mask=\"url(#{name})\" />");
                     break;
                 default:
                     RenderLineItem(li, null, null, null);
@@ -70,11 +70,11 @@ namespace EPPlus.DrawingRenderer.Svg
             name = string.Format(name, guid);
             string gapFilterName = $"f-gap-shift-{guid}";
             sb.Append("<defs>");
-            sb.Append($"<filter id=\"{gapFilterName}\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" filterUnits=\"userSpaceOnUse\"><feOffset in=\"SourceGraphic\" dy=\"{gapOffset.PointToPixel().ToString(CultureInfo.InvariantCulture)}\"/></filter>");
+            sb.Append($"<filter id=\"{gapFilterName}\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" filterUnits=\"userSpaceOnUse\"><feOffset in=\"SourceGraphic\" dy=\"{gapOffset.ToSvgPixels()}\"/></filter>");
             sb.Append($"<mask id=\"{name}\">");
             RenderLineItem(li, li.Style.BorderWidth, "white", null);
             RenderLineItem(li, li.Style.BorderWidth * (1D / 4D), "black", $"filter=\"url(#{gapFilterName})\"");
-            sb.Append($"</mask></defs><rect width=\"100%\" height=\"100%\" fill=\"{li.Style.BorderColor}\" mask=\"url(#{name})\" />");
+            sb.Append($"</mask></defs><rect x=\"-100%\" y=\"-100%\" width=\"300%\" height=\"300%\" fill=\"{li.Style.BorderColor}\" mask=\"url(#{name})\" />");
         }
         internal string Suffix = "px";
 
@@ -85,18 +85,18 @@ namespace EPPlus.DrawingRenderer.Svg
             {
                 
                 sb.AppendFormat("<line x1=\"{0}\" y1=\"{1}\" x2=\"{2}\" y2=\"{3}\" ",
-                li.X1.ToString(CultureInfo.InvariantCulture) + Suffix,
-                li.Y1.ToString(CultureInfo.InvariantCulture) + Suffix,
-                li.X2.ToString(CultureInfo.InvariantCulture) + Suffix,
-                li.Y2.ToString(CultureInfo.InvariantCulture) + Suffix);
+                SvgNumberFormat.ToSvgNumber(li.X1) + Suffix,
+                SvgNumberFormat.ToSvgNumber(li.Y1) + Suffix,
+                SvgNumberFormat.ToSvgNumber(li.X2) + Suffix,
+                SvgNumberFormat.ToSvgNumber(li.Y2) + Suffix);
             }
             else
             {
                 sb.AppendFormat("<line x1=\"{0}\" y1=\"{1}\" x2=\"{2}\" y2=\"{3}\" ",
-                li.X1.PointToPixelString(),
-                li.Y1.PointToPixelString(),
-                li.X2.PointToPixelString(),
-                li.Y2.PointToPixelString());
+                li.X1.ToSvgPixels(),
+                li.Y1.ToSvgPixels(),
+                li.X2.ToSvgPixels(),
+                li.Y2.ToSvgPixels());
             }
 
             RenderCompoundItems(li, borderWidth, color, filter);

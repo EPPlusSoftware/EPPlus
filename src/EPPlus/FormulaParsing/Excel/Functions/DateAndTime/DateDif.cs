@@ -110,19 +110,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
 
         private double DateDiffMonthsY(DateTime start, DateTime end)
         {
-            var endDate = GetStartYearEndDateY(start, end);
-            var nMonths = 0d;
-            var tmpDate = start;
-            if(tmpDate.AddMonths(1) < endDate)
+            // Number of whole months between the dates, ignoring the years.
+            var nMonths = (end.Month - start.Month + 12) % 12;
+            if (end.Day < start.Day)
             {
-                do
-                {
-                    tmpDate = tmpDate.AddMonths(1);
-                    if(tmpDate < endDate) nMonths++;
-                }
-                while (tmpDate < endDate);
+                nMonths = (nMonths + 11) % 12;
             }
-            
             return nMonths;
         }
 

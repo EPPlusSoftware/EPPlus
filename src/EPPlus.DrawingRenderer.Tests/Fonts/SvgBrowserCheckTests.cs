@@ -62,15 +62,15 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
             {
                 new BrowserCase("roboto-embedded", "Roboto, embedded",
                     "Drawn with the subset ABCDEF+Roboto. Ligatures in 'Office, affluent, waffle' if the font has them.",
-                    () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Office, affluent, waffle", "Roboto").ToSvg(); } }),
+                    () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Office, affluent, waffle", "Roboto").ToSvg(o => o.EmbedFonts = true); } }),
 
-                new BrowserCase("calibri-by-name", "Calibri, by name with safety net",
-                    "Calibri may not be embedded. With Calibri installed (Windows) it is drawn with Calibri; without it (Mac, Linux) with the embedded safety net, normally Carlito or Archivo Narrow. The width is the same either way.",
-                    () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Calibri", "Calibri").ToSvg(); } }),
+                new BrowserCase("calibri-by-name", "Calibri, replaced by an embeddable font",
+                    "Calibri may not be embedded in web output. The text is measured with and embedded as the first font of Calibri's chain that may be (Carlito or Liberation Sans if the server has them), otherwise Archivo Narrow. It looks the same in every browser.",
+                    () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Calibri", "Calibri").ToSvg(o => o.EmbedFonts = true); } }),
 
                 new BrowserCase("aptos-narrow-embedded", "Aptos Narrow, EmbedFonts = true",
-                    "Measured as Aptos Narrow (from .fmtr metrics if it is not installed on the server). Written by name, followed by an embedded safety net. Browsers without Aptos Narrow use the safety net.",
-                    () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Aptos Narrow", "Aptos Narrow").ToSvg(); } }),
+                    "Aptos Narrow may not be embedded in web output. The text is measured with and embedded as the first font of its chain that may be (Carlito if the server has it), otherwise Archivo Narrow. It looks the same in every browser.",
+                    () => { using (var p = CreatePackage()) { return AddShape(p, "Hello world 1 - Aptos Narrow", "Aptos Narrow").ToSvg(o => o.EmbedFonts = true); } }),
 
                 new BrowserCase("aptos-narrow-no-embed", "Aptos Narrow, EmbedFonts = false",
                     "Measured as Calibri (web substitution). No @font-face; the stack starts with 'Calibri'.",
@@ -82,11 +82,11 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
 
                 new BrowserCase("japanese-fallback-by-name", "Japanese, glyph fallback by name",
                     "The run is split: 'Sales ' with the Roboto subset, the kana with BIZ UDGothic or the next font in the Japanese chain (Yu Gothic, Meiryo), never a Chinese font. Check the positions of both parts in Firefox and Safari.",
-                    () => { using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: false))) { return AddShape(p, JapaneseText, "Roboto").ToSvg(); } }),
+                    () => { using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: false))) { return AddShape(p, JapaneseText, "Roboto").ToSvg(o => o.EmbedFonts = true); } }),
 
                 new BrowserCase("japanese-fallback-embedded", "Japanese, glyph fallback embedded",
                     "One run, two subsets in the stack. The kana are drawn with the BIZ UDGothic subset.",
-                    () => { using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: true))) { return AddShape(p, JapaneseText, "Roboto").ToSvg(); } }),
+                    () => { using (var p = CreatePackage(cfg => JapaneseFallback(cfg, embedFallback: true))) { return AddShape(p, JapaneseText, "Roboto").ToSvg(o => o.EmbedFonts = true); } }),
 
                 new BrowserCase("bold-italic", "Bold and italic",
                     boldNote + " In the hostile column the page sets font-synthesis:none on every element; note whether synthesized bold or italic disappears there.",
@@ -126,7 +126,7 @@ namespace EPPlus.DrawingRenderer.Tests.Fonts
 
                 new BrowserCase("emoji", "Emoji and symbols",
                     "The emoji and the check mark are drawn with the embedded Noto Emoji subset (monochrome), not with a color emoji font of the system.",
-                    () => { using (var p = CreatePackage()) { return AddShape(p, "Smile \U0001F642 done \u2713", "Roboto").ToSvg(); } }),
+                    () => { using (var p = CreatePackage()) { return AddShape(p, "Smile \U0001F642 done \u2713", "Roboto").ToSvg(o => o.EmbedFonts = true); } }),
 
                 new BrowserCase("wrapping", "Line breaks",
                     "The lines break after the same words as in Excel, and no line is wider than the shape.",

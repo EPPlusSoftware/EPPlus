@@ -49,7 +49,16 @@ namespace EPPlusImageRenderer.Svg
         /// If the title belongs to a vertical axis. Excel rotates these titles -90 degrees when the text body has no rotation.
         /// </summary>
         bool _isVerticalAxisTitle;
-        internal bool Overlay { get { return _title.Overlay; } }
+        /// <summary>
+        /// If the title is drawn over the plot area.
+        /// </summary>
+        internal bool Overlay
+        {
+            get
+            {
+                return _title.Overlay;
+            }
+        }
 
         /// <summary>
         /// 
@@ -237,6 +246,17 @@ namespace EPPlusImageRenderer.Svg
             {
                 TextBox.Rotation = _title.TextBody.Rotation.Value;
             }
+            else if (_title.TextBody.VerticalText == eTextVerticalType.Vertical270)
+            {
+                //Vertical text is drawn as text rotated a quarter, vert270 counterclockwise.
+                TextBox.Rotation = -90;
+            }
+            else if (_title.TextBody.VerticalText == eTextVerticalType.Vertical ||
+                     _title.TextBody.VerticalText == eTextVerticalType.EastAsianVertical ||
+                     _title.TextBody.VerticalText == eTextVerticalType.MongolianVertical)
+            {
+                TextBox.Rotation = 90;
+            }
             else if(_title.Rotation != 0)
             {
                 TextBox.Rotation = _title.Rotation;
@@ -248,6 +268,12 @@ namespace EPPlusImageRenderer.Svg
             }
             if (_title.TextBody.Paragraphs.Count > 0)
             {
+                if (_title.TextBody.Paragraphs[0].DefaultRunProperties.Bold == false)
+                {
+                    //If default settings have it set to Not Bold set default setting to Not Bold
+                    TextBox.TextBody.GroupDefaultFont.Bold = false;
+                }
+
                 TextBox.ImportTextBodyAndParagraphs(_title.TextBody, true, ExcelHorizontalAlignment.Center);
             }
             else
@@ -274,6 +300,12 @@ namespace EPPlusImageRenderer.Svg
                 }
                 else
                 {
+                    if(p.DefaultRunProperties.Bold == false)
+                    {
+                        //If default settings have it set to Not Bold set default setting to Not Bold
+                        TextBox.TextBody.GroupDefaultFont.Bold = false;
+                    }
+
                     TextBox.ImportParagraph(p, 0, _titleText);
                 }
             }
@@ -291,7 +323,10 @@ namespace EPPlusImageRenderer.Svg
         }
         internal override RectRenderItem Rectangle { get => TextBox.Rectangle; set => base.Rectangle = value; }
 
-        internal override Color? DefaultFillColor => null;
+        /// <summary>
+        /// Titles have no fill unless one is set on the title or in the chart style.
+        /// </summary>
+        internal override Color? DefaultFillColor => Color.Transparent;
 
         internal override Color? DefaultBorderColor => null;
 
@@ -302,6 +337,7 @@ namespace EPPlusImageRenderer.Svg
             if (p != null)
             {
                 TextBox.TextBody.FontColorString = "#" + p.DefaultRunProperties.Fill.Color.ToColorString();
+
                 TextBox.Rectangle.Style.SetDrawingPropertiesFill(_svgChart.Theme, _title.Fill, _svgChart.Chart.StyleManager.Style?.Title.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
                 //Default is actually NoLine
                 TextBox.Rectangle.Style.SetDrawingPropertiesBorder(_svgChart.Theme, _title.Border, _svgChart.Chart.StyleManager.Style?.Title.BorderReference.Color, _title.Border.Fill.Style != eFillStyle.NoFill, () => DefaultBorderColor, 0.75);
@@ -321,7 +357,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetBottomOverlay(double overlayValue=0)
         {
-            if(_title.Overlay)
+            if(Overlay)
             {
                 return overlayValue;
             }
@@ -344,7 +380,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetHeightOverlay(double overlayValue=0)
         {
-            if (_title.Overlay)
+            if (Overlay)
             {
                 return overlayValue;
             }

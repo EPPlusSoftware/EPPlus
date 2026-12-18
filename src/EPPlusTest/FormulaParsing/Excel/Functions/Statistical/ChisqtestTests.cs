@@ -150,5 +150,35 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
             }
         }
 
+        [TestMethod]
+        public void ChiTestShouldMultiplyDegreesOfFreedom()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = 12d;
+                sheet.Cells["B2"].Value = 23d;
+                sheet.Cells["B3"].Value = 34d;
+                sheet.Cells["C1"].Value = 45d;
+                sheet.Cells["C2"].Value = 56d;
+                sheet.Cells["C3"].Value = 67d;
+                sheet.Cells["D1"].Value = 78d;
+                sheet.Cells["D2"].Value = 89d;
+                sheet.Cells["D3"].Value = 98d;
+                sheet.Cells["F1"].Value = 11d;
+                sheet.Cells["F2"].Value = 22d;
+                sheet.Cells["F3"].Value = 33d;
+                sheet.Cells["G1"].Value = 44d;
+                sheet.Cells["G2"].Value = 55d;
+                sheet.Cells["G3"].Value = 66d;
+                sheet.Cells["H1"].Value = 77d;
+                sheet.Cells["H2"].Value = 88d;
+                sheet.Cells["H3"].Value = 99d;
+                sheet.Cells["A1"].Formula = "CHITEST(B1:D3,F1:H3)";
+                sheet.Calculate();
+                Assert.AreEqual(0.992408092038661, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-9);
+            }
+        }
     }
 }

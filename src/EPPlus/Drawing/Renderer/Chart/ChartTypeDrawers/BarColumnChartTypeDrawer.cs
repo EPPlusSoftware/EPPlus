@@ -96,6 +96,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         //var parentHolder = dataPoints[j].Parent;
 
                         var globalDPBounds = dataPoints[j].GetGlobalBoundingbox();
+                        //chartBaseY and the local bounds are in plot area coordinates. The base and end points use the global bounds,
+                        //so both points are in the same coordinates.
+                        var localDPBounds = dataPoints[j];
 
                         //Initialize transforms
                         Transform basePoint = new Transform();
@@ -107,7 +110,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         {
                             var middleRight = globalDPBounds.Left + (globalDPBounds.Width / 2);
 
-                            if (chartBaseY <= globalDPBounds.Top)
+                            if (localDPBounds.Top + (localDPBounds.Height / 2) > chartBaseY)
                             {
                                 //We are a negative column 
                                 // ----- Base-Axis
@@ -130,13 +133,17 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                         else
                         {
                             var middleHeight = globalDPBounds.Top + (globalDPBounds.Height / 2);
-                            basePoint.Position = new Vector2(chartBaseY, middleHeight);
-                            if (chartBaseY > globalDPBounds.Left)
+                            //The base is the edge of the bar nearest the axis base. For stacked bars that is where the
+                            //segment starts, not the axis itself, so labels centre on their own segment.
+                            if (localDPBounds.Left + (localDPBounds.Width / 2) < chartBaseY)
                             {
-                                endPoint.Position = new Vector2(chartBaseY - globalDPBounds.Width, middleHeight);
+                                //Negative bar, extending left from the base
+                                basePoint.Position = new Vector2(globalDPBounds.Left + globalDPBounds.Width, middleHeight);
+                                endPoint.Position = new Vector2(globalDPBounds.Left, middleHeight);
                             }
                             else
                             {
+                                basePoint.Position = new Vector2(globalDPBounds.Left, middleHeight);
                                 endPoint.Position = new Vector2(globalDPBounds.Left + globalDPBounds.Width, middleHeight);
                             }
 
@@ -237,7 +244,9 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             //"<xsd:complexType name="CT_GapAmount">286 <xsd:attribute name="val" type="ST_GapAmount" default="150%"/>287 </xsd:complexType>"
             var gapWidth = chartType.GapWidth == int.MinValue ? 150 : chartType.GapWidth;
             var gapPercent = gapWidth / 100D;               // Gap width between bars/columns in percent
-            var overlapPercent = chartType.Overlap / 100D;  // Overlap  between bars/columns in percent            
+            //A 3D chart has no c:overlap. Stacked 3D bars are drawn on top of each other, as a 2D stacked chart with 100% overlap.
+            var overlap = chartType.IsType3D() && (chartType.IsTypeStacked() || chartType.IsTypePercentStacked()) ? 100 : chartType.Overlap;
+            var overlapPercent = overlap / 100D;  // Overlap  between bars/columns in percent            
             var slotWidth = yWidth / slotSize;
             var clusterWidth = slotWidth * 100 / (100 + gapWidth);
             var step = 1 - overlapPercent;
@@ -416,6 +425,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                             rect.Width = yPos - chartBaseY;
                         }
                     }
+                }
+
+                //A reversed value axis gives a negative extent. SVG does not draw a rect with a negative width or height.
+                if (rect.Width < 0)
+                {
+                    rect.Left += rect.Width;
+                    rect.Width = -rect.Width;
+                }
+                if (rect.Height < 0)
+                {
+                    rect.Top += rect.Height;
+                    rect.Height = -rect.Height;
                 }
 
                 if (i >= 0 && serie.DataPoints.ContainsKey(i))

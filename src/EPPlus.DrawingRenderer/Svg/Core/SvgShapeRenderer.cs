@@ -43,6 +43,8 @@ namespace EPPlus.DrawingRenderer
         /// has no bold or italic file, and the face is declared with the weight and style of that file,
         /// so the browser synthesizes exactly where no matching face exists, as Excel does. The widths
         /// are kept by textLength either way.
+        /// A run with character spacing overrides letter-spacing with an important declaration in its
+        /// own style attribute, which wins over this rule.
         /// </summary>
         internal const string TextStyleRule =
             "." + RootClass + " text,." + RootClass + " tspan{" +
@@ -55,6 +57,10 @@ namespace EPPlus.DrawingRenderer
 
         SvgRenderOptions _options;
         readonly SvgFontPlan _fontPlan;
+        /// <summary>
+        /// Added to every id in the svg, see <see cref="SvgRenderOptions.IdPrefix"/>.
+        /// </summary>
+        readonly string _idPrefix;
         public SvgShapeRenderer(BoundingBox bounds, StringBuilder outputStream, SvgRenderOptions options)
             : this(bounds, outputStream, options, null)
         {
@@ -70,7 +76,8 @@ namespace EPPlus.DrawingRenderer
         public SvgShapeRenderer(BoundingBox bounds, StringBuilder outputStream, SvgRenderOptions options, RenderContext? renderContext)
         {
             _fontPlan = new SvgFontPlan(renderContext, options.EmbedFonts);
-            BasicShapesRenderer = new SvgBasicShapesRenderer(outputStream, _fontPlan);
+            _idPrefix = options.IdPrefix ?? CreateIdPrefix();
+            BasicShapesRenderer = new SvgBasicShapesRenderer(outputStream, _fontPlan, _idPrefix);
             _options = options;
             //Override size.
             if (options.Width.HasValue)
@@ -91,10 +98,36 @@ namespace EPPlus.DrawingRenderer
 
         public BoundingBox Bounds { get; }
         public string ViewBox { get; set; }
+        /// <summary>
+        /// The items that are measured for content outside the drawing when <see cref="SvgRenderOptions.ExpandToContent"/> is set.
+        /// When null, all items are measured. A chart only measures its chart area, as the elements of a chart are clipped to the chart.
+        /// </summary>
+        public List<Transform>? OverflowItems { get; set; }
+        /// <summary>
+        /// How far the content reaches outside the drawing, in points. Set by <see cref="Render(List{Transform})"/>.
+        /// The svg is this much larger than the drawing on each side, with the drawing at 0,0 in the coordinates of the svg.
+        /// Always empty when <see cref="SvgRenderOptions.ExpandToContent"/> is false.
+        /// </summary>
+        public SvgOverflow Overflow { get; private set; } = new SvgOverflow();
+        /// <summary>
+        /// The filter region for the effects that reach outside the item, set when the svg is larger than the drawing.
+        /// Empty when the default region is used.
+        /// </summary>
+        string _filterRegion = "";
         public bool Render(List<Transform> items)
         {
+            //All numbers in the svg are rounded to the decimals of the options while rendering.
+            using (SvgNumberFormat.Begin(_options.CoordinateDecimals))
+            {
+                return RenderItems(items);
+            }
+        }
+
+        private bool RenderItems(List<Transform> items)
+        {
             OutputStream.Clear();
-            OutputStream.Append($"<svg {_options.SvgSize.Width.ToAttributeString("width", Math.Round(Bounds.Width.PointToPixel()))} {_options.SvgSize.Height.ToAttributeString("height", Math.Round(Bounds.Height.PointToPixel()))} xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xml:space=\"default\" overflow=\"hidden\"{GetViewBoxAttr()} class=\"{RootClass}\">");
+            SetOverflow(items);
+            OutputStream.Append($"<svg {_options.SvgSize.Width.ToAttributeString("width", GetSvgWidth())} {_options.SvgSize.Height.ToAttributeString("height", GetSvgHeight())} xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xml:space=\"default\" overflow=\"hidden\"{GetViewBoxAttr()} class=\"{RootClass}\">");
             PreRender(items);
             foreach (var item in items)
             {
@@ -128,9 +161,59 @@ namespace EPPlus.DrawingRenderer
             return true;
         }
 
+        /// <summary>
+        /// A unique prefix for the ids of one svg. Starts with a letter, as an xml id must.
+        /// </summary>
+        private static string CreateIdPrefix()
+        {
+            return "e" + Guid.NewGuid().ToString("N").Substring(0, 8) + "_";
+        }
+
+        /// <summary>
+        /// Measures the content outside the drawing and sets the filter region for it.
+        /// </summary>
+        private void SetOverflow(List<Transform> items)
+        {
+            Overflow = _options.ExpandToContent ? SvgContentBounds.GetOverflow(OverflowItems ?? items, Bounds.Width, Bounds.Height) : new SvgOverflow();
+            _filterRegion = "";
+            if (Overflow.IsEmpty == false)
+            {
+                //A filter in user space gets a region of -10% to 110% of the viewport by default, counted from 0,0 and not from the start of the viewBox.
+                //The region is moved to cover the overflow on the left and top as well, keeping the 10% for items inside groups.
+                var w = GetSvgWidth();
+                var h = GetSvgHeight();
+                var x = -(Overflow.Left.PointToPixel() / w + 0.1) * 100;
+                var y = -(Overflow.Top.PointToPixel() / h + 0.1) * 100;
+                _filterRegion = $" x=\"{x.ToString("0.###", CultureInfo.InvariantCulture)}%\" y=\"{y.ToString("0.###", CultureInfo.InvariantCulture)}%\" width=\"120%\" height=\"120%\"";
+            }
+        }
+
+        /// <summary>
+        /// The width of the svg in pixels. When the svg is expanded to its content, the width is rounded up, and the viewBox has the same width, so one unit is one pixel.
+        /// </summary>
+        private double GetSvgWidth()
+        {
+            if (_options.ExpandToContent == false) return Math.Round(Bounds.Width.PointToPixel());
+            return Math.Ceiling((Bounds.Width + Overflow.Left + Overflow.Right).PointToPixel() - 0.001);
+        }
+
+        /// <summary>
+        /// The height of the svg in pixels, see <see cref="GetSvgWidth"/>.
+        /// </summary>
+        private double GetSvgHeight()
+        {
+            if (_options.ExpandToContent == false) return Math.Round(Bounds.Height.PointToPixel());
+            return Math.Ceiling((Bounds.Height + Overflow.Top + Overflow.Bottom).PointToPixel() - 0.001);
+        }
+
         private string GetViewBoxAttr()
         {
-            if (string.IsNullOrEmpty(ViewBox)) return $" viewBox=\"0 0 {Math.Round(Bounds.Width + 1,0).PointToPixelString()} {Math.Round(Bounds.Height + 1).PointToPixelString()}\""; // +1 here is to make sure outer borders are not clipped. This should be fixed for when the full calculation for the viewbox is implemented. For now, we just add 1 pixel to the width and height to make sure the outer border is not clipped.
+            if (string.IsNullOrEmpty(ViewBox) && _options.ExpandToContent)
+            {
+                //The drawing stays at 0,0. The viewBox starts at the overflow on the left and top, and has the size of the svg in pixels.
+                return $" viewBox=\"{(-Overflow.Left).ToSvgPixels()} {(-Overflow.Top).ToSvgPixels()} {SvgNumberFormat.ToSvgNumber(GetSvgWidth())} {SvgNumberFormat.ToSvgNumber(GetSvgHeight())}\"";
+            }
+            if (string.IsNullOrEmpty(ViewBox)) return $" viewBox=\"0 0 {Math.Round(Bounds.Width + 1,0).ToSvgPixels()} {Math.Round(Bounds.Height + 1).ToSvgPixels()}\""; // +1 here is to make sure outer borders are not clipped. This should be fixed for when the full calculation for the viewbox is implemented. For now, we just add 1 pixel to the width and height to make sure the outer border is not clipped.
             return $" viewBox=\"{ViewBox}\"";
         }
 
@@ -148,9 +231,9 @@ namespace EPPlus.DrawingRenderer
                             {
                                 group.Name = $"Group{ix}";
                             }
-                            var clipId = $"{group.Name}_clip";
+                            var clipId = $"{_idPrefix}{group.Name}_clip";
                             var m = group.ClipMargin;
-                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{(-m).PointToPixelString()}\" y=\"{(-m).PointToPixelString()}\" width=\"{(group.ClippingRecangle.Width + 2 * m).PointToPixelString()}\" height=\"{(group.ClippingRecangle.Height + 2 * m).PointToPixelString()}\"/></clipPath>");
+                            defSb.AppendLine($"<clipPath id=\"{clipId}\"><rect x=\"{(-m).ToSvgPixels()}\" y=\"{(-m).ToSvgPixels()}\" width=\"{(group.ClippingRecangle.Width + 2 * m).ToSvgPixels()}\" height=\"{(group.ClippingRecangle.Height + 2 * m).ToSvgPixels()}\"/></clipPath>");
                             hs.Add(clipId);
                         }
                         PreRenderGroup(group.ChildObjects, defSb, hs, ref ix);
@@ -212,15 +295,24 @@ namespace EPPlus.DrawingRenderer
                     {
                         foreach (var run in paragraph.Runs)
                         {
-                            _fontPlan.AddText(run._measurementFont, run.CurrentText);
+                            _fontPlan.AddText(run._measurementFont, GetOutputText(run));
                         }
                     }
                 }
                 else if (t is TextRunRenderItem run)
                 {
-                    _fontPlan.AddText(run._measurementFont, run.CurrentText);
+                    _fontPlan.AddText(run._measurementFont, GetOutputText(run));
                 }
             }
+        }
+
+        /// <summary>
+        /// The characters the run is written with: in small caps the lowercase letters are written as
+        /// capitals, so the embedded subset needs those glyphs.
+        /// </summary>
+        static string GetOutputText(TextRunRenderItem run)
+        {
+            return run._smallCaps && run.CurrentText != null ? run.CurrentText.ToUpperInvariant() : run.CurrentText;
         }
 
         Dictionary<string, string> _defsCache = new Dictionary<string, string>();
@@ -233,7 +325,7 @@ namespace EPPlus.DrawingRenderer
                 var key = style.GradientFill.GetKey();
                 if (_defsCache.TryGetValue(key, out string? name) == false)
                 {
-                    name = WriteGradient($"Gradient{ix}", defSb, hs, item, style.GradientFill, style.FillColorSource);
+                    name = WriteGradient($"{_idPrefix}Gradient{ix}", defSb, hs, item, style.GradientFill, style.FillColorSource);
                     _defsCache[key] = name;
                 }
                 style.FillColor = $"Url(#{name})";
@@ -243,7 +335,7 @@ namespace EPPlus.DrawingRenderer
                 var key = style.PatternFill.GetKey();
                 if (_defsCache.TryGetValue(key, out string? name) == false)
                 {
-                    name = WritePattern($"Pattern{style.PatternFill.PatternType}{ix}", defSb, hs, style.PatternFill, style.FillColorSource);
+                    name = WritePattern($"{_idPrefix}Pattern{style.PatternFill.PatternType}{ix}", defSb, hs, style.PatternFill, style.FillColorSource);
                     _defsCache[key] = name;
                 }
                 style.FillColor = $"Url(#{name})";
@@ -259,7 +351,7 @@ namespace EPPlus.DrawingRenderer
                         style.FilterName = $"Url(#{name})";
                     }
 
-                    name = WriteBlip("Blip", defSb, hs, item, name, ref filter);
+                    name = WriteBlip($"{_idPrefix}Blip", defSb, hs, item, name, ref filter);
                     _defsCache[key] = name;
                 }
                 style.FillColor = $"Url(#{name})";
@@ -269,7 +361,7 @@ namespace EPPlus.DrawingRenderer
                 var key = style.BorderGradientFill.GetKey() + item.UniqueKey;
                 if (_defsCache.TryGetValue(key, out string? name) == false)
                 {
-                    name = WriteGradient($"StrokeGradient{ix}", defSb, hs, item, style.BorderGradientFill, style.BorderColorSource);
+                    name = WriteGradient($"{_idPrefix}StrokeGradient{ix}", defSb, hs, item, style.BorderGradientFill, style.BorderColorSource);
                     _defsCache[key] = name;
                 }
                 style.BorderColor = $"Url(#{name})";
@@ -283,13 +375,13 @@ namespace EPPlus.DrawingRenderer
                 var blurKey = "ShadowBlur " + blur.ToString(CultureInfo.InvariantCulture);
                 if (_defsCache.TryGetValue(blurKey, out string? blurName) == false)
                 {
-                    blurName = $"ShadowBlur{ix}";
+                    blurName = $"{_idPrefix}ShadowBlur{ix}";
                     _defsCache[blurKey] = blurName;
-                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"><feGaussianBlur stdDeviation=\"{blur.PointToPixelString()}\"/></filter>");
+                    defSb.Append($"<filter id=\"{blurName}\" filterUnits=\"userSpaceOnUse\"{_filterRegion}><feGaussianBlur stdDeviation=\"{blur.ToSvgPixels()}\"/></filter>");
                 }
                 shadow.BlurFilterName = blurName;
             }
-            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || (shadow != null && drawShadowSeparately == false)))
+            if (string.IsNullOrEmpty(filter) && (style.TopBevel != null || style.GlowColor != null || style.InnerShadowEffect != null || (shadow != null && drawShadowSeparately == false)))
             {
                 var key = style.GetFilterKey() + (drawShadowSeparately ? " noShadow" : "");
                 if (_defsCache.TryGetValue(key, out string? name))
@@ -298,10 +390,10 @@ namespace EPPlus.DrawingRenderer
                 }
                 else if (string.IsNullOrEmpty(style.FilterName))
                 {
-                    name = GetFilterName(ix);
+                    name = _idPrefix + GetFilterName(ix);
                     _defsCache[key] = name;
                     style.FilterName = $"Url(#{name})";
-                    filter = GetEffectFilter(name, style, drawShadowSeparately == false);
+                    filter = GetEffectFilter(name, style, drawShadowSeparately == false, _filterRegion);
                 }
             }
             if (string.IsNullOrEmpty(filter) == false)
@@ -312,20 +404,27 @@ namespace EPPlus.DrawingRenderer
         }
 
         /// <summary>
-        /// Gets the filter for the bevel, glow and outer shadow of an item, without the end tag.
-        /// The bevel shades the source graphic first, the glow and shadow are then applied to the beveled shape.
+        /// Gets the filter for the bevel, inner shadow, glow and outer shadow of an item, without the end tag.
+        /// The bevel shades the source graphic first, then the inner shadow is drawn inside its edges. The glow and outer shadow are applied to the result.
         /// </summary>
-        private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow)
+        private static string GetEffectFilter(string name, RenderItemStyle style, bool includeShadow, string filterRegion)
         {
             var sb = new StringBuilder();
             //A glow or shadow reaches outside the item. The default filter region (10% around the bounding box) clips it,
             //which cuts the blur off on the sides of narrow items such as columns. userSpaceOnUse uses the whole viewport instead.
-            sb.Append(style.GlowColor != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\">" : $"<filter id=\"{name}\">");
+            //The inner shadow is made from the inverted alpha, which must cover the area its offset and blur move into the item,
+            //so it also uses the whole viewport. When the svg is larger than the drawing, the region is set to cover the whole svg (see SetOverflow).
+            sb.Append(style.GlowColor != null || style.InnerShadowEffect != null || (style.OuterShadowEffect != null && includeShadow) ? $"<filter id=\"{name}\" filterUnits=\"userSpaceOnUse\"{filterRegion}>" : $"<filter id=\"{name}\">");
             var source = "SourceGraphic";
             if (style.TopBevel != null)
             {
                 sb.Append(SvgBevelFilter.GetPrimitives(style.TopBevel, BevelLightRig.Get(style.TopBevel), "bevel"));
                 source = "bevel";
+            }
+            if (style.InnerShadowEffect != null)
+            {
+                sb.Append(GetInnerShadowPrimitives(style.InnerShadowEffect, source, "inner"));
+                source = "inner";
             }
             if (style.GlowColor != null)
             {
@@ -343,9 +442,32 @@ namespace EPPlus.DrawingRenderer
                 var dx = Math.Round(style.OuterShadowEffect.Distance * Math.Cos(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
                 var dy = Math.Round(style.OuterShadowEffect.Distance * Math.Sin(MathHelper.Radians(style.OuterShadowEffect.Direction ?? 0D)), 2);
                 var blurRadius = (style.OuterShadowEffect.BlurRadius ?? 0D) / 3;
-                sb.Append($"<feDropShadow in=\"{source}\" dx=\"{dx.PointToPixelString()}\" dy=\"{dy.PointToPixelString()}\" stdDeviation=\"{blurRadius.PointToPixelString()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />");
+                sb.Append($"<feDropShadow in=\"{source}\" dx=\"{dx.ToSvgPixels()}\" dy=\"{dy.ToSvgPixels()}\" stdDeviation=\"{blurRadius.ToSvgPixels()}\" flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("N2", CultureInfo.InvariantCulture)}\" />");
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// The primitives of an inner shadow: the inverted alpha of the item is blurred, offset and colored,
+        /// then clipped to the item and drawn on top of it. The offset and blur are the same as for the outer shadow.
+        /// </summary>
+        /// <param name="shadow">The inner shadow</param>
+        /// <param name="source">The input with the item, for example SourceGraphic or the result of the bevel</param>
+        /// <param name="result">The name of the result</param>
+        private static string GetInnerShadowPrimitives(RenderShadowEffect shadow, string source, string result)
+        {
+            RenderItemStyle.GetShadowColor(shadow, out string shadowColor, out double opacity);
+            //The dark edge of an inner shadow is on the side the direction points to (dir 90 gives a dark bottom edge), so the inverted alpha is moved against the direction.
+            var dx = -Math.Round(shadow.Distance * Math.Cos(MathHelper.Radians(shadow.Direction ?? 0D)), 2);
+            var dy = -Math.Round(shadow.Distance * Math.Sin(MathHelper.Radians(shadow.Direction ?? 0D)), 2);
+            var blurRadius = (shadow.BlurRadius ?? 0D) / 3;
+            return $"<feComponentTransfer in=\"SourceAlpha\" result=\"isInv\"><feFuncA type=\"table\" tableValues=\"1 0\"/></feComponentTransfer>" +
+                   $"<feGaussianBlur in=\"isInv\" stdDeviation=\"{blurRadius.ToSvgPixels()}\" result=\"isBlur\"/>" +
+                   $"<feOffset in=\"isBlur\" dx=\"{dx.ToSvgPixels()}\" dy=\"{dy.ToSvgPixels()}\" result=\"isOff\"/>" +
+                   $"<feFlood flood-color=\"{shadowColor}\" flood-opacity=\"{opacity.ToString("0.##", CultureInfo.InvariantCulture)}\" result=\"isColor\"/>" +
+                   $"<feComposite in=\"isColor\" in2=\"isOff\" operator=\"in\" result=\"isShadow\"/>" +
+                   $"<feComposite in=\"isShadow\" in2=\"SourceAlpha\" operator=\"in\" result=\"isClip\"/>" +
+                   $"<feMerge result=\"{result}\"><feMergeNode in=\"{source}\"/><feMergeNode in=\"isClip\"/></feMerge>";
         }
 
         private static string GetFilterName(int ix)
@@ -742,7 +864,7 @@ namespace EPPlus.DrawingRenderer
                 // so the result looks the same as objectBoundingBox on that box.
                 return geometry +
                        "gradientUnits=\"userSpaceOnUse\" " +
-                       $"gradientTransform=\"matrix({w.PointToPixelString()} 0 0 {h.PointToPixelString()} {bb.Left.PointToPixelString()} {bb.Top.PointToPixelString()})\" " +
+                       $"gradientTransform=\"matrix({w.ToSvgPixels()} 0 0 {h.ToSvgPixels()} {bb.Left.ToSvgPixels()} {bb.Top.ToSvgPixels()})\" " +
                        "spreadMethod=\"pad\" ";
             }
         }
@@ -811,7 +933,7 @@ namespace EPPlus.DrawingRenderer
                     x2 = w - x1;
                 }
 
-                return $" x1=\"{(x1).PointToPixelString("0.00")}\" x2=\"{(x2).PointToPixelString("0.00")}\" y1=\"{y1.PointToPixelString("0.00")}\" y2=\"{y2.PointToPixelString("0.00")}\"";
+                return $" x1=\"{(x1).ToSvgPixels()}\" x2=\"{(x2).ToSvgPixels()}\" y1=\"{y1.ToSvgPixels()}\" y2=\"{y2.ToSvgPixels()}\"";
             }
             else if (angle.HasValue && angle != 0)
             {
@@ -863,7 +985,7 @@ namespace EPPlus.DrawingRenderer
                 var y = Bounds.Height * blipFill.StretchOffset.TopOffset / 100;
                 var width = Bounds.Width - x - Bounds.Width * blipFill.StretchOffset.RightOffset / 100;
                 var height = Bounds.Height - x - Bounds.Height * blipFill.StretchOffset.BottomOffset / 100;
-                return $" preserveAspectRatio=\"none\" x=\"{x.ToString(CultureInfo.InvariantCulture)}\" y=\"{y.ToString(CultureInfo.InvariantCulture)}\" width=\"{width.PointToPixelString()}\" height=\"{height.PointToPixelString()}\" ";
+                return $" preserveAspectRatio=\"none\" x=\"{SvgNumberFormat.ToSvgNumber(x)}\" y=\"{SvgNumberFormat.ToSvgNumber(y)}\" width=\"{width.ToSvgPixels()}\" height=\"{height.ToSvgPixels()}\" ";
             }
             else if (!(blipFill.Tile.HorizontalOffset == 0 && blipFill.Tile.VerticalOffset == 0 &&
                     blipFill.Tile.HorizontalRatio == 100 && blipFill.Tile.VerticalRatio == 100 && blipFill.Tile.FlipMode == TileFlipMode.None))
@@ -872,13 +994,13 @@ namespace EPPlus.DrawingRenderer
                 switch (blipFill.Tile.FlipMode)
                 {
                     case TileFlipMode.X:
-                        flip = $" transform=\"translate({Bounds.Width.ToString(CultureInfo.InvariantCulture)}, 0) scale(-1, 1)\"";
+                        flip = $" transform=\"translate({SvgNumberFormat.ToSvgNumber(Bounds.Width)}, 0) scale(-1, 1)\"";
                         break;
                     case TileFlipMode.Y:
-                        flip = $" transform=\"translate(0, {Bounds.Height.ToString(CultureInfo.InvariantCulture)}) scale(1, -1)\"";
+                        flip = $" transform=\"translate(0, {SvgNumberFormat.ToSvgNumber(Bounds.Height)}) scale(1, -1)\"";
                         break;
                     case TileFlipMode.XY:
-                        flip = $" transform=\"translate({Bounds.Width.ToString(CultureInfo.InvariantCulture)}, {Bounds.Height.ToString(CultureInfo.InvariantCulture)}) scale(-1, -1)\"";
+                        flip = $" transform=\"translate({SvgNumberFormat.ToSvgNumber(Bounds.Width)}, {SvgNumberFormat.ToSvgNumber(Bounds.Height)}) scale(-1, -1)\"";
                         break;
                 }
                 return $"{flip}";

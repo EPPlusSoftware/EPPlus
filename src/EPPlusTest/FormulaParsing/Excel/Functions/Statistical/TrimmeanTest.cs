@@ -75,5 +75,18 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 Assert.AreEqual(1d, sheet.Cells["A6"].Value);
             }
         }
+
+        [TestMethod]
+        public void TrimmeanShouldExcludeHalfOfThePointsFromEachEnd()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "TRIMMEAN({4,5,6,7,2,3,4,5,1,2,3},0.2)";
+                sheet.Calculate();
+                Assert.AreEqual(34d / 9, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-12);
+            }
+        }
     }
 }

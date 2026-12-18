@@ -24,10 +24,10 @@ namespace EPPlus.DrawingRenderer.Svg
         public override void Render(EllipseRenderItem item)
         {
             OutputStream.AppendFormat("<ellipse cx=\"{0}\" cy=\"{1}\" rx=\"{2}\" ry=\"{3}\" ",
-                item.Cx.PointToPixelString(),
-                item.Cy.PointToPixelString(),
-                item.Rx.PointToPixelString(),
-                item.Ry.PointToPixelString());
+                item.Cx.ToSvgPixels(),
+                item.Cy.ToSvgPixels(),
+                item.Rx.ToSvgPixels(),
+                item.Ry.ToSvgPixels());
 
             RenderBase(item);
 

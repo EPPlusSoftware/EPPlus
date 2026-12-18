@@ -41,7 +41,7 @@ namespace OfficeOpenXml.Export.PdfExport
         {
             get
             {
-                return (int)ExcelPackage.License.LicenseType == (int)EPPlusLicenseType.Commercial;
+                return RuntimeFeatureState.GetLevel() == RuntimeFeatureLevel.Full;
             }
         }
 
@@ -275,6 +275,8 @@ namespace OfficeOpenXml.Export.PdfExport
 
             pageSettings.LicenseType = IsFullEdition
                                        ? "Commercial License"
+                                       : RuntimeFeatureState.GetLevel() == RuntimeFeatureLevel.Trial
+                                       ? "Trial License"
                                        : ExcelPackage.License.LicenseType == EPPlusLicenseType.NonCommercialOrganization
                                            ? "Non-Commercial License for Organization"
                                            : "Personal Non-Commercial License";

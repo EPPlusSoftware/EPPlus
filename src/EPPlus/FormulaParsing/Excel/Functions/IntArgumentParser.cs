@@ -34,7 +34,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         public override object Parse(object obj)
         {
             Require.That(obj).Named("argument").IsNotNull();
-            return Parse(obj, RoundingMethod.Convert);
+            return Parse(obj, RoundingMethod.Truncate);
         }
         /// <summary>
         /// Parse object to int roundingMethod

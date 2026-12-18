@@ -128,6 +128,34 @@ namespace OfficeOpenXml.Export.HtmlExport
             }
         }
         /// <summary>
+        /// If pictures that are only linked to an external file, and not embedded in the package, should be included.
+        /// Same as <see cref="HtmlDrawingSettings.IncludeLinkedPictures"/>.
+        /// When set to true, EPPlus reads the linked image file during the export, from the path stored in the workbook.
+        /// This includes UNC paths and network drives.
+        /// A relative path is resolved against the directory of the workbook file, see <see cref="ExcelPackage.File"/>.
+        /// If the package was loaded from a stream and has no file, pictures with a relative path are left out.
+        /// Web addresses, like http, are not supported.
+        /// A linked picture that can't be read is left out of the export.
+        /// Default is false.
+        /// <para>
+        /// The path of a linked picture comes from the workbook and is read without any restrictions.
+        /// Only set this property to true for workbooks from a trusted source, as a workbook can link to any file or network location
+        /// that is reachable by the process, and the content of the file will be written to the exported html.
+        /// Reading a file on a remote server may also send the credentials of the process to that server.
+        /// </para>
+        /// </summary>
+        public bool IncludeLinkedPictures
+        {
+            get
+            {
+                return _drawingsSettings.IncludeLinkedPictures;
+            }
+            set
+            {
+                _drawingsSettings.IncludeLinkedPictures = value;
+            }
+        }
+        /// <summary>
         /// Reset the setting to it's default values.
         /// </summary>
         public void ResetToDefault()
@@ -137,6 +165,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             AddMarginLeft = false;
             AddMarginTop = false;
             KeepOriginalSize = false;
+            IncludeLinkedPictures = false;
             CssExclude.ResetToDefault();
         }
         /// <summary>
@@ -150,6 +179,7 @@ namespace OfficeOpenXml.Export.HtmlExport
             AddMarginLeft = copy.AddMarginLeft;
             AddMarginTop = copy.AddMarginTop;
             KeepOriginalSize = copy.KeepOriginalSize;
+            IncludeLinkedPictures = copy.IncludeLinkedPictures;
             CssExclude.Copy(copy.CssExclude);
         }
     }

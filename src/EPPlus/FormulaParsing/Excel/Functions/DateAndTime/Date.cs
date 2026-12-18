@@ -37,12 +37,26 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
             var day = ArgToInt(arguments, 2, out ExcelErrorValue e3);
             if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
             
-            var date = new DateTime(year, 1, 1);
-            month -= 1;
-            date = date.AddMonths(month);
-            date = date.AddDays((double)(day - 1));
-            var ret = date.ToOADate();
-            if (ret > 0 && ret < 60) ret--;
+            //Excel adds 1900 to years between 0 and 1899. Negative years or years above 9999 returns #NUM!
+            if (year < 0 || year > 9999) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (year < 1900) year += 1900;
+
+            double ret;
+            try
+            {
+                var date = new DateTime(year, 1, 1);
+                month -= 1;
+                date = date.AddMonths(month);
+                date = date.AddDays((double)(day - 1));
+                ret = date.ToOADate();
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Num);
+            }
+            //Dates before 1900-01-00 are not valid in Excel.
+            if (ret < 1) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (ret < 60) ret--;
             return CreateResult(ret, DataType.Date);
         }
     }

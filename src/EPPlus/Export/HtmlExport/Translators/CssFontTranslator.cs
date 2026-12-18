@@ -40,7 +40,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
 
             if (fontRules.HasFamily)
             {
-                declarations.Add(new Declaration("font-family", _f.Name));
+                declarations.Add(new Declaration("font-family", context.GetCssFontFamily(_f.Name)));
             }
             if (fontRules.HasSize)
             {

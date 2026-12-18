@@ -19,27 +19,7 @@ namespace OfficeOpenXml.Utils
                 mf.FontFamily = eastAsianFont;
             }
 
-            switch (mf.FontFamily)
-            {
-                case "+mn-lt":
-                    mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().FontScheme.MinorFont.LatinFont?.Typeface;
-                    break;
-                case "+mj-lt":
-                    mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().FontScheme.MajorFont.LatinFont?.Typeface;
-                    break;
-                case "+mn-cs":
-                    mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().FontScheme.MinorFont.ComplexFont?.Typeface;
-                    break;
-                case "+mj-cs":
-                    mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().FontScheme.MajorFont.ComplexFont?.Typeface;
-                    break;
-                case "+mn-ea":
-                    mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().FontScheme.MinorFont.EastAsianFont?.Typeface;
-                    break;
-                case "+mj-ea":
-                    mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().FontScheme.MajorFont.EastAsianFont?.Typeface;
-                    break;
-            }
+            mf.FontFamily = pck.Workbook.ThemeManager.GetOrCreateTheme().ResolveFontName(mf.FontFamily);
 
             if (string.IsNullOrEmpty(mf.FontFamily) || mf.Size <= 0 || float.IsNaN(mf.Size))
             {

@@ -85,6 +85,10 @@ namespace EPPlusImageRenderer.Svg
             {
                 ChartTypeDrawer.AddTrendlineForwarding(ChartRenderer, _values);
             }
+            if (IsCatAx() && isDate && isCount == false && ChartRenderer.TrendLineBackward > 0)
+            {
+                ChartTypeDrawer.AddTrendlineBackward(ChartRenderer, _values);
+            }
 
 
             IsCount = isCount;
@@ -174,7 +178,10 @@ namespace EPPlusImageRenderer.Svg
                 MinorUnit = Axis.MinorUnit ?? GetAutoMinUnit(MajorUnit);
             }
             MajorDateUnit = dateUnit;
-            LabelOrientation = orientation;
+            //Decided from the label texts, since eaVert only stacks labels without Latin letters.
+            _isStackedLabels = IsStackedLabelText(Axis.TextBody, AxisValues ?? AxisValuesMulti?.SelectMany(x => x));
+            //Stacked labels are always laid out vertically. The scale calculators only know about rotation.
+            LabelOrientation = IsStackedLabels ? eTextOrientation.Vertical : orientation;
 
             if (Rectangle == null)
             {
@@ -399,12 +406,14 @@ namespace EPPlusImageRenderer.Svg
         private List<string> GetAxisDisplayValues(ExcelChartAxisStandard ax, List<object> values, double? min, double? max, double? majorUnit, bool isMulti)
         {
             var displayValues = new List<string>();
-            var nf = ax.FormatTranslator;
+            //A category or date axis without a c:numFmt element shows its labels in the General format, even on a date axis.
+            var useGeneral = ax.AxisType != eAxisType.Val && ax.ExistsNode("c:numFmt") == false;
+            var nf = useGeneral ? null : ax.FormatTranslator;
             //Excel replaces the format with a default date format if the axis is date based.
             if (nf==null)
             {
                 int nfCode;
-                if(IsDateAutoAxis)
+                if(IsDateAutoAxis && useGeneral == false)
                 {
                     nfCode = 14; //14 is standard regional short date.
                 }
@@ -421,8 +430,9 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                foreach (var v in CategoryAxisScaleCalculator.GetUniqueValues(values, isMulti))
+                foreach (var value in CategoryAxisScaleCalculator.GetUniqueValues(values, isMulti))
                 {
+                    object v = useGeneral && value is DateTime dt ? dt.ToOADate() : value;
                     string s;
                     if (ax.DisplayUnit > 1)
                     {
@@ -464,7 +474,8 @@ namespace EPPlusImageRenderer.Svg
                             }
                             break;
                         case eTextOrientation.Vertical:
-                            var verticalHeight = height + shaper.Shape(s[s.Length - 1]??"").GetWidthInPoints(fontSize);
+                            var lastLevel = s[s.Length - 1] ?? "";
+                            var verticalHeight = height + (IsStackedLabels ? GetStackedHeight(lastLevel, lineHeight) : shaper.Shape(lastLevel).GetWidthInPoints(fontSize));
                             if (verticalHeight > highest)
                             {
                                 highest = verticalHeight;
@@ -506,7 +517,7 @@ namespace EPPlusImageRenderer.Svg
                     }
                     break;
                 case eTextOrientation.Vertical:
-                    var verticalHeight = shaper.Shape(s).GetWidthInPoints(fontSize);
+                    var verticalHeight = IsStackedLabels ? GetStackedHeight(s, lineHeight) : shaper.Shape(s).GetWidthInPoints(fontSize);
                     if (verticalHeight > highest)
                     {
                         highest = verticalHeight;
@@ -1073,6 +1084,7 @@ namespace EPPlusImageRenderer.Svg
 
                 var tb = new DrawingTextContainer(ChartRenderer.RenderContext, Chart, Rectangle, DefaultFonts2007Style.Axis, x, y, width, height, availableTextLength, maxHeight + TopMargin + BottomMargin);
                 tb.SetRotation(EPPlus.DrawingRenderer.RenderItems.Textbox.RotationAnchor.Middle);
+                tb.Stacked = IsStackedLabels;
 
 
                 var p = Axis.TextBody.Paragraphs.FirstOrDefault();
@@ -1133,7 +1145,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     double adjRot = Axis.TextBody?.RotationAdjustedForTextVertical ?? 0D;
                     tb.AlignTopWithYPos();
-                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90))
+                    if (Axis.IsVertical && (adjRot == 90 || adjRot == -90) && tb.Stacked == false)
                     {
                         tb.AlignLeftWithXPos();
                     }
@@ -1141,7 +1153,8 @@ namespace EPPlusImageRenderer.Svg
                 
                 //Vertical category axis: centre on the category using the real height. GetAxisItemTop only knows one line,
                 //so wrapped labels (long bar-chart categories) would otherwise hang below the middle of their slot.
-                if (Axis.IsVertical && IsCatAx() && tb.InnerRotation == 0)
+                //This also applies to rotated labels, where tb.Height is the height of the rotated bounding box.
+                if (Axis.IsVertical && IsCatAx())
                 {
                     tb.Top = ticMarkY + height / 2 - tb.Height / 2;
                 }
@@ -1151,6 +1164,21 @@ namespace EPPlusImageRenderer.Svg
                 if (Axis.IsVertical == false && tb.InnerRotation == 0)
                 {
                     tb.Top = LabelsAbove ? Rectangle.Height - GetLabelGap() - tb.Height : GetLabelGap();
+                }
+
+                //Stacked labels are not rotated. Center them on the tick mark, or on the category when the axis crosses between categories.
+                if (tb.Stacked)
+                {
+                    if (Axis.IsVertical)
+                    {
+                        var centreY = IsCatAx() ? ticMarkY + height / 2 : ticMarkY;
+                        tb.Top = centreY - tb.Height / 2;
+                    }
+                    else
+                    {
+                        var anchorX = (IsCatAx() && IsDateAutoAxis == false && IsCrossBetween()) ? xPosToMiddle : xPosStart;
+                        tb.Left = anchorX - tb.Width / 2;
+                    }
                 }
 
                 ApplyDefaultLabelColor(tb);
@@ -1639,6 +1667,7 @@ namespace EPPlusImageRenderer.Svg
                 case eTextOrientation.Diagonal:
                     return rot == 0 ? -45 : rot;
                 case eTextOrientation.Vertical:
+                    if (IsStackedLabels) return 0;   //Each character is upright, see TextContainer.Stacked.
                     return Axis.TextBody?.VerticalText == eTextVerticalType.EastAsianVertical ? 90 : -90;
                 case eTextOrientation.Custom:
                     return rot;
@@ -1647,6 +1676,63 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+        bool _isStackedLabels;
+        /// <summary>
+        /// True when the labels are drawn as stacked text, each character upright on a line of its own.
+        /// Set by <see cref="UpdateValueScale"/> from the label texts. See <see cref="IsStackedLabelText"/>.
+        /// </summary>
+        private bool IsStackedLabels
+        {
+            get
+            {
+                return _isStackedLabels;
+            }
+        }
+        /// <summary>
+        /// True if labels with this text body and these texts are drawn stacked.
+        /// wordArtVert and wordArtVertRtl are always stacked. eaVert is stacked only when no label contains Latin or
+        /// other alphabetic letters; otherwise the labels are rotated 90°.
+        /// </summary>
+        /// <param name="tb">The text body of the axis</param>
+        /// <param name="labels">The label texts</param>
+        internal static bool IsStackedLabelText(ExcelTextBody tb, IEnumerable<string> labels)
+        {
+            if (tb == null) return false;
+            if (tb.IsStackedText) return true;
+            if (tb.VerticalText != eTextVerticalType.EastAsianVertical || labels == null) return false;
+            foreach (var s in labels)
+            {
+                if (HasRotatedVerticalText(s)) return false;
+            }
+            return true;
+        }
+        /// <summary>
+        /// True if the text contains alphabetic letters, such as Latin, Greek or Cyrillic, that eaVert text rotates instead of keeping upright.
+        /// </summary>
+        private static bool HasRotatedVerticalText(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (var c in s)
+            {
+                if (c < '\u1100' && char.IsLetter(c)) return true;
+            }
+            return false;
+        }
+        /// <summary>
+        /// Height of a stacked label in points: one line per character. Line breaks are not drawn.
+        /// </summary>
+        internal static double GetStackedHeight(string s, double lineHeight)
+        {
+            if (string.IsNullOrEmpty(s)) return 0D;
+            var chars = 0;
+            var e = System.Globalization.StringInfo.GetTextElementEnumerator(s);
+            while (e.MoveNext())
+            {
+                var c = s[e.ElementIndex];
+                if (c != '\r' && c != '\n') chars++;
+            }
+            return chars * lineHeight;
+        }
         /// <summary>
         /// Gap between the axis line and the labels. Category and date axes scale it by lblOffset (100 = default).
         /// </summary>
@@ -2003,34 +2089,39 @@ namespace EPPlusImageRenderer.Svg
             double d = min;
             maxPos += units * 1e-12; //To avoid rounding errors when comparing d to maxPos, we add a small epsilon value to the comparison.
             bool skipTickmark = double.IsNaN(parentUnit) || parentUnit==units;
-            while (d <= maxPos)
+            //A date axis has one slot per base unit (day, month or year). The tick marks are on the slot borders, so a month is placed by its slot, not by its number of days.
+            var isSlotAxis = IsDateSlotAxis;
+            var baseUnit = isSlotAxis ? GetBaseUnit() : eTimeUnit.Days;
+            var lastSlot = isSlotAxis ? ToDateSlot(Max, baseUnit) + 1 : 0D;
+            while (isSlotAxis ? ToDateSlot(d, baseUnit) <= lastSlot : d <= maxPos)
             {
                 var addPosition = (d - min);
+                var fraction = isSlotAxis ? GetDateSlotPosition(d, 1D, true) : addPosition / diff;
                 if (skipTickmark==false || addPosition % parentUnit != 0)
                 {
                     double x1, y1, x2, y2;
                     switch (Axis.ActualAxisPosition)
                     {
                         case eAxisPosition.Left:
-                            y1 = (float)(Rectangle.Height - (addPosition / diff * Rectangle.Height));
+                            y1 = (float)(Rectangle.Height - (fraction * Rectangle.Height));
                             y2 = y1;
                             x1 = (float)-tickMarkWidthOutside;
                             x2 = (float)+tickMarkWidthInside;
                             break;
                         case eAxisPosition.Right:
-                            y1 = (float)(Rectangle.Height - (addPosition / diff * Rectangle.Height));
+                            y1 = (float)(Rectangle.Height - (fraction * Rectangle.Height));
                             y2 = y1;
                             x1 = (float)-tickMarkWidthInside;
                             x2 = (float)tickMarkWidthOutside;
                             break;
                         case eAxisPosition.Top:
-                            x1 = (float)((addPosition / diff * Rectangle.Width));
+                            x1 = (float)(fraction * Rectangle.Width);
                             x2 = x1;
                             y1 = (float)-tickMarkWidthOutside;
                             y2 = (float)+tickMarkWidthInside;
                             break;
                         case eAxisPosition.Bottom:
-                            x1 = (float)((addPosition / diff * Rectangle.Width));
+                            x1 = (float)(fraction * Rectangle.Width);
                             x2 = x1;
                             y1 = (float)-tickMarkWidthInside;
                             y2 = (float)tickMarkWidthOutside;
@@ -2249,6 +2340,10 @@ namespace EPPlusImageRenderer.Svg
 
         private List<TranformPoint> GetGridLinePositionsLinear(double units)
         {
+            if (IsCatAx() && IsDateSlotAxis && GetBaseUnit() == eTimeUnit.Days)
+            {
+                return GetDateSlotGridLinePositions(units);
+            }
             double min;
             if (IsCount)
             {
@@ -2280,6 +2375,30 @@ namespace EPPlusImageRenderer.Svg
                         throw new InvalidOperationException("Invalid axis position.");
                 }
                 if (units == 0) break;
+            }
+            return points;
+        }
+
+        /// <summary>
+        /// A date axis drawn between tick marks has one slot per day. The gridlines are on the slot edges, as the tick marks.
+        /// </summary>
+        private List<TranformPoint> GetDateSlotGridLinePositions(double units)
+        {
+            var pa = ChartRenderer.Plotarea;
+            var slots = Math.Floor(Max) - Math.Floor(Min) + 1;
+            var step = Math.Max(1D, Math.Round(units));
+            var points = new List<TranformPoint>();
+            for (double slot = 0; slot <= slots + 1e-9; slot += step)
+            {
+                var fraction = slot / slots;
+                if (Axis.IsVertical)
+                {
+                    points.Add(new TranformPoint(0f, (float)(pa.Rectangle.Height - fraction * pa.Rectangle.Height)));
+                }
+                else
+                {
+                    points.Add(new TranformPoint((float)(fraction * pa.Rectangle.Width), 0f));
+                }
             }
             return points;
         }
@@ -2672,7 +2791,7 @@ namespace EPPlusImageRenderer.Svg
 
         internal override Color? GetDefaultBorderColor()
         {
-            return GetDefaultBorderColorForElement(ChartRenderer.Theme, ChartElement.Axis, (int)Chart.Style);
+            return GetDefaultBorderColorForElement(ChartRenderer.Theme, ChartElement.Axis, (int)Chart.Style, HasC14Style);
         }
         internal override Color? DefaultBorderColor => GetDefaultBorderColor();
 

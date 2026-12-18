@@ -20,21 +20,25 @@ namespace EPPlus.DrawingRenderer
     public class SvgBasicShapesRenderer : IBasicIShapesRenderer<StringBuilder>
     {
         public SvgBasicShapesRenderer(StringBuilder outputStream)
-            : this(outputStream, SvgFontPlan.WithoutContext)
+            : this(outputStream, SvgFontPlan.WithoutContext, "")
         {
         }
 
-        internal SvgBasicShapesRenderer(StringBuilder outputStream, SvgFontPlan fontPlan)
+        /// <param name="outputStream">The output</param>
+        /// <param name="fontPlan">The fonts of the svg</param>
+        /// <param name="idPrefix">Added to the ids written and referenced by the item renderers, see <see cref="SvgRenderOptions.IdPrefix"/></param>
+        internal SvgBasicShapesRenderer(StringBuilder outputStream, SvgFontPlan fontPlan, string idPrefix)
         {
-            LineRenderer = new SvgLineRenderer(outputStream);
-            RectangleRenderer = new SvgRectRenderer(outputStream);
-            EllipseRenderer = new SvgEllipseRenderer(outputStream);
-            PathRenderer = new SvgPathRenderer(outputStream);
-            ParagraphRenderer = new SvgParagraphRenderer(this, outputStream) { FontPlan = fontPlan };
-            GroupRenderer = new SvgGroupRenderer(this, outputStream) { FontPlan = fontPlan };
-            TextRunRenderer = new SvgTextRunRenderer(outputStream) { FontPlan = fontPlan };
-            TitleRenderer = new SvgTitleRenderer(outputStream);
-            UseReferenceRenderer = new SvgUseReferenceRenderer(outputStream);
+            idPrefix = idPrefix ?? "";
+            LineRenderer = new SvgLineRenderer(outputStream) { IdPrefix = idPrefix };
+            RectangleRenderer = new SvgRectRenderer(outputStream) { IdPrefix = idPrefix };
+            EllipseRenderer = new SvgEllipseRenderer(outputStream) { IdPrefix = idPrefix };
+            PathRenderer = new SvgPathRenderer(outputStream) { IdPrefix = idPrefix };
+            ParagraphRenderer = new SvgParagraphRenderer(this, outputStream) { FontPlan = fontPlan, IdPrefix = idPrefix };
+            GroupRenderer = new SvgGroupRenderer(this, outputStream) { FontPlan = fontPlan, IdPrefix = idPrefix };
+            TextRunRenderer = new SvgTextRunRenderer(outputStream) { FontPlan = fontPlan, IdPrefix = idPrefix };
+            TitleRenderer = new SvgTitleRenderer(outputStream) { IdPrefix = idPrefix };
+            UseReferenceRenderer = new SvgUseReferenceRenderer(outputStream) { IdPrefix = idPrefix };
 
             // ImageRenderer = new SvgImageRenderer(outputStream);
         }

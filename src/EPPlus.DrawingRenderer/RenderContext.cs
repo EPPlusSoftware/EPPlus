@@ -32,13 +32,14 @@ namespace EPPlus.DrawingRenderer
         /// <summary>
         /// Creates a view of the root context for another render target. Shares the root's font engine.
         /// </summary>
-        private RenderContext(RenderContext root, FontRenderTarget target, bool substituteWebFonts)
+        private RenderContext(RenderContext root, FontRenderTarget target, bool substituteWebFonts, FontResolutionMode resolutionMode)
         {
             if (root == null)
                 throw new ArgumentNullException("root");
             _root = root;
             Target = target;
             SubstituteWebFonts = substituteWebFonts;
+            ResolutionMode = resolutionMode;
         }
 
         /// <summary>
@@ -53,6 +54,14 @@ namespace EPPlus.DrawingRenderer
         /// embedded in the output. Substitution only ever applies to <see cref="FontRenderTarget.Web"/>.
         /// </summary>
         public bool SubstituteWebFonts { get; private set; }
+
+        /// <summary>
+        /// How a requested font is resolved to the font text is measured with, see
+        /// <see cref="FontResolutionMode"/>. <see cref="FontResolutionMode.Default"/> for documents,
+        /// <see cref="FontResolutionMode.WebEmbedded"/> or <see cref="FontResolutionMode.WebByName"/>
+        /// for svg, depending on whether the fonts are embedded.
+        /// </summary>
+        public FontResolutionMode ResolutionMode { get; private set; }
 
         /// <summary>
         /// Returns a context for the given target that shares this context's font engine and cache.
@@ -73,14 +82,29 @@ namespace EPPlus.DrawingRenderer
         /// </param>
         public RenderContext ForTarget(FontRenderTarget target, bool substituteWebFonts)
         {
-            if (target == Target && substituteWebFonts == SubstituteWebFonts)
+            return ForTarget(target, substituteWebFonts, FontResolutionMode.Default);
+        }
+
+        /// <summary>
+        /// Returns a context for the given target and resolution mode that shares this context's font
+        /// engine and cache.
+        /// </summary>
+        /// <param name="target">The output kind text is laid out for.</param>
+        /// <param name="substituteWebFonts">
+        /// Whether fonts are substituted for the web before measuring. Has no effect unless
+        /// <paramref name="target"/> is <see cref="FontRenderTarget.Web"/>.
+        /// </param>
+        /// <param name="resolutionMode">How a requested font is resolved to the font text is measured with.</param>
+        public RenderContext ForTarget(FontRenderTarget target, bool substituteWebFonts, FontResolutionMode resolutionMode)
+        {
+            if (target == Target && substituteWebFonts == SubstituteWebFonts && resolutionMode == ResolutionMode)
                 return this;
 
             var root = _root ?? this;
-            if (target == root.Target && substituteWebFonts == root.SubstituteWebFonts)
+            if (target == root.Target && substituteWebFonts == root.SubstituteWebFonts && resolutionMode == root.ResolutionMode)
                 return root;
 
-            return new RenderContext(root, target, substituteWebFonts);
+            return new RenderContext(root, target, substituteWebFonts, resolutionMode);
         }
 
         /// <summary>
@@ -134,7 +158,19 @@ namespace EPPlus.DrawingRenderer
         {
             if (font == null)
                 throw new ArgumentNullException("font");
-            return FontEngine.GetMeasurementShaper(GetFamilyForTarget(font.Family), font.SubFamily);
+            return FontEngine.GetMeasurementShaper(GetFamilyForTarget(font.Family), font.SubFamily, ResolutionMode);
+        }
+
+        /// <summary>
+        /// Gets a measurement shaper for a family that is already substituted for this context's
+        /// target, resolved with <see cref="ResolutionMode"/>. Use this for fonts that went through
+        /// <see cref="GetFamilyForTarget"/> before, such as the fonts of render items.
+        /// </summary>
+        public ITextShaper GetMeasurementShaperForFamily(string family, FontSubFamily subFamily)
+        {
+            if (family == null)
+                throw new ArgumentNullException("family");
+            return FontEngine.GetMeasurementShaper(family, subFamily, ResolutionMode);
         }
 
         public void Dispose()

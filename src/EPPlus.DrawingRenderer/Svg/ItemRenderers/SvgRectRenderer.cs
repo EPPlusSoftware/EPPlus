@@ -34,22 +34,22 @@ namespace EPPlus.DrawingRenderer.Svg
             if (Suffix == "%")
             {
                 OutputStream.AppendFormat("<rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\" ",
-                item.Left.ToString(CultureInfo.InvariantCulture) + Suffix,
-                item.Top.ToString(CultureInfo.InvariantCulture) + Suffix,
-                item.Width.ToString(CultureInfo.InvariantCulture) + Suffix,
-                item.Height.ToString(CultureInfo.InvariantCulture) + Suffix);
+                SvgNumberFormat.ToSvgNumber(item.Left) + Suffix,
+                SvgNumberFormat.ToSvgNumber(item.Top) + Suffix,
+                SvgNumberFormat.ToSvgNumber(item.Width) + Suffix,
+                SvgNumberFormat.ToSvgNumber(item.Height) + Suffix);
             }
             else
             {
                 OutputStream.AppendFormat("<rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\" ",
-                item.Left.PointToPixelString(),
-                item.Top.PointToPixelString(),
-                item.Width.PointToPixelString(),
-                item.Height.PointToPixelString());
+                item.Left.ToSvgPixels(),
+                item.Top.ToSvgPixels(),
+                item.Width.ToSvgPixels(),
+                item.Height.ToSvgPixels());
             }
             if(item.RoundedCornerRadius>0)
             { 
-                OutputStream.AppendFormat("rx=\"{0}\" ry=\"{1}\" ", item.RoundedCornerRadius.PointToPixelString(), item.RoundedCornerRadius.PointToPixelString());
+                OutputStream.AppendFormat("rx=\"{0}\" ry=\"{1}\" ", item.RoundedCornerRadius.ToSvgPixels(), item.RoundedCornerRadius.ToSvgPixels());
             }
             RenderBase(item);
             OutputStream.AppendFormat("/>");
@@ -69,19 +69,19 @@ namespace EPPlus.DrawingRenderer.Svg
             var dx = shadow.Distance * Math.Cos(angle);
             var dy = shadow.Distance * Math.Sin(angle);
             var ci = CultureInfo.InvariantCulture;
-            var transform = $"translate({(ax + dx).PointToPixelString()} {(ay + dy).PointToPixelString()}) " +
+            var transform = $"translate({(ax + dx).ToSvgPixels()} {(ay + dy).ToSvgPixels()}) " +
                             $"scale({shadow.ScaleX.ToString(ci)} {shadow.ScaleY.ToString(ci)}) " +
                             $"skewX({shadow.SkewX.ToString(ci)}) skewY({shadow.SkewY.ToString(ci)}) " +
-                            $"translate({(-ax).PointToPixelString()} {(-ay).PointToPixelString()})";
+                            $"translate({(-ax).ToSvgPixels()} {(-ay).ToSvgPixels()})";
             OutputStream.Append($"<g filter=\"url(#{shadow.BlurFilterName})\">");
             OutputStream.AppendFormat("<rect x=\"{0}\" y=\"{1}\" width=\"{2}\" height=\"{3}\" ",
-                item.Left.PointToPixelString(),
-                item.Top.PointToPixelString(),
-                item.Width.PointToPixelString(),
-                item.Height.PointToPixelString());
+                item.Left.ToSvgPixels(),
+                item.Top.ToSvgPixels(),
+                item.Width.ToSvgPixels(),
+                item.Height.ToSvgPixels());
             if (item.RoundedCornerRadius > 0)
             {
-                OutputStream.AppendFormat("rx=\"{0}\" ry=\"{1}\" ", item.RoundedCornerRadius.PointToPixelString(), item.RoundedCornerRadius.PointToPixelString());
+                OutputStream.AppendFormat("rx=\"{0}\" ry=\"{1}\" ", item.RoundedCornerRadius.ToSvgPixels(), item.RoundedCornerRadius.ToSvgPixels());
             }
             OutputStream.Append($"fill=\"{color}\" fill-opacity=\"{opacity.ToString("0.##", ci)}\" transform=\"{transform}\"/></g>");
         }
@@ -91,10 +91,19 @@ namespace EPPlus.DrawingRenderer.Svg
         public SvgUseReferenceRenderer(StringBuilder outputStream) : base(outputStream)
         {
         }
+
+        /// <summary>
+        /// A reference to an element in the same svg (#id) gets the id prefix the element was written with.
+        /// </summary>
+        private string GetPrefixedHref(string href)
+        {
+            if (string.IsNullOrEmpty(href) || href[0] != '#') return href;
+            return "#" + IdPrefix + href.Substring(1);
+        }
         internal string Suffix = "px";
         public override void Render(UseReferenceRenderItem item)
         {
-            string renderStr = $"<use x=\"{item.X.PointToPixelString()}\" y=\"{item.Y.PointToPixelString()}\" href=\"{item.Href}\"/>";
+            string renderStr = $"<use x=\"{item.X.ToSvgPixels()}\" y=\"{item.Y.ToSvgPixels()}\" href=\"{GetPrefixedHref(item.Href)}\"/>";
             OutputStream.Append(renderStr);
         }
     }

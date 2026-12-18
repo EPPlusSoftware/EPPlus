@@ -248,12 +248,12 @@ namespace OfficeOpenXml.Table
 
         internal void UpdateColName(string oldName, string newName)
         {
-            if(oldName.Equals(newName, StringComparison.InvariantCulture)) return;
+            if (oldName.Equals(newName, StringComparison.Ordinal)) return;
 
-            if(_colNames.ContainsKey(oldName))
+            if (_colNames.ContainsKey(oldName))
             {
                 var columnIndex = _colNames[oldName];
-                if (_colNames.ContainsKey(newName))
+                if (_colNames.TryGetValue(newName, out var existingIndex) && existingIndex != columnIndex)
                 {
                     throw new ArgumentException($"Table '{Table.Name}' cannot add column name '{newName}' at column{columnIndex}. " +
                         $"Name already exists at column{_colNames[newName]}. Column names must be unique.");

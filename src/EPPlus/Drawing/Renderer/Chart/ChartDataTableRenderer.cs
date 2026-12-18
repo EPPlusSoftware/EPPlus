@@ -16,6 +16,7 @@ using EPPlus.DrawingRenderer.RenderItems.SvgItem;
 using EPPlus.DrawingRenderer.ShapeDefinitions;
 using EPPlus.Export.ImageRenderer.Svg.Chart.Util;
 using EPPlus.Fonts.OpenType.Integration;
+using EPPlus.Fonts.OpenType.TextShaping;
 using EPPlus.Graphics;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
@@ -29,9 +30,11 @@ using OfficeOpenXml.FormulaParsing.Excel.Functions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.Interfaces.Drawing.Text;
+using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.LoadFunctions;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Style.XmlAccess;
+using OfficeOpenXml.Utils.EnumUtils;
 using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
@@ -70,12 +73,34 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
         public bool IsHeaderBottomAxis { get; }
 
+        /// <summary>
+        /// The distance in points from the left edge of the chart to the data table.
+        /// </summary>
+        internal const double ChartLeftOffset = 16.875;
+        /// <summary>
+        /// The distance in points from the data table to the bottom edge of the chart.
+        /// </summary>
+        internal const double ChartBottomOffset = 5.1;
+        const double LineKeyLength = 19.2;
+        const double KeyTextMargin = 2.1;
+        const double NoKeyTextLeft = 1.95;
+        const double HeaderRowPadding = 2.95;
+        const double RowPadding = 3.45;
+        //Horizontal space inside a cell that text is not drawn in.
+        const double CellPadding = 1.5;
+
         double _dataTableWidth, _columnsWidth;
+        double _keyLength;
+        //The font of the data table, substituted for the render target as the text is drawn.
+        ITextShaper _fontShaper;
+        float _fontSize;
+        List<double> _rowTops = new List<double>();
         internal ChartDataTableRenderer(ChartRenderer svgChart) : base(svgChart)
         {
             _dataTable = svgChart.Chart.PlotArea.DataTable;
             Rectangle = new RectRenderItem(svgChart.Plotarea.Rectangle);
-            LeftMargin = RightMargin = 3;   
+            LeftMargin = 3.15;
+            RightMargin = 2.85;
             TopMargin = BottomMargin = 3;
             MeasurementFont mf;
             if(_dataTable.HasFont)
@@ -86,6 +111,10 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             {
                 mf = Chart.Font.GetMeasureFont(DefaultFonts2007Style.DataTable);
             }
+            mf.FontFamily = svgChart.Chart.GetRenderTheme().ResolveFontName(mf.FontFamily);
+            var subFamily = (mf.Style & MeasurementFontStyles.Bold) == MeasurementFontStyles.Bold ? FontSubFamily.Bold : default(FontSubFamily);
+            _fontShaper = RenderContext.GetMeasurementShaperForFamily(RenderContext.GetFamilyForTarget(mf.FontFamily), subFamily);
+            _fontSize = mf.Size;
 
             var ba = svgChart.HorizontalAxis?.Axis.ActualAxisPosition == eAxisPosition.Bottom ? svgChart.HorizontalAxis : svgChart.SecondHorizontalAxis;
             if(ba==null || svgChart.Chart.IsTypeBar())
@@ -168,6 +197,10 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                         tb.ImportParagraph(paragraph, 0, s);
                     }
                 }
+                foreach (var p in tb.Paragraphs)
+                {
+                    p.HorizontalAlignment = EPPlus.Export.ImageRenderer.RenderItems.Shared.TextAlignment.Center;
+                }
                 headers.Add(tb);
                 if (entryWidth < tb.Width)
                 {
@@ -189,9 +222,9 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             }
             //Create the source data for the data table from the series.
             DrawingLegendSerie pSls = null;
-            int index = 0;
             int seriesIndex=0;
-            var maxIconLength = LegendIconRenderer.GetIconLength(Chart, entryHeight, false);
+            var maxIconLength = Chart.IsTypeLine() ? LineKeyLength : LegendIconRenderer.GetIconLength(Chart, entryHeight, false);
+            _keyLength = maxIconLength;
             foreach (var ct in svgChart.Chart.PlotArea.ChartTypes)
             {
                 var isBar = ct.IsTypeBar();
@@ -201,7 +234,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     var sls = new DrawingLegendSerie();
                     if (ct.IsTypeLine())
                     {
-                        LegendIconRenderer.SetLineLegend(ChartRenderer, this, ct, seriesIndex + serie.Index, pSls, serie, sls, entryWidth, entryHeight, maxIconLength);
+                        LegendIconRenderer.SetLineLegend(ChartRenderer, this, ct, seriesIndex + serie.Index, pSls, serie, sls, entryWidth, entryHeight, maxIconLength, LineKeyLength);
                         SeriesIcon.Add(sls);
                     }
                     else if (ct.IsTypeColumn() || ct.IsTypeBar())
@@ -211,15 +244,24 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                     }
                     else if (ct.IsTypePie())
                     {
-                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, seriesIndex + serie.Index, pSls, serie, sls, entryWidth, entryHeight, maxIconLength);
+                        string defaultTxtFillColor = "";
+                        if (ShapeDefaultFont == null || ShapeDefaultFont.FontColor.IsEmpty)
+                        {
+                            defaultTxtFillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                        }
+                        else
+                        {
+                            defaultTxtFillColor = "#" + ShapeDefaultFont.FontColor.ToColorString();
+                        }
+                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, seriesIndex + serie.Index, pSls, serie, sls, entryWidth, entryHeight, maxIconLength, defaultTxtFillColor);
                     }
-                    if(_dataTable.ShowKeys == false)
+                    if (sls.Textbox != null && SeriesIcon.Contains(sls))
                     {
-                        sls.Textbox.Left = sls.SeriesIcon.Left;
+                        sls.Textbox.Left = GetNameLeft();
                     }
                     if (_columnsWidth == 0)
                     {
-                        _columnsWidth = (_dataTableWidth - (GetLegendColWidth() + ChartRenderer.ChartArea.LeftMargin + ChartRenderer.ChartArea.RightMargin)) / headers.Count;
+                        _columnsWidth = (_dataTableWidth - (GetFirstColumnWidth() + ChartRenderer.ChartArea.LeftMargin + ChartRenderer.ChartArea.RightMargin)) / headers.Count;
                     }
                     
                     //Series values use the format of their value axis (source-linked: the series' cell format), not the category format.
@@ -229,16 +271,54 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
                 seriesIndex+=ct.Series.Count;
             }
+            //Fit the values and wrap the headers to the expected column width first, so the row heights include wrapped headers.
+            FitCellsToColumnWidth(GetEstimatedColumnWidth(svgChart, headers.Count));
             SetColumnWidth(entryWidth);
+        }
+
+        private double GetEstimatedColumnWidth(ChartRenderer svgChart, int columns)
+        {
+            if (columns == 0) return 0;
+            var right = svgChart.ChartArea.Rectangle.Width - svgChart.Plotarea.RightMargin;
+            if (svgChart.Legend != null && svgChart.Chart.Legend.Position == eLegendPosition.Right && svgChart.Chart.Legend.Overlay == false)
+            {
+                right -= svgChart.Legend.Rectangle.Width + svgChart.Legend.RightMargin;
+            }
+            return Math.Max(0, (right - ChartLeftOffset - GetFirstColumnWidth()) / columns);
+        }
+
+        /// <summary>
+        /// Fits the cells to the column width the plot area gives and lays out the rows again,
+        /// so the row heights include headers that wrap at that width.
+        /// </summary>
+        internal void FitToPlotAreaWidth(double plotAreaWidth)
+        {
+            if (DataTableRenderItems.Count == 0 || DataTableRenderItems[0].Count == 0) return;
+            _columnsWidth = plotAreaWidth / DataTableRenderItems[0].Count;
+            FitCellsToColumnWidth(_columnsWidth);
+            SetColumnWidth(0);
+        }
+
+        private void FitCellsToColumnWidth(double columnWidth)
+        {
+            foreach (var row in DataTableRenderItems)
+            {
+                foreach (var cell in row)
+                {
+                    cell.ChangeMaxWidth(Math.Max(0, columnWidth - CellPadding));
+                }
+            }
         }
 
 
         private void SetColumnWidth(double entryWidth)
         {
-            var height = GetLegendColHeight(1);
+            var rowTop = GetRowHeight(0);
             var r = 1;
             foreach (var lc in SeriesIcon)
             {
+                //The content is centered vertically in the row.
+                var height = rowTop + (GetRowHeight(r) - GetLegendColHeight(r)) / 2;
                 if (_dataTable.ShowKeys)
                 {
                     if(lc.SeriesIcon.Top > lc.Textbox.Top)
@@ -272,37 +352,52 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 {
                     lc.Textbox.Top = height;
                 }
-                height += GetLegendColHeight(r++);
+                rowTop += GetRowHeight(r++);
             }
 
             double y = 0;
             r = 0;
-            var lcw = GetLegendColWidth();
+            var lcw = GetFirstColumnWidth();
+            _rowTops.Clear();
             foreach (var row in DataTableRenderItems)
             {
-                var x = lcw + LeftMargin;
+                _rowTops.Add(y);
+                var rowHeight = GetRowHeight(r);
+                var x = lcw;
                 foreach (var cell in row)
                 {
-                    cell.Left += x + (_columnsWidth / 2)-(cell.Width / 2);
-                    cell.Top += y;
+                    cell.Left = x + (_columnsWidth / 2)-(cell.Width / 2);
+                    //Each cell is centered vertically, so a single line header is centered in a row with wrapped headers.
+                    cell.Top = y + (rowHeight - cell.Height) / 2;
                     x += _columnsWidth;
                 }
-                y += GetLegendColHeight(r++);
-           }
+                y += rowHeight;
+                r++;
+            }
             Rectangle.Height = y;
             Rectangle.Width = lcw + _columnsWidth * DataTableRenderItems[0].Count;
         }
 
-        const float MarginIconText = 1.5f;
-        internal double GetLegendColWidth()
+        private double GetNameLeft()
+        {
+            return _dataTable.ShowKeys ? LeftMargin + _keyLength + KeyTextMargin : NoKeyTextLeft;
+        }
+
+        /// <summary>
+        /// The width of the first column, with the keys and the series names.
+        /// </summary>
+        internal double GetFirstColumnWidth()
         {
             if (SeriesIcon.Count == 0) return 0;
-            var w = SeriesIcon.Max(x=>x.Textbox.Width);
-            if(_dataTable.ShowKeys)
-            {
-                return w + SeriesIcon.Max(x=>x.SeriesIcon?.Width??0) + MarginIconText;
-            }
-            return w;
+            var w = SeriesIcon.Max(x => x.Textbox.Width);
+            return GetNameLeft() + w + RightMargin;
+        }
+
+        private double GetRowHeight(int row)
+        {
+            var padding = row == 0 ? HeaderRowPadding : RowPadding;
+            var minHeight = _fontShaper.GetLineHeightInPoints(_fontSize) + padding;
+            return Math.Max(minHeight, GetLegendColHeight(row) + padding);
         }
         private double GetLegendColHeight(int row)
         {
@@ -463,7 +558,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
         public override void AppendRenderItems(List<Transform> renderItems)
         {
-            var lcw = LeftMargin + GetLegendColWidth() + RightMargin;
+            var lcw = GetFirstColumnWidth();
 
             var group = new GroupRenderItem(ChartRenderer.Bounds);
             group.Name = "DataTable";
@@ -512,23 +607,33 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var paw = ChartRenderer.Plotarea.Rectangle.Width;
             Rectangle.Width = lcw + paw;
             _columnsWidth = paw / DataTableRenderItems[0].Count;
-            foreach (var row in DataTableRenderItems)
+            for (var r = 0; r < DataTableRenderItems.Count; r++)
             {
                 var ix = 0;
-                foreach (var cell in row)
+                foreach (var cell in DataTableRenderItems[r])
                 {
-                    cell.ChangeMaxWidth(_columnsWidth);
+                    cell.ChangeMaxWidth(Math.Max(0, _columnsWidth - CellPadding));
                     cell.Left = lcw + ix * _columnsWidth + ((_columnsWidth - cell.Width) / 2);
+                    //The text may wrap differently at the final width, so center the cell vertically again.
+                    if (r < _rowTops.Count)
+                    {
+                        cell.Top = _rowTops[r] + (GetRowBottom(r) - _rowTops[r] - cell.Height) / 2;
+                    }
                     ix++;
                 }
             }
         }
 
+        private double GetRowBottom(int row)
+        {
+            return row + 1 < _rowTops.Count ? _rowTops[row + 1] : Rectangle.Height;
+        }
+
         private void CreateVerticalBorderRenderItem(GroupRenderItem group)
         {
             var path = new PathRenderItem(group);
-            var lcw = LeftMargin+GetLegendColWidth()+RightMargin;
-            var bottom = DataTableRenderItems[DataTableRenderItems.Count - 1][0].Bottom;
+            var lcw = GetFirstColumnWidth();
+            var bottom = Rectangle.Height;
             for (int c=1;c < DataTableRenderItems[0].Count; c++)
             {
                 var left = lcw + c*_columnsWidth;
@@ -542,11 +647,11 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
         private PathRenderItem CreateHorizontalBorderRenderItem(GroupRenderItem group)
         {
             var path = new PathRenderItem(group);
-            var lcw = GetLegendColWidth() + LeftMargin + RightMargin;
+            var lcw = GetFirstColumnWidth();
             var right = lcw + _columnsWidth * DataTableRenderItems[0].Count;
-            for (var r = 1; r < DataTableRenderItems.Count;r++)
+            for (var r = 1; r < _rowTops.Count; r++)
             {
-                var top = DataTableRenderItems[r][0].Top;
+                var top = _rowTops[r];
                 path.Commands.Add(new PathCommand(PathCommandType.Move, 0, top, right, top));
             }
             path.Style.FillOpacity = 100;
@@ -559,13 +664,13 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
         {
             var path = new PathRenderItem(group);
 
-            var bl = DataTableRenderItems[DataTableRenderItems.Count - 1][0];
-            var fc = DataTableRenderItems[1][0];
-            var lcw = GetLegendColWidth() + LeftMargin + RightMargin;
+            var bottom = Rectangle.Height;
+            var firstRowTop = _rowTops.Count > 1 ? _rowTops[1] : bottom;
+            var lcw = GetFirstColumnWidth();
             var right = lcw + _columnsWidth * DataTableRenderItems[0].Count;
-            path.Commands.Add(new PathCommand(PathCommandType.Move, lcw, 0, right, 0, right, bl.Bottom, lcw, bl.Bottom));
+            path.Commands.Add(new PathCommand(PathCommandType.Move, lcw, 0, right, 0, right, bottom, lcw, bottom));
             path.Commands.Add(new PathCommand(PathCommandType.End));
-            path.Commands.Add(new PathCommand(PathCommandType.Move, 0, fc.Top, right, fc.Top, right, bl.Bottom, 0, bl.Bottom));
+            path.Commands.Add(new PathCommand(PathCommandType.Move, 0, firstRowTop, right, firstRowTop, right, bottom, 0, bottom));
             path.Commands.Add(new PathCommand(PathCommandType.End));
             path.Style.FillOpacity = 100;
             path.Style.FillColor = "none";            

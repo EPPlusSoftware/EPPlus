@@ -325,5 +325,30 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
                 Assert.AreEqual(39.29, ws.Cells["A1"].Value);
             }
         }
+
+        [TestMethod]
+        public void RoundUpAndRoundDownShouldHandleVerySmallAndLargeNumbers()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "ROUNDUP(1E-300,0)";
+                sheet.Cells["A2"].Formula = "ROUNDDOWN(1E-300,0)";
+                sheet.Cells["A3"].Formula = "TRUNC(1E+20,0)";
+                sheet.Cells["A4"].Formula = "ROUNDDOWN(-1E+20,-2)";
+                sheet.Cells["A5"].Formula = "ROUNDUP(1E+30,0)";
+                sheet.Cells["A6"].Formula = "ROUNDUP(-3.14159,1)";
+                sheet.Cells["A7"].Formula = "ROUNDDOWN(3.14159,3)";
+                sheet.Calculate();
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(0d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(1E+20, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(-1E+20, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(1E+30, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+                Assert.AreEqual(-3.2, System.Convert.ToDouble(sheet.Cells["A6"].Value), 1E-12);
+                Assert.AreEqual(3.141, System.Convert.ToDouble(sheet.Cells["A7"].Value), 1E-12);
+            }
+        }
     }
 }

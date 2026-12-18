@@ -14,13 +14,16 @@ using System.Threading.Tasks;
 
 namespace OfficeOpenXml.Export.HtmlExport.Translators
 {
+    /// <summary>
+    /// The css properties of a chart or shape exported as svg: position and size.
+    /// Borders, fills and effects are part of the svg, so no border is added in css.
+    /// </summary>
     internal class CssDrawingPropertiesTranslator : TranslatorBase
     {
 
         double _width;
         double _height;
         BoundingBox _bounds;
-        ExcelDrawingBorder _border;
         HtmlSvgDrawing _drawing;
         internal CssDrawingPropertiesTranslator(HtmlSvgDrawing d)
         {
@@ -28,13 +31,12 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
             _height = d.Drawing.GetPixelHeight();
             _bounds = d.Drawing.GetBoundingBox();
             _drawing = d;
-            if (d.Drawing is ExcelChart)
+            var overflow = d.Overflow;
+            if (overflow != null && overflow.IsEmpty == false)
             {
-                _border = d.Drawing.As.Chart.Chart.Border;
-            }
-            else if(d.Drawing is ExcelShapeBase)
-            {
-                _border = d.Drawing.As.Shape.Border;
+                //The svg is larger than the drawing where its content reaches outside it, see HtmlSvgDrawing.Overflow.
+                _width = HtmlDrawingSvg.GetExpandedSize(_bounds.Width, overflow.Left + overflow.Right);
+                _height = HtmlDrawingSvg.GetExpandedSize(_bounds.Height, overflow.Top + overflow.Bottom);
             }
         }
 
@@ -74,41 +76,9 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
                 }
             }
 
-            if (_border.LineStyle != null && context.Drawings.PictureCssExclude.Border == false)
-            {
-                var border = GetDrawingBorder();
-                AddDeclaration("border", border);
-            }
 
             return declarations;
         }
 
-        private string GetDrawingBorder()
-        {
-            Color color = _border.Fill.Color;
-            if (color.IsEmpty) return "";
-            string lineStyle = $"{_border.Width}px";
-
-            switch (_border.LineStyle.Value)
-            {
-                case eLineStyle.Solid:
-                    lineStyle += " solid";
-                    break;
-                case eLineStyle.Dash:
-                case eLineStyle.LongDashDot:
-                case eLineStyle.LongDashDotDot:
-                case eLineStyle.SystemDash:
-                case eLineStyle.SystemDashDot:
-                case eLineStyle.SystemDashDotDot:
-                    lineStyle += $" dashed";
-                    break;
-                case eLineStyle.Dot:
-                    lineStyle += $" dot";
-                    break;
-            }
-
-            lineStyle += " #" + color.ToArgb().ToString("x8").Substring(2);
-            return lineStyle;
-        }
     }
 }

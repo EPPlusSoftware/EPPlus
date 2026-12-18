@@ -124,7 +124,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance.Implementations
 
             dNpv1 = OptPV2(ref ValueArray, dRate1);
 
-            for (lIndex = 0; lIndex <= 39; lIndex++)
+            for (lIndex = 0; lIndex <= 99; lIndex++)
             {
                 if (dNpv1 == dNPv0)
                 {
@@ -168,7 +168,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance.Implementations
                 dRate0 = dRate1;
                 dRate1 = dTemp;
             }
-            return new FinanceCalcResult<double>(eErrorType.Value);
+            return new FinanceCalcResult<double>(eErrorType.Num);
         }
     }
 }

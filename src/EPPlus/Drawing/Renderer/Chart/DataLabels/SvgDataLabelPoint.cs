@@ -25,8 +25,10 @@ using OfficeOpenXml.Utils.String;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
+using static OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions.RoundingHelper;
 
 namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 {
@@ -42,6 +44,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         List<LineRenderItem> _leaderLines = new List<LineRenderItem>();
         Coordinate _manualLayoutOffset = new Coordinate (0, 0);
         PointLines _connectionPointLines;
+
+        RectRenderItem ManualLayoutRect = null;
 
         eLabelPosition _labelPosition;
 
@@ -101,7 +105,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         {
             if(standardDatalabel.Position == eLabelPosition.BestFit && ChartRenderer.Chart.IsTypePie() == false)
             {
-                switch (ChartRenderer.Chart.ChartType)
+                switch (ChartTypeFallback.GetRenderChartType(ChartRenderer.Chart))
                 {
                     case eChartType.BarClustered:
                     case eChartType.ColumnClustered:
@@ -154,13 +158,19 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             if (_haveAdjustedForIcon == false)
             {
-                var origTxtBoxLeft = _txtBox.TextBody.Left;
-                var originalTxtBoxWidth = _txtBox.TextBody.Width;
-                _txtBox.Left += iconWidth;
-                _seriesIcon.Left -= 0.75d;
-                _contentGroup.Width += iconWidth + 0.75d;
-                LeftMargin = iconWidth - 0.75d;
-                _contentGroup.Left += LeftMargin;
+                var marginExtra = 1.5d;
+                ////var marginExtra = 1.5d;
+
+                //var origTxtBoxLeft = _txtBox.TextBody.Left;
+                //var originalTxtBoxWidth = _txtBox.TextBody.Width;
+                _txtBox.Left += iconWidth + marginExtra;
+                //_seriesIcon.Left -= marginExtra;
+                //_contentGroup.Width += iconWidth + marginExtra;
+                LeftMargin = iconWidth/2d - marginExtra;
+
+
+                //DataLabelPointContainer.Left += 4.5d;
+                //_contentGroup.Left += LeftMargin;
 
                 //var txtBoxWidth = Math.Abs(_txtBox.TextBody.GlobalLeft - _txtBox.TextBody.GlobalRight);
                 //_txtBox.TextBody.MaxWidth = _txtBox.TextBody.MaxWidth - (iconWidth + 0.75d + LeftMargin);
@@ -198,6 +208,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         internal double limitBottom { get; private set; }
 
         double localRotation = 0;
+        //Size of the label as placed: the bounding box of the rotated text box.
+        double _labelWidth;
+        double _labelHeight;
 
         string _dlblSeparator;
 
@@ -207,7 +220,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         {
             string finalString = "";
 
-            _dlblSeparator = string.IsNullOrEmpty(dataLabel.Separator) ? ", " : dataLabel.Separator;
+            _dlblSeparator = string.IsNullOrEmpty(dataLabel.Separator) ? GetDefaultSeparator(serie) : dataLabel.Separator;
 
             if (dataLabel.HasNoText)
             {
@@ -278,7 +291,10 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             }
 
             var txtBox = new DrawingTextBox(ChartRenderer.RenderContext, Chart, _contentGroup, DefaultFonts2007Style.DataLabels, maxBounds.Width, maxBounds.Height);
-            txtBox.TextBody.Style.FillColor = "#" + ChartRenderer.GetDefaultFontColor().Value.ToColorString();
+
+            txtBox.TextBody.Style.SetDrawingPropertiesFill(Chart.GetRenderTheme(), dataLabel.TextSettings.Fill, Chart.StyleManager.Style?.DataLabel.FontReference.Color, UserSpaceSettings.ObjectBoundingBox, ChartRenderer.GetDefaultFontColor());
+
+            //txtBox.TextBody.Style.FillColor = "#" + ChartRenderer.GetDefaultFontColor().Value.ToColorString();
             //txtBox.Left += _contentGroup.Left;
             //txtBox.Top += _contentGroup.Top;
             txtBox.ImportTextBodyAndParagraphs(dataLabel.TextBody, false);
@@ -292,7 +308,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     //Default font size for an item within a drawing is 10pt if unspecified
                     var rtItem = new RichTextFormatSimple(finalString, "Aptos Narrow", 10f);
-                    rtItem.FontColor = Color.Black;
+                    TypeConverter converter = TypeDescriptor.GetConverter(typeof(Color));
+                    rtItem.FontColor = (Color)converter.ConvertFromString(txtBox.TextBody.Style.FillColor);
+                    //rtItem.FontColor = Color.Black;
                     txtBox.TextBody.AddParagraph(rtItem);
                     txtBox.TextBody.Paragraphs[0].HorizontalAlignment = TextAlignment.Center;
                 }
@@ -323,7 +341,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
             if(dataLabel.TextBody.Rotation != null)
             {
-                localRotation = dataLabel.TextBody.Rotation.Value;
+                localRotation = NormalizeRotation(dataLabel.TextBody.Rotation.Value);
             }
 
             txtBox.TextBody.RecalculateParagraphs();
@@ -340,13 +358,20 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             //txtBox.Left += txtBox.LeftMargin;
             //txtBox.Top += txtBox.TopMargin;
 
-            //Center the textbox at the origin point
-            _contentGroup.Left -= txtBox.Rectangle.Width / 2;
-            _contentGroup.Top -= txtBox.Rectangle.Height / 2;
+            //Center the label on the origin point. A rotated label is positioned by the bounding box of the rotated text box.
+            var boxWidth = txtBox.Rectangle.Width;
+            var boxHeight = txtBox.Rectangle.Height;
+            GetRotatedSize(boxWidth, boxHeight, localRotation, out _labelWidth, out _labelHeight);
+            _contentGroup.Left -= _labelWidth / 2;
+            _contentGroup.Top -= _labelHeight / 2;
 
             //Set initial width and height to content
-            _contentGroup.Width = txtBox.Rectangle.Width;
-            _contentGroup.Height = txtBox.Rectangle.Height;
+            _contentGroup.Width = _labelWidth;
+            _contentGroup.Height = _labelHeight;
+
+            //Centre the unrotated text box in the rotated bounding box.
+            txtBox.Left += (_labelWidth - boxWidth) / 2;
+            txtBox.Top += (_labelHeight - boxHeight) / 2;
 
             _txtBox = txtBox;
             _txtBox.Rectangle.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, dataLabel.Fill, null, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
@@ -378,6 +403,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     _hasManualLayout = true;
                     var rect = GetRectFromManualLayout(ChartRenderer, individualLabel.Layout);
+
+                    ManualLayoutRect = rect;
 
                     _contentGroup.Left += rect.Left;
                     _contentGroup.Top += rect.Top;
@@ -429,6 +456,42 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             return smallestIndex;
         }
 
+        /// <summary>
+        /// The separator used between the parts of a label when the data label has none.
+        /// Excel puts each part on a line of its own in pie and doughnut charts, and separates them with a comma otherwise.
+        /// </summary>
+        private static string GetDefaultSeparator(ExcelChartStandardSerie serie)
+        {
+            var chart = serie?._chart;
+            return chart != null && chart.IsTypePieDoughnut() ? "\n" : ", ";
+        }
+        /// <summary>
+        /// Normalizes a rotation in degrees to the range -180 to 180, for example -1000° to 80°.
+        /// </summary>
+        private static double NormalizeRotation(double rotation)
+        {
+            var r = rotation % 360D;
+            if (r > 180D) r -= 360D;
+            else if (r <= -180D) r += 360D;
+            return r;
+        }
+        /// <summary>
+        /// The size of the bounding box of a rectangle rotated around its centre.
+        /// </summary>
+        private static void GetRotatedSize(double width, double height, double rotation, out double rotatedWidth, out double rotatedHeight)
+        {
+            if (rotation == 0)
+            {
+                rotatedWidth = width;
+                rotatedHeight = height;
+                return;
+            }
+            var rad = rotation * Math.PI / 180D;
+            var sin = Math.Abs(Math.Sin(rad));
+            var cos = Math.Abs(Math.Cos(rad));
+            rotatedWidth = width * cos + height * sin;
+            rotatedHeight = width * sin + height * cos;
+        }
         private void SetPositionBasic(BoundingBox point, eLabelPosition basicPosition)
         {
             switch (basicPosition)
@@ -438,17 +501,17 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 //    Bounds.Top = dataLabelCenter.Y;
                 //    break;
                 case eLabelPosition.Left:
-                    _contentGroup.Left -= (_txtBox.Width/2) + (point.Width / 2d) - LeftMargin;
+                    _contentGroup.Left -= (_labelWidth / 2d) + (point.Width / 2d) - LeftMargin;
                     break;
                 case eLabelPosition.Right:
                 case eLabelPosition.BestFit:
-                    _contentGroup.Left += (_txtBox.Width / 2d) + point.Width + LeftMargin;
+                    _contentGroup.Left += (_labelWidth / 2d) + point.Width + LeftMargin;
                     break;
                 case eLabelPosition.Top:
-                    _contentGroup.Top -= (point.Height + _txtBox.Height) / 2d;
+                    _contentGroup.Top -= (point.Height + _labelHeight) / 2d;
                     break;
                 case eLabelPosition.Bottom:
-                    _contentGroup.Top += (point.Height + _txtBox.Height) / 2d;
+                    _contentGroup.Top += (point.Height + _labelHeight) / 2d;
                     break;
                 default:
                     throw new InvalidOperationException($"The datalabel position entered in SetPositionBasic: '{basicPosition}' is not a basic position");
@@ -630,7 +693,6 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                         extraLine.Style.BorderWidth = 0.5;
 
                         _leaderLines.Add(extraLine);
-
                         
                         _seriesIcon?.Left += -xOffset + LeftMargin;
                         _txtBox.Left += -xOffset + LeftMargin;
@@ -727,6 +789,27 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     //bool CanFitWidth = _txtBox.Width < Math.Abs(endToBaseVector.X);
                     //bool CanFitHeight = _txtBox.Height < Math.Abs(endToBaseVector.Y);
 
+                    var sizeFactor = endToBaseVector.Length / maxBoundsPieSlice.Circle.Radius;
+
+                    if (localRotation != 0)
+                    {
+                        //A rotated label is fitted and positioned by the bounding box of the rotated text.
+                        //It is not wrapped, as wrapping does not reduce the rotated size.
+                        GetRotatedSize(_txtBox.TextBody.Width, _txtBox.TextBody.Height, localRotation, out var rotatedBodyWidth, out var rotatedBodyHeight);
+                        var rotatedRes = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, rotatedBodyWidth, rotatedBodyHeight, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
+                        if (rotatedRes.Fits)
+                        {
+                            _contentGroup.Left = -_contentGroup.Parent.Position.X + rotatedRes.CenterX - _labelWidth / 2;
+                            _contentGroup.Top = -_contentGroup.Parent.Position.Y + rotatedRes.CenterY - _labelHeight / 2;
+                        }
+                        else
+                        {
+                            //Set outside end
+                            SetInOut(endToBaseVector, endPoint.LocalPosition, true);
+                        }
+                        break;
+                    }
+
                     double txtBodyWidth = _txtBox.TextBody.Width;
 
                     var res = FitterSimple.FindBestFit(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, txtBodyWidth, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y);
@@ -735,6 +818,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                     double maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit);
 
+                    maxW *= sizeFactor;
+                    
                     if (!res.Fits)
                     {
                         if (maxW > 0)
@@ -757,11 +842,15 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                             var maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit2);
 
+                            maxH *= sizeFactor;
 
                             if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
                             {
                                 //try another iteration
                                 maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit3);
+
+                                maxW *= sizeFactor;
+
                                 //Excel fix
                                 maxW += 2d;
 
@@ -771,6 +860,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                 _txtBox.TextBody.RecalculateParagraphs();
 
                                 maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit4);
+
+                                maxH *= sizeFactor;
 
                                 netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
                             }
@@ -793,6 +884,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                 {
                                     maxW = maxW - (_seriesIcon.Width + 0.75d + LeftMargin + _txtBox.RightMargin);
 
+                                    maxW *= sizeFactor;
+
                                     _txtBox.TextBody.MaxWidth = maxW;
                                     //Setting horizontalAlignment forces recalc of wrap
                                     _txtBox.TextBody.Paragraphs.ForEach(x => x.HorizontalAlignment = x.HorizontalAlignment);
@@ -801,10 +894,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
                                     maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit5);
 
+                                    maxH *= sizeFactor;
+
+
                                     if (_txtBox.TextBody.Width > maxW || _txtBox.TextBody.Height > maxH)
                                     {
                                         //try another iteration
                                         maxW = FitterSimple.FindMaxWidth(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Height, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit6);
+                                        maxW *= sizeFactor;
 
                                         _txtBox.TextBody.MaxWidth = maxW;
                                         //Setting horizontalAlignment forces recalc of wrap
@@ -812,6 +909,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                                         _txtBox.TextBody.RecalculateParagraphs();
 
                                         maxH = FitterSimple.FindMaxHeight(maxBoundsPieSlice.Circle.Radius, startDegrees, endDegrees, _txtBox.TextBody.Width, maxBoundsPieSlice.Circle.Position.X, maxBoundsPieSlice.Circle.Position.Y, out var wrapFit7);
+                                        maxH *= sizeFactor;
 
                                         netChangeTextBoxHeight = _txtBox.TextBody.Height - originalTxtBoxHeight;
                                     }
@@ -839,18 +937,26 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
 
                         ////TODO: make input parameter in pie chart
-                        //bool canFitInCenter = false;
-                        //if (canFitInCenter)
-                        //{
-                        //    _contentGroup.Left += centerPoint.LocalPosition.X;
-                        //    _contentGroup.Top += centerPoint.LocalPosition.Y;
-                        //}
-                        //else
-                        //{
-                        //    //Set inside End
-                        //    SetInOut(endToBaseVector, endPoint.LocalPosition, false);
-                        //    //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
-                        //}
+                        bool canFitInCenter = false;
+                        if (canFitInCenter)
+                        {
+                            _contentGroup.Left += centerPoint.LocalPosition.X;
+                            _contentGroup.Top += centerPoint.LocalPosition.Y;
+                        }
+                        else
+                        {
+                            //When a slice is exploded its base is not at the same point as the circle center
+                            bool isExploded = (AreEqualRounded(basePoint.Position.X, maxBoundsPieSlice.Circle.Position.X, 3) == false) && (AreEqualRounded(basePoint.Position.Y, maxBoundsPieSlice.Circle.Position.Y, 3) == false);
+                            if (isExploded)
+                            {
+                                //Scale the label inwards if it sticks out
+                                SetAdjustedTextBoxPosition(endToBaseVector, false);
+                            }
+
+                            //Set inside End
+                            //SetInOut(endToBaseVector, endPoint.LocalPosition, false);
+                            //ApplyBestFitExtraMargin(endToBaseVector, false, 5d);
+                        }
                     }
                     else
                     {
@@ -869,6 +975,12 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             AdjustLeaderLinesForManualLayout();
             AdjustPositionIfOutsideChartAndNotManualLayout();
         }
+
+        bool AreEqualRounded(double a, double b, int decimals)
+        {
+            return Math.Round(a, decimals) == Math.Round(b, decimals);
+        }
+
 
         internal void SetParentPoint(BoundingBox parentPoint)
         {
@@ -919,8 +1031,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     throw new InvalidOperationException($"The datalabel position {_labelPosition} has not been implemented yet");
             }
 
-            //AdjustLeaderLinesForManualLayout();
-            //AdjustPositionIfOutsideChartAndNotManualLayout();
+            if(ManualLayoutRect != null)
+            {
+                _contentGroup.Left += ManualLayoutRect.Left;
+                _contentGroup.Top += ManualLayoutRect.Top;
+            }
+
+            AdjustLeaderLinesForManualLayout();
+            AdjustPositionIfOutsideChartAndNotManualLayout();
         }
 
         private void AppendDebugBounds(List<Transform> renderItems)
@@ -988,6 +1106,8 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             //_txtBox.AppendRenderItems(_contentGroup.ChildObjects);
             if(localRotation != 0)
             {
+                //Rotate around the centre, so the text stays centred in the bounding box it was placed by.
+                _txtBox.CenterRotationPoint();
                 _txtBox.Rotation = localRotation;
             }
             //_txtBox._contentGroup.Parent = group;
@@ -1013,9 +1133,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 //Currently series icon always has a y1 y2 of 2
                 var iconGrp = new GroupRenderItem(_contentGroup);
                 iconGrp.Name = "iconGrp_" + DataLabelPointContainer.Name;
-                iconGrp.Left = -_seriesIcon.Left;
+                iconGrp.Left = _seriesIcon.Left;
 
-                if(_dlblSeparator != "\r\n"&& _dlblSeparator != "\n")
+                if (_dlblSeparator != "\r\n"&& _dlblSeparator != "\n")
                 {
                     iconGrp.Top = (height / 2) - 2;
                 }
@@ -1028,6 +1148,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                         var paragraph = _txtBox.TextBody.Paragraphs[0];
                         var lineCount = paragraph.Lines?.Count ?? 0;
                         var lineHeight = lineCount > 0 && paragraph.Height > 0 ? paragraph.Height / lineCount : paragraph.ParagraphLineSpacing;
+
                         if (lineHeight > 0)
                         {
                             iconGrp.Top = _txtBox.TopMargin + lineHeight / 2 - _seriesIcon.Height / 2;

@@ -489,9 +489,9 @@ namespace OfficeOpenXml.Drawing
             get
             {
                 var v = GetXmlNodeDoubleNull(_spacingPath);
-                if(v==null && _dtr != null)
+                if(v==null)
                 {
-                    return _dtr.Spacing;
+                    return _dtr?.Spacing ?? 0D;
                 }
                 else
                 {
@@ -681,13 +681,15 @@ namespace OfficeOpenXml.Drawing
 
             var rtBase = new RichTextFormatDrawing(Text, measureFont.FontFamily, measureFont.Size, isBold, isItalic);
 
-            switch (Capitalization)
+            var capitalization = Capitalization;
+            switch (capitalization)
             {
                 case eTextCapsType.All:
-                    rtBase.Text = Text.ToUpper();
+                    rtBase.Text = Text?.ToUpperInvariant();
                     break;
                 case eTextCapsType.Small:
-                    rtBase.Text = Text.ToLower();
+                    //The text keeps its case: lowercase letters are measured and drawn as reduced capitals.
+                    rtBase.SmallCaps = true;
                     break;
                 default:
                     //Leave as is
@@ -695,7 +697,7 @@ namespace OfficeOpenXml.Drawing
 
             }
 
-            rtBase.Capitalization = (int)Capitalization;
+            rtBase.Capitalization = (int)capitalization;
             rtBase.HighLightColor = HighlightColor.GetColor();
             rtBase.FontColor = Fill.Color;
             rtBase.UnderlineColor = UnderLineColor;

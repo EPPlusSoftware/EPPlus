@@ -47,7 +47,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
                 type = ArgToInt(arguments, 4, out ExcelErrorValue e5);
                 if (e5 != null) return CompileResult.GetErrorResult(e5.Type);
             }
-            var guess = 0d;
+            var guess = 0.1d;
             if (arguments.Count >= 6)
             {
                 guess = ArgToDecimal(arguments, 5, out ExcelErrorValue e6);

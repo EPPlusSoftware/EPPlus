@@ -95,14 +95,14 @@ namespace OfficeOpenXml.Drawing.Chart
         }
         const string smoothPath = "c:smooth/@val";
         /// <summary>
-        /// Smooth lines
+        /// Smooth lines.
         /// </summary>
         public bool Smooth
         {
             get
             {
-                return GetXmlNodeBool(smoothPath, false);
-            }
+                return GetXmlNodeBool(smoothPath, false, true);
+            } 
             set
             {
                 SetXmlNodeBool(smoothPath, value);

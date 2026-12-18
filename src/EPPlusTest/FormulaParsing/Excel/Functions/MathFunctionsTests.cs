@@ -130,6 +130,29 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void CombinAndPermutShouldHandleLargeAndZeroValues()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "COMBIN(1000,999)";
+                sheet.Cells["A2"].Formula = "COMBIN(5,0)";
+                sheet.Cells["A3"].Formula = "COMBIN(5,2)";
+                sheet.Cells["A4"].Formula = "PERMUT(200,2)";
+                sheet.Cells["A5"].Formula = "PERMUT(5,0)";
+                sheet.Cells["A6"].Formula = "COMBIN(2,3)";
+                sheet.Calculate();
+                Assert.AreEqual(1000d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A2"].Value), 0);
+                Assert.AreEqual(10d, System.Convert.ToDouble(sheet.Cells["A3"].Value), 0);
+                Assert.AreEqual(39800d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), sheet.Cells["A6"].Value);
+            }
+        }
+
+        [TestMethod]
         public void CombinaShouldReturnCorrectResult_6_2()
         {
             var func = new Combina();
@@ -548,6 +571,19 @@ namespace EPPlusTest.Excel.Functions
         }
 
         [TestMethod]
+        public void SumShouldHandleIntegerLargerThanInt32InArrayConstant()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "SUM({10000000001,1})";
+                sheet.Calculate();
+                Assert.AreEqual(10000000002d, System.Convert.ToDouble(sheet.Cells["A1"].Value), 0);
+            }
+        }
+
+        [TestMethod]
         public void SumSqShouldCalculateArray()
         {
             var func = new Sumsq();
@@ -711,6 +747,37 @@ namespace EPPlusTest.Excel.Functions
             var args = FunctionsHelper.CreateArgs(-1, "test");
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(0d, result.Result);
+        }
+
+        [TestMethod]
+        public void SumMinMaxShouldReturnValueErrorForNonNumericTextArguments()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = "a";
+                sheet.Cells["B2"].Value = 3d;
+                sheet.Cells["A1"].Formula = "SUM(\"a\",1)";
+                sheet.Cells["A2"].Formula = "MIN(\"a\")";
+                sheet.Cells["A3"].Formula = "MAX(\"a\",1)";
+                sheet.Cells["A4"].Formula = "SUM(\"2\",1)";
+                sheet.Cells["A5"].Formula = "MIN(\"2\",5)";
+                sheet.Cells["A6"].Formula = "MAX(\"7\",5)";
+                sheet.Cells["A7"].Formula = "SUM(B1,1)";
+                sheet.Cells["A8"].Formula = "MIN(B1:B2)";
+                sheet.Cells["A9"].Formula = "MAX(B1,2)";
+                sheet.Calculate();
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A1"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A2"].Value);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Value), sheet.Cells["A3"].Value);
+                Assert.AreEqual(3d, System.Convert.ToDouble(sheet.Cells["A4"].Value), 0);
+                Assert.AreEqual(2d, System.Convert.ToDouble(sheet.Cells["A5"].Value), 0);
+                Assert.AreEqual(7d, System.Convert.ToDouble(sheet.Cells["A6"].Value), 0);
+                Assert.AreEqual(1d, System.Convert.ToDouble(sheet.Cells["A7"].Value), 0);
+                Assert.AreEqual(3d, System.Convert.ToDouble(sheet.Cells["A8"].Value), 0);
+                Assert.AreEqual(2d, System.Convert.ToDouble(sheet.Cells["A9"].Value), 0);
+            }
         }
 
         [TestMethod]
@@ -1021,6 +1088,35 @@ namespace EPPlusTest.Excel.Functions
             args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, "text");
             result = func.Execute(args, _parsingContext);
             Assert.AreEqual(2.6667d, System.Math.Round((double)result.Result, 4));
+        }
+
+        [TestMethod]
+        public void VaraAndVarpaShouldHandleASingleRange()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["B1"].Value = 1345d;
+                sheet.Cells["B2"].Value = 1301d;
+                sheet.Cells["B3"].Value = 1368d;
+                sheet.Cells["B4"].Value = 1322d;
+                sheet.Cells["B5"].Value = 1310d;
+                sheet.Cells["B6"].Value = 1370d;
+                sheet.Cells["B7"].Value = 1318d;
+                sheet.Cells["B8"].Value = 1350d;
+                sheet.Cells["B9"].Value = 1303d;
+                sheet.Cells["B10"].Value = 1299d;
+                sheet.Cells["A1"].Formula = "VARA(B1:B10)";
+                sheet.Cells["A2"].Formula = "VARPA(B1:B10)";
+                sheet.Cells["A3"].Formula = "VARA({3,1,5,7})";
+                sheet.Cells["A4"].Formula = "VARA(1)";
+                sheet.Calculate();
+                Assert.AreEqual(754.2666666666667, System.Convert.ToDouble(sheet.Cells["A1"].Value), 1E-9);
+                Assert.AreEqual(678.84, System.Convert.ToDouble(sheet.Cells["A2"].Value), 1E-9);
+                Assert.AreEqual(6.666666666666667, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-12);
+                Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Div0), sheet.Cells["A4"].Value);
+            }
         }
 
         [TestMethod]

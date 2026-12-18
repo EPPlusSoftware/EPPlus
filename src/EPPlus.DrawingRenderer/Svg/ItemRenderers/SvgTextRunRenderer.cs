@@ -3,12 +3,14 @@ using EPPlus.DrawingRenderer.RenderItems.SvgItem;
 using EPPlus.DrawingRenderer.Utils;
 using EPPlus.Export.ImageRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
+using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Fonts.OpenType.Utils;
 using EPPlusImageRenderer.RenderItems;
 using OfficeOpenXml.Interfaces.Drawing.Text;
 using OfficeOpenXml.Interfaces.Fonts;
 using OfficeOpenXml.Interfaces.RichText;
 using OfficeOpenXml.Utils;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -68,7 +70,8 @@ namespace EPPlus.DrawingRenderer.Svg
                     UnderlineColorString = $"<tspan style=\"fill:#{textRun._underlineColor.To6CharHexString()};{{0}}\">{{1}}</tspan>";
                 }
             }
-            if (textRun._strikeType == eDrawingStrikeType.Single)
+            // SVG has no double line-through, so a double strike is drawn as a single one.
+            if (textRun._strikeType == eDrawingStrikeType.Single || textRun._strikeType == eDrawingStrikeType.Double)
             {
                 // Line values are separated by spaces; a comma makes the whole declaration invalid.
                 decoration += decoration.Length > 0 ? " line-through" : "line-through";
@@ -90,17 +93,110 @@ namespace EPPlus.DrawingRenderer.Svg
 
         /// <summary>
         /// The textLength and lengthAdjust attributes that make the browser draw the text with the
-        /// width it was measured with, whatever font it ends up using. Empty when the text has no
-        /// measured width.
+        /// width it was measured with, whatever font it ends up using. The width includes the
+        /// character spacing and small caps of the run, as layout measured them. Empty when the text
+        /// has no measured width.
         /// </summary>
-        string GetTextLengthAttributes(IFontFormatBase font, string text)
+        string GetTextLengthAttributes(TextRunRenderItem textRun, string text)
         {
-            var width = FontPlan.MeasureWidthInPoints(font, text);
-            if (width.HasValue == false || width.Value <= 0)
+            var width = MeasureWidthInPoints(textRun._measurementFont, text, textRun._smallCaps);
+            if (width.HasValue == false)
             {
                 return string.Empty;
             }
-            return $"textLength=\"{width.Value.PointToPixelString()}\" lengthAdjust=\"spacing\" ";
+            var total = width.Value + textRun._characterSpacing * TextCharacterLayout.CountSpacedCharacters(text);
+            if (total <= 0)
+            {
+                return string.Empty;
+            }
+            return $"textLength=\"{total.ToSvgPixels()}\" lengthAdjust=\"spacing\" ";
+        }
+
+        /// <summary>
+        /// The width of the text without character spacing. In small caps, lowercase letters are
+        /// measured as capitals at <see cref="TextCharacterLayout.SmallCapsScale"/> of the size.
+        /// </summary>
+        double? MeasureWidthInPoints(IFontFormatBase font, string text, bool smallCaps)
+        {
+            if (smallCaps == false || string.IsNullOrEmpty(text))
+            {
+                return FontPlan.MeasureWidthInPoints(font, text);
+            }
+            double width = 0;
+            foreach (var part in GetSmallCapsParts(text))
+            {
+                var partWidth = FontPlan.MeasureWidthInPoints(font, part.Text);
+                if (partWidth.HasValue == false)
+                {
+                    return null;
+                }
+                width += part.IsSmall ? partWidth.Value * TextCharacterLayout.SmallCapsScale : partWidth.Value;
+            }
+            return width;
+        }
+
+        /// <summary>
+        /// Splits the text into parts of small capitals, already in upper case, and parts that keep
+        /// their size.
+        /// </summary>
+        static List<SmallCapsPart> GetSmallCapsParts(string text)
+        {
+            var parts = new List<SmallCapsPart>();
+            int i = 0;
+            while (i < text.Length)
+            {
+                var isSmall = TextCharacterLayout.IsSmallCapsLetter(text[i]);
+                int j = i + 1;
+                while (j < text.Length && TextCharacterLayout.IsSmallCapsLetter(text[j]) == isSmall)
+                {
+                    j++;
+                }
+                var part = text.Substring(i, j - i);
+                parts.Add(new SmallCapsPart(isSmall ? part.ToUpperInvariant() : part, isSmall));
+                i = j;
+            }
+            return parts;
+        }
+
+        sealed class SmallCapsPart
+        {
+            internal SmallCapsPart(string text, bool isSmall)
+            {
+                Text = text;
+                IsSmall = isSmall;
+            }
+            internal string Text { get; }
+            internal bool IsSmall { get; }
+        }
+
+        /// <summary>
+        /// Appends the escaped text of the run. In small caps, lowercase letters are written as
+        /// capitals in a child tspan with <see cref="TextCharacterLayout.SmallCapsScale"/> of the font
+        /// size, as layout measured them, rather than with font-variant, whose synthesized capitals
+        /// differ between browsers.
+        /// </summary>
+        static void AppendText(StringBuilder sb, string text, bool smallCaps, double fontSizeInPixels)
+        {
+            if (smallCaps == false || string.IsNullOrEmpty(text))
+            {
+                sb.Append(ConvertUtil.HtmlEscapeString(text));
+                return;
+            }
+            foreach (var part in GetSmallCapsParts(text))
+            {
+                if (part.IsSmall)
+                {
+                    sb.Append("<tspan style=\"font-size:")
+                      .Append(SvgNumberFormat.ToSvgNumber(fontSizeInPixels * TextCharacterLayout.SmallCapsScale))
+                      .Append("px;\">")
+                      .Append(ConvertUtil.HtmlEscapeString(part.Text))
+                      .Append("</tspan>");
+                }
+                else
+                {
+                    sb.Append(ConvertUtil.HtmlEscapeString(part.Text));
+                }
+            }
         }
 
         public override void Render(TextRunRenderItem textRun)
@@ -116,15 +212,15 @@ namespace EPPlus.DrawingRenderer.Svg
             if (textRun._baseline != 0)
             {
                 // For sub- and superscript, move the text up or down by baseline% of the font size.
-                // A negative value moves it up, a positive value down.
-                sb.Append($"dy=\"{(fontSize.PointToPixel() * -textRun._baseline / 100D).ToString(CultureInfo.InvariantCulture)}px\" ");
+                // A negative value moves it up, a positive value down. fontSize is already in pixels.
+                sb.Append($"dy=\"{SvgNumberFormat.ToSvgNumber(fontSize * -textRun._baseline / 100D)}px\" ");
             }
-            sb.Append($"x=\"{textRun.Left.PointToPixelString()}\" ");
-            sb.Append($"y=\"{textRun.YPosition.PointToPixelString()}px\" ");
+            sb.Append($"x=\"{textRun.Left.ToSvgPixels()}\" ");
+            sb.Append($"y=\"{textRun.YPosition.ToSvgPixels()}px\" ");
 
             if (textRun._measurementFont != null && segments == null)
             {
-                sb.Append(GetTextLengthAttributes(textRun._measurementFont, textRun.CurrentText));
+                sb.Append(GetTextLengthAttributes(textRun, textRun.CurrentText));
             }
 
             // Font and fill go in the style attribute rather than in presentation attributes: an inline
@@ -134,9 +230,14 @@ namespace EPPlus.DrawingRenderer.Svg
             if (textRun._measurementFont != null)
             {
                 style.Append("font-family:").Append(FontPlan.GetFontFamilyAttributeValue(textRun._measurementFont)).Append(';');
-                style.Append("font-size:").Append(fontSize.ToString(CultureInfo.InvariantCulture)).Append("px;");
+                style.Append("font-size:").Append(SvgNumberFormat.ToSvgNumber(fontSize)).Append("px;");
             }
             AppendFontStyleDeclarations(textRun, style);
+            if (textRun._characterSpacing != 0D)
+            {
+                // Important, to win over the letter-spacing:0 rule that protects the text from the host page.
+                style.Append("letter-spacing:").Append(textRun._characterSpacing.ToSvgPixels()).Append("px!important;");
+            }
             if (string.IsNullOrEmpty(textRun.Style.FillColor) == false)
             {
                 style.Append("fill:").Append(textRun.Style.FillColor).Append(';');
@@ -155,7 +256,7 @@ namespace EPPlus.DrawingRenderer.Svg
             sb.Append('>');
             if (segments == null)
             {
-                sb.Append(ConvertUtil.HtmlEscapeString(textRun.CurrentText));
+                AppendText(sb, textRun.CurrentText, textRun._smallCaps, fontSize);
             }
             else
             {
@@ -166,8 +267,10 @@ namespace EPPlus.DrawingRenderer.Svg
                     {
                         sb.Append("style=\"font-family:").Append(segment.FontFamily).Append(";\" ");
                     }
-                    sb.Append(GetTextLengthAttributes(textRun._measurementFont, segment.Text));
-                    sb.Append('>').Append(ConvertUtil.HtmlEscapeString(segment.Text)).Append("</tspan>");
+                    sb.Append(GetTextLengthAttributes(textRun, segment.Text));
+                    sb.Append('>');
+                    AppendText(sb, segment.Text, textRun._smallCaps, fontSize);
+                    sb.Append("</tspan>");
                 }
             }
             sb.Append("</tspan>");

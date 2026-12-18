@@ -131,21 +131,50 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
         /// <param name="list"></param>
         internal static void AddTrendlineForwarding(ChartRenderer chartRenderer, List<object> list)
         {
-            if (chartRenderer.TrendLineForward > 0)
+            if (chartRenderer.TrendLineForward > 0 && list.Count > 0)
             {
                 for (double i = 0; i < chartRenderer.TrendLineForward; i += 1)
                 {
-                    if (ConvertUtil.IsExcelNumeric(list[list.Count - 1]))
-                    {
-                        var d = ConvertUtil.GetValueDouble(list[list.Count - 1]);
-                        list.Add(d + 1);
-                    }
-                    else
-                    {
-                        list.Add("");
-                    }
+                    list.Add(GetAdjacentCategory(list[list.Count - 1], 1));
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds items before the first category for the backward forecast of trendlines.
+        /// Only for date axes, where the categories are placed by their value.
+        /// </summary>
+        internal static void AddTrendlineBackward(ChartRenderer chartRenderer, List<object> list)
+        {
+            if (chartRenderer.TrendLineBackward > 0 && list.Count > 0)
+            {
+                for (double i = 0; i < chartRenderer.TrendLineBackward; i += 1)
+                {
+                    list.Insert(0, GetAdjacentCategory(list[0], -1));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The category one step before or after <paramref name="category"/>. Dates are moved by days and numbers by one.
+        /// Other categories get an empty text.
+        /// </summary>
+        private static object GetAdjacentCategory(object category, int step)
+        {
+            var arr = category as object[];
+            var value = arr != null && arr.Length > 3 ? arr[3] : category;
+            if (value is DateTime dt)
+            {
+                var date = dt.AddDays(step);
+                if (arr == null) return date;
+                //Same layout as the source categories (text, address, header, sort value). The address keeps the item unique.
+                return new object[] { "", $"{arr[1]}#Trendline{date.ToOADate()}", arr[2], date };
+            }
+            if (arr == null && ConvertUtil.IsExcelNumeric(category))
+            {
+                return ConvertUtil.GetValueDouble(category) + step;
+            }
+            return "";
         }
 
         /// <summary>
@@ -240,7 +269,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             var drawers = new List<ChartTypeDrawer>();
             foreach (var ct in svgChart.Chart.PlotArea.ChartTypes)
             {
-                switch (ct.ChartType)
+                //3D bar, column, line and pie charts are rendered as their 2D counterparts.
+                switch (global::OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeFallback.GetRenderChartType(ct))
                 {
                     case eChartType.Line:
                     case eChartType.LineMarkers:
@@ -381,16 +411,19 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             else
             {
                 legacyVariationCount = 0;
-                //The series index counts the series of all chart types (for example a secondary axis), so the count must too.
-                //With only this chart type's count, every series of a second chart type was clamped to the last color of the first.
-                var totalSeriesCount = 0;
-                foreach (var chartType in chart.PlotArea.ChartTypes) totalSeriesCount += chartType.Series.Count;
-                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, serieIndex, Math.Max(totalSeriesCount, ct.Series.Count)) ?? GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
+                //Legacy styles color a series by its c:idx, counted over the series of all chart types, as the line series do.
+                var color = ChartDrawingObject.GetLegacySeriesColor(theme, chart, cStandardSerie.Index, ChartDrawingObject.GetLegacySeriesCount(chart)) ?? GetVaryColor(theme, chart.StyleManager, serieIndex, legacyVariationCount, isSingleSeries);
                 //SetDataPointFill also applies the gradient of the legacy intense styles (rows 25-32 and 41-48).
                 SetDataPointFill(chart, theme, style, cStandardSerie.Fill, chart.StyleManager.Style?.SeriesLine.FillReference.Color, spaceSettings, color);
             }
             var styleFormat = DefaultChartBorder.GetDefaulDataPoint2d(theme, chart, serieIndex);
-            style.SetDrawingPropertiesBorder(theme, cStandardSerie.Border, chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.Fill.Style != eFillStyle.NoFill || styleFormat.width>0, () => styleFormat.color, 0.75);
+            var serieBorder = cStandardSerie.Border;
+            if (serieBorder.IsEmpty == false && serieBorder.Fill.IsEmpty && styleFormat.width <= 0)
+            {
+                //An a:ln without a fill (for example only a:prstDash) uses the color from the chart style. This style has no series outline, so draw none.
+                serieBorder = null;
+            }
+            style.SetDrawingPropertiesBorder(theme, serieBorder, chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.Fill.Style != eFillStyle.NoFill || styleFormat.width>0, () => styleFormat.color, 0.75);
         }
 
         internal static Color? GetVaryColor(ExcelTheme theme, ExcelChartStyleManager? styleManager, int index, int legacyVariationCount, bool isSingleSeries)

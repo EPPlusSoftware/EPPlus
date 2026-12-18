@@ -57,6 +57,9 @@ namespace EPPlus.Fonts.OpenType
 
         private readonly IFontSource _fontSource;
 
+        // Decides whether a font of a script chain is tried before the others. Null keeps the chain order.
+        private readonly Func<OpenTypeFont, bool> _preferredFallback;
+
         // Embedded fallbacks, lazy-loaded on first use.
         private readonly LazyFallbackFont _notoEmoji;
         private readonly LazyFallbackFont _notoMath;
@@ -107,6 +110,22 @@ namespace EPPlus.Fonts.OpenType
         /// store rather than itself — a glyph provider has no business reaching a shaper factory.
         /// </summary>
         internal DefaultFontProvider(IFontSource fontSource, OpenTypeFont primaryFont)
+            : this(fontSource, primaryFont, null)
+        {
+        }
+
+        /// <summary>
+        /// Creates a font provider over a font source whose per-script fallbacks prefer the fonts
+        /// <paramref name="preferredFallback"/> accepts: they are tried first, in chain order, and the
+        /// other installed fonts of the chain only after them. Web output that embeds its fonts passes
+        /// a predicate that accepts fonts that may be embedded, so a script is measured with a font that
+        /// can be embedded whenever one is installed, and with a font written by name otherwise. The
+        /// bundled Noto Emoji and Noto Math are not affected: they may always be embedded.
+        /// </summary>
+        /// <param name="fontSource">The source the named fallback fonts are resolved from.</param>
+        /// <param name="primaryFont">The primary font.</param>
+        /// <param name="preferredFallback">Decides whether a font of a script chain is preferred, or null to keep the chain order.</param>
+        internal DefaultFontProvider(IFontSource fontSource, OpenTypeFont primaryFont, Func<OpenTypeFont, bool> preferredFallback)
         {
             if (fontSource == null)
                 throw new ArgumentNullException("fontSource");
@@ -115,6 +134,7 @@ namespace EPPlus.Fonts.OpenType
 
             _fontSource = fontSource;
             _primaryFont = primaryFont;
+            _preferredFallback = preferredFallback;
             _notoEmoji = new LazyFallbackFont(EmbeddedFonts.LoadNotoEmoji);
             _notoMath = new LazyFallbackFont(EmbeddedFonts.LoadNotoMath);
         }
@@ -337,6 +357,7 @@ namespace EPPlus.Fonts.OpenType
             }
 
             var status = wantInformation ? new List<string>() : null;
+            var deferred = new List<OpenTypeFont>();
 
             foreach (var fontName in chainNames)
             {
@@ -361,7 +382,14 @@ namespace EPPlus.Fonts.OpenType
                 try
                 {
                     var font = _fontSource.LoadFont(fontName, FontSubFamily.Regular);
-                    if (font != null)
+                    if (font != null && _preferredFallback != null && !_preferredFallback(font))
+                    {
+                        // Tried after the preferred fonts of the chain.
+                        deferred.Add(font);
+                        if (status != null)
+                            status.Add(fontName + " [ok, after the preferred fonts]");
+                    }
+                    else if (font != null)
                     {
                         result.Add(font);
                         if (status != null)
@@ -396,6 +424,8 @@ namespace EPPlus.Fonts.OpenType
                     }
                 }
             }
+
+            result.AddRange(deferred);
 
             if (wantInformation)
             {

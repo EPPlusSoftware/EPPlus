@@ -24,6 +24,7 @@ using System.Drawing;
 using System.Linq;
 using EPPlus.Graphics;
 using System.Data;
+using OfficeOpenXml.Drawing.Renderer.Chart;
 
 namespace EPPlusImageRenderer.Svg
 {
@@ -61,10 +62,35 @@ namespace EPPlusImageRenderer.Svg
                 ChartRenderer.Legend.Rectangle.Top = legendTop;
             }
 
-            rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _pa.Fill, ChartRenderer.Chart.StyleManager.Style?.PlotArea.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
-            rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, _pa.Border, ChartRenderer.Chart.StyleManager.Style?.PlotArea.BorderReference.Color, _pa.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
+            var backWall = GetBackWall();
+            if (backWall == null)
+            {
+                rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, _pa.Fill, ChartRenderer.Chart.StyleManager.Style?.PlotArea.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
+                rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, _pa.Border, ChartRenderer.Chart.StyleManager.Style?.PlotArea.BorderReference.Color, _pa.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
+            }
+            else
+            {
+                //A 3D chart rendered as 2D: the back wall is behind the series, as the plot area of a 2D chart.
+                rect.Style.SetDrawingPropertiesFill(ChartRenderer.Theme, backWall.Fill, ChartRenderer.Chart.StyleManager.Style?.Wall.FillReference.Color, UserSpaceSettings.ObjectBoundingBox, DefaultFillColor);
+                rect.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, backWall.Border, ChartRenderer.Chart.StyleManager.Style?.Wall.BorderReference.Color, backWall.Border.Fill.Style != eFillStyle.NoFill, GetDefaultBorderColor, 0.75);
+            }
             Rectangle = rect;
             Rectangle.Name = "PlotArea_Rectangle";
+        }
+
+        /// <summary>
+        /// In a 3D chart the plot area usually has no fill and the color is on the walls.
+        /// When a 3D bar, column or line chart is rendered as 2D, the back wall is used for the plot area,
+        /// unless the plot area has a fill of its own or the back wall has no formatting.
+        /// Pie charts have no walls.
+        /// </summary>
+        private ExcelChartSurface GetBackWall()
+        {
+            var chart = ChartRenderer.Chart;
+            if (chart.IsType3D() == false || chart.IsTypePieDoughnut() || chart.BackWall == null) return null;
+            if (_pa.Fill.IsEmpty == false || _pa.Border.IsEmpty == false) return null;
+            if (chart.BackWall.Fill.IsEmpty && chart.BackWall.Border.IsEmpty) return null;
+            return chart.BackWall;
         }
 
         private RectRenderItem GetPlotareaRect()
@@ -98,7 +124,13 @@ namespace EPPlusImageRenderer.Svg
         {
             var bottomAxis = GetAxisActualByPosition(eActualAxisPosition.Bottom, 0);
             double vaHeight = 0;
-            if (bottomAxis!=null && bottomAxis.Axis.LabelPosition != eTickLabelPosition.None)
+            //The header row of the data table replaces the labels of the category axis.
+            var labelsInDataTable = ChartRenderer.HasDataTable && ChartRenderer.DataTable != null && ChartRenderer.DataTable.IsHeaderBottomAxis;
+            if (labelsInDataTable)
+            {
+                vaHeight = bottomAxis?.Title?.GetHeightOverlay(0) ?? GetAxisByPosition(eAxisPosition.Bottom)?.Title?.GetHeightOverlay(0) ?? 0D;
+            }
+            else if (bottomAxis!=null && bottomAxis.Axis.LabelPosition != eTickLabelPosition.None)
             {
                 var bottomSecondAxis = GetAxisActualByPosition(eActualAxisPosition.Bottom, 1);
                 if(bottomSecondAxis==null)
@@ -124,11 +156,15 @@ namespace EPPlusImageRenderer.Svg
             {
                 vaHeight += ChartRenderer.Legend.LayoutRectangle.Height + ChartRenderer.Legend.TopMargin;
             }
+            var bottomMargin = BottomMargin;
             if(ChartRenderer.HasDataTable)
             {
-                vaHeight += ChartRenderer.DataTable.Rectangle.Height + ChartRenderer.DataTable.TopMargin;
+                //The plot area width decides the column width, and so how the headers wrap and how high the data table is.
+                ChartRenderer.DataTable.FitToPlotAreaWidth(rect.Width);
+                vaHeight += ChartRenderer.DataTable.Rectangle.Height + (labelsInDataTable ? 0D : ChartRenderer.DataTable.TopMargin);
+                bottomMargin = ChartDataTableRenderer.ChartBottomOffset;
             }
-            return ChartRenderer.Bounds.Height - rect.GlobalTop - vaHeight - BottomMargin;
+            return ChartRenderer.Bounds.Height - rect.GlobalTop - vaHeight - bottomMargin;
         }
 
         internal double GetPlotAreaWidth(RectRenderItem rect)
@@ -178,11 +214,15 @@ namespace EPPlusImageRenderer.Svg
                 left += ChartRenderer.Legend.LayoutRectangle.Width + ChartRenderer.Legend.RightMargin;
             }
 
-            left += GetVerticalAxesSpace(eActualAxisPosition.Left);
             if (ChartRenderer.HasDataTable)
             {
-                var fc = ChartRenderer.DataTable.GetLegendColWidth() + LeftMargin + ChartRenderer.DataTable.RightMargin;
-                if (fc > left) left = fc;
+                //Excel places the data table at a fixed distance from the chart edge and the plot area right of its first column.
+                //Wide axis labels may extend to the left of the data table.
+                left += ChartDataTableRenderer.ChartLeftOffset - LeftMargin + ChartRenderer.DataTable.GetFirstColumnWidth();
+            }
+            else
+            {
+                left += GetVerticalAxesSpace(eActualAxisPosition.Left);
             }
 
             //Rotated bottom/top labels may reach left of the axis start; keep them inside the chart area.
@@ -203,7 +243,14 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                haHeight = (topAxis.Rectangle?.RotatedHeight ?? 0D) + (topSecondAxis?.Rectangle?.RotatedHeight ?? 0D) + (topAxis.Title?.GetHeightOverlay() ?? 0D) + (topSecondAxis?.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D);
+                var axisTitleHeight = (topAxis.Title?.GetHeightOverlay() ?? 0D);
+                if (topAxis.Axis.LabelPosition == eTickLabelPosition.High && topAxis.Axis.AxisPosition == eAxisPosition.Bottom)
+                {
+                    //Axis title is left below despite label position being high
+                    //See ReadTitleAxisCase test
+                    axisTitleHeight = 0;
+                }
+                haHeight = (topAxis.Rectangle?.RotatedHeight ?? 0D) + (topSecondAxis?.Rectangle?.RotatedHeight ?? 0D) + axisTitleHeight + (topSecondAxis?.DisplayUnitTitle?.TextBox.GetActualHeight() ?? 0D);
             }
 
             return (Chart.Legend?.Position == eLegendPosition.Top ? ChartRenderer.Legend.GetBottomOverlay(0) : ChartRenderer.Title?.GetBottomOverlay(TopMargin) ?? TopMargin) + haHeight;
@@ -379,7 +426,7 @@ namespace EPPlusImageRenderer.Svg
 
             //Support for older chartStyles
             //Pie charts are strange and do not color plot area, at id 33 and up other charts do
-            if (ChartRenderer.Chart.ChartType == eChartType.Pie && chartId < 149)
+            if (global::OfficeOpenXml.Drawing.Renderer.Chart.ChartTypeFallback.GetRenderChartType(ChartRenderer.Chart) == eChartType.Pie && chartId < 149)
             {
                 if(chartId > 100)
                 {

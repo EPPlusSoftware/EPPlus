@@ -25,7 +25,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     [FunctionMetadata(
     Category = ExcelFunctionCategory.Statistical,
     EPPlusVersion = "7.0",
-    Description = "Returns the left-tailed Students t-distribution. The Students t-distribution is used for hypothesis testing with small samples.")]
+    Description = "Returns the right-tailed (tails=1) or two-tailed (tails=2) Students t-distribution. The Students t-distribution is used for hypothesis testing with small samples.")]
     internal class TDist : ExcelFunction
     {
         public override string NamespacePrefix => "_xlfn.";
@@ -37,28 +37,20 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var degreesOfFreedom = ArgToDecimal(arguments, 1, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            var cumulative = ArgToBool(arguments, 2);
+            var tails = ArgToDecimal(arguments, 2, out ExcelErrorValue e3);
+            if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
 
             //Based on out tests, degrees of freedom is rounded down to the nearest integer when input is a decimal.
             degreesOfFreedom = System.Math.Floor(degreesOfFreedom);
+            tails = System.Math.Truncate(tails);
 
-            if (degreesOfFreedom < 1)
+            if (degreesOfFreedom < 1 || x < 0 || (tails != 1d && tails != 2d))
             {
-                return CreateResult(eErrorType.Div0);
+                return CreateResult(eErrorType.Num);
             }
 
-            if (cumulative)
-            {
-                var result = StudenttHelper.CumulativeDistributionFunction(x, degreesOfFreedom);
-                return CreateResult(result, DataType.Decimal);
-            }
-            else
-            {
-                var result = StudenttHelper.ProbabilityDensityFunction(x, degreesOfFreedom);
-                return CreateResult(result, DataType.Decimal);
-            }
-
+            var result = tails * (1 - StudenttHelper.CumulativeDistributionFunction(x, degreesOfFreedom));
+            return CreateResult(result, DataType.Decimal);
         }
-
     }
 }

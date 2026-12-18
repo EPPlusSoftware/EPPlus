@@ -37,6 +37,9 @@ namespace EPPlus.Fonts.OpenType.Integration
         private readonly ITextShaper _shaper;
         private readonly OpenTypeFontEngine _engine;
 
+        // How the fonts of rich-text fragments are resolved, see FontResolutionMode.
+        private readonly FontResolutionMode _resolutionMode;
+
         // Space width cache - avoids repeated Shape(" ") calls
         private readonly Dictionary<float, double> _spaceWidthCache;
 
@@ -84,9 +87,19 @@ namespace EPPlus.Fonts.OpenType.Integration
         /// for multi-font rich text.
         /// </summary>
         public TextLayoutEngine(OpenTypeFontEngine engine, ITextShaper shaper)
+            : this(engine, shaper, FontResolutionMode.Default)
+        {
+        }
+
+        /// <summary>
+        /// Creates a TextLayoutEngine backed by a font engine that resolves the fonts of rich-text
+        /// fragments for the given output kind, see <see cref="FontResolutionMode"/>.
+        /// </summary>
+        public TextLayoutEngine(OpenTypeFontEngine engine, ITextShaper shaper, FontResolutionMode resolutionMode)
         {
             _engine = engine ?? throw new ArgumentNullException(nameof(engine));
             _shaper = shaper ?? throw new ArgumentNullException(nameof(shaper));
+            _resolutionMode = resolutionMode;
             _spaceWidthCache = new Dictionary<float, double>();
         }
 
@@ -263,7 +276,7 @@ namespace EPPlus.Fonts.OpenType.Integration
         {
             if (_engine != null)
             {
-                return _engine.GetShaperForFont(font);
+                return _engine.GetShaperForFont(font, _resolutionMode);
             }
 
             // No engine available (single-font constructor): the only shaper we have is our own.

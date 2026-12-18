@@ -34,6 +34,44 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
         protected List<string> _dataTypes = new List<string>();
         protected ExporterContext _exporterContext;
 
+        /// <summary>
+        /// The drawing settings of the export. Null includes all drawings that support svg export.
+        /// </summary>
+        internal virtual HtmlDrawingSettings DrawingSettings
+        {
+            get
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// If a drawing should be included: not if it is hidden, and from the drawing settings: the <see cref="HtmlDrawingSettings.ExcludeDrawingHandler"/>
+        /// for all drawing types, and the chart and shape settings for charts and shapes.
+        /// </summary>
+        internal bool IsDrawingTypeIncluded(ExcelDrawing d)
+        {
+            //Hidden drawings are not shown in Excel.
+            if (d.Hidden) return false;
+            var s = DrawingSettings;
+            if (s == null) return true;
+            if (s.ExcludeDrawingHandler != null && s.ExcludeDrawingHandler(d))
+            {
+                return false;
+            }
+            if (d is ExcelChart chart)
+            {
+                if (s.IncludeCharts == false) return false;
+                //Without the fallback a chart that can only be rendered as a similar chart type is left out, instead of failing the export.
+                return s.UseFallbackForUnsupportedChartTypes || chart.RequiresSvgChartTypeFallback == false;
+            }
+            if (d is ExcelShape)
+            {
+                return s.IncludeShapes;
+            }
+            return true;
+        }
+
         internal void SetExporterContext(ExporterContext context)
         {
             _exporterContext = context;
@@ -70,6 +108,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                     if (drawingAddress.Collide(range) == ExcelAddressBase.eAddressCollision.No) continue;
                     if (d is ExcelPicture p)
                     {
+                        if (IsDrawingTypeIncluded(p) == false) continue;
                         p.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         p.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);
 
@@ -87,7 +126,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                             ToColumnOff = toColOff
                         });
                     }
-                    else if(d.SupportsSvgExport && (d is ExcelShape || d is ExcelChart))
+                    else if(d.SupportsSvgExport && (d is ExcelShape || d is ExcelChart) && IsDrawingTypeIncluded(d))
                     {
                         d.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         d.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);
@@ -111,15 +150,32 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             }
         }
 
+        private HtmlWebFonts _richTextWebFonts;
+
+        /// <summary>
+        /// The html of a rich text cell, with the font of each run written with its fallback fonts, and
+        /// substituted for the web when <see cref="HtmlExportSettings.SubstituteWebFonts"/> is set.
+        /// </summary>
+        internal string GetRichTextHtml(ExcelRangeBase cell, HtmlExportSettings settings)
+        {
+            var workbook = cell.Worksheet.Workbook;
+            var substitute = settings != null && settings.SubstituteWebFonts;
+            if (_richTextWebFonts == null || _richTextWebFonts.Workbook != workbook || _richTextWebFonts.Substitute != substitute)
+            {
+                _richTextWebFonts = new HtmlWebFonts(workbook, substitute);
+            }
+            return cell.RichText.GetHtmlText(_richTextWebFonts.GetCssFontFamily);
+        }
+
         protected string GetCellText(ExcelRangeBase cell, HtmlExportSettings settings)
         {
             if (cell.IsRichText)
             {
-                return cell.RichText.HtmlText;
+                return GetRichTextHtml(cell, settings);
             }
             else
             {
-                return ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture);
+                return HtmlExportEncoder.HtmlEncode(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture));
             }
         }
 
@@ -130,15 +186,15 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                 return image == null ? "" : settings.StyleClassPrefix + "image-cell";
             }
 
-            return image == null && settings.Pictures.Position != ePicturePosition.Absolute ? "" : settings.StyleClassPrefix + "image-cell";
+            return image == null && settings.Drawings.Position != eDrawingPosition.Absolute ? "" : settings.StyleClassPrefix + "image-cell";
         }
 
-        protected HtmlImage GetImage(int worksheetId, int row, int col)
+        protected HtmlImage GetImage(int worksheetId, int row, int col, HtmlDrawingSettings drawingSettings)
         {
             if (_rangePictures == null) return null;
             foreach (var p in _rangePictures)
             {
-                if (p.FromRow == row - 1 && p.FromColumn == col - 1 && p.WorksheetId == worksheetId)
+                if (p.FromRow == row - 1 && p.FromColumn == col - 1 && p.WorksheetId == worksheetId && p.LoadImage(drawingSettings))
                 {
                     return p;
                 }
@@ -185,7 +241,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                 foreach (var d in range.Worksheet.Drawings)
                 {
-                    if (d.SupportsSvgExport && (d.IncludeInHtmlExport == eDrawingInclude.Include || d.IncludeInHtmlExport == eDrawingInclude.IncludeInHtmlOnly))
+                    if (d.SupportsSvgExport && IsDrawingTypeIncluded(d) && (d.IncludeInHtmlExport == eDrawingInclude.Include || d.IncludeInHtmlExport == eDrawingInclude.IncludeInHtmlOnly))
                     {
                         d.GetFromBounds(out int fromRow, out int fromRowOff, out int fromCol, out int fromColOff);
                         d.GetToBounds(out int toRow, out int toRowOff, out int toCol, out int toColOff);

@@ -26,7 +26,7 @@ namespace EPPlus.Export.ImageRenderer.Tests.Chart
             {
                 var ws = p.Workbook.Worksheets[0];
 
-                var ix = 2;
+                var ix = 5;
                 var c = ws.Drawings[ix];
                 var svg = c.ToSvg();
                 SaveTextFileToWorkbook($"svg\\ChartForSvg_ind{ix++}.svg", svg);
@@ -456,6 +456,31 @@ namespace EPPlus.Export.ImageRenderer.Tests.Chart
             SaveSvg("PieWithDataLabels.svg", svg);
             SaveSvg("PieWithDataLabels_WithLegendKey.svg", svgWithLegendKey);
         }
+
+        [TestMethod]
+        public async Task HtmlExportWithPieWithDatalabelsBlue()
+        {
+            using var package = CreateWorkbook(eChartType.PieExploded, ePresetChartStyleMultiSeries.PieChartStyle7);
+            var ws = package.Workbook.Worksheets[0];
+
+            var pChart = ws.Drawings[0].As.Chart.PieChart;
+            pChart.DataLabel.TextSettings.Fill.Color = Color.Blue;
+
+            var svg = ws.Drawings[0].ToSvg();
+
+            var of = GetOutputFile("", "PieChartHtml_dlbls_blue.xlsx");
+            package.SaveAs(of);
+            pChart.DataLabel.ShowLegendKey = true;
+
+            var svgWithLegendKey = ws.Drawings[0].ToSvg();
+
+            var of2 = GetOutputFile("", "PieChartHtml_dlbls_legendKey_blue.xlsx");
+            package.SaveAs(of2);
+
+            SaveSvg("PieWithDataLabels_blue.svg", svg);
+            SaveSvg("PieWithDataLabels_WithLegendKey_blue.svg", svgWithLegendKey);
+        }
+
         [TestMethod]
         public async Task HtmlExportCombo()
         {

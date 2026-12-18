@@ -24,6 +24,13 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 {
     internal static class LegendIconRenderer
     {
+        /// <summary>
+        /// The fill for the key texts. Uses the chart font when the chart has no legend, for example for the keys in a data table.
+        /// </summary>
+        private static OfficeOpenXml.Drawing.ExcelDrawingFill GetKeyTextFill(ChartRenderer chart)
+        {
+            return chart.Chart.HasLegend ? chart.Chart.Legend.Font.Fill : chart.Chart.Font.Fill;
+        }
         const float MarginIconText = 1.5f;
         const float MarginHeight = 7.5f;
         const float LineLength = 21;
@@ -63,11 +70,11 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 var tbTop = si.Top - (entryHeight - si.Height) / 2;
                 double tbWidth;
 
-                tbWidth = parent.Rectangle.Width - tbLeft;
+                tbWidth = GetTextBoxWidth(parent, tbLeft);
 
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-                sls.Textbox.Style.FillColor = "#" + chart.InbuiltStyleFontColor.Value.ToColorString();
+                sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
                 //sls.Textbox.Bounds.Left = si.Bottom + MarginIconText;
 
                 var headerText = cv.ToString();
@@ -118,11 +125,12 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             var tbTop = si.Top - (entryHeight - si.Height) / 2;
             double tbWidth;
 
-            tbWidth = parent.Rectangle.Width - tbLeft;
+            tbWidth = GetTextBoxWidth(parent, tbLeft);
 
             var tbHeight = tm.Height;
             sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-            sls.Textbox.Style.FillColor = "#" + chart.InbuiltStyleFontColor.Value.ToColorString();
+            sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
+
             var headerText = s.GetHeaderText(index);
             if (chart.Chart.HasLegend)
             {
@@ -156,21 +164,21 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             }
         }
 
-        internal static void SetLineLegend<T>(ChartRenderer chart, T parent, ExcelChart ct, int index, DrawingLegendSerie pSls, ExcelChartSerie s, DrawingLegendSerie sls, double entryWidth, double entryHeight, double maxIconLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        internal static void SetLineLegend<T>(ChartRenderer chart, T parent, ExcelChart ct, int index, DrawingLegendSerie pSls, ExcelChartSerie s, DrawingLegendSerie sls, double entryWidth, double entryHeight, double maxIconLength, double lineLength = LineLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
         {
             var ls = (ExcelLineChartSerie)s;
 
             var numSeries = ct.Series.Count() == 1 ? s.NumberOfItems : ct.Series.Count();
-            var si = GetLineSeriesIcon(chart, parent, ls, pSls, entryWidth, entryHeight, numSeries);
+            var si = GetLineSeriesIcon(chart, parent, ls, pSls, entryWidth, entryHeight, numSeries, lineLength);
             sls.SeriesIcon = si;
 
             var tbLeft = si.X1 + (IsHorizontalLegend(parent) ? si.X2 - si.X1 : maxIconLength) + MarginIconText;
             var tbTop = si.Y2 - entryHeight * 0.5;
-            var tbWidth = parent.Rectangle.Width - tbLeft;
+            var tbWidth = GetTextBoxWidth(parent, tbLeft);
 
             var tbHeight = entryHeight;
             sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-            sls.Textbox.Style.FillColor = "#" + chart.InbuiltStyleFontColor.Value.ToColorString();
+            sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
             var headerText = s.GetHeaderText(index);
             var entry = parent.Entries?.FirstOrDefault(x => x.Index == index);
             if (entry == null || entry.Font.IsEmpty)
@@ -216,7 +224,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
             }
         }
-        internal static void SetPieLegend<T>(ChartRenderer chart, T parent, ExcelChart ct, int index, DrawingLegendSerie pSls, ExcelChartSerie s, DrawingLegendSerie sls, double entryWidth, double entryHeight, double maxIconLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        internal static void SetPieLegend<T>(ChartRenderer chart, T parent, ExcelChart ct, int index, DrawingLegendSerie pSls, ExcelChartSerie s, DrawingLegendSerie sls, double entryWidth, double entryHeight, double maxIconLength, string defaultTextColor) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
         {
             var ps = (ExcelPieChartSerie)s;
             pSls = null;
@@ -236,7 +244,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
             }
 
-            chart.Chart.Legend.TextBody.GetInsetsOrDefaults(out double lDefMargin, out double tDefMarg, out double rDefMargin, out double bDefMarg);
+            parent.TextBody.GetInsetsOrDefaults(out double lDefMargin, out double tDefMarg, out double rDefMargin, out double bDefMarg);
 
             var widestEntry = entryWidth;
 
@@ -279,10 +287,11 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
 
                 var tbHeight = tm.Height;
                 sls.Textbox = new DrawingTextBody(parent.RenderContext, chart.Chart, parent.Rectangle, DefaultFonts2007Style.Legend, tbLeft, tbTop, tbWidth, tbHeight, false, true);
-                sls.Textbox.Style.FillColor = "#" + chart.InbuiltStyleFontColor.Value.ToColorString();
-                if (chart.Chart.Legend.TextBody.HasParagraphs && (chart.Chart.Legend.TextBody.Paragraphs.Any()))
+                sls.Textbox.Style.SetDrawingPropertiesFill(chart.Theme, GetKeyTextFill(chart), chart.Chart.StyleManager.Style?.Legend.FontReference.Color, UserSpaceSettings.UserSpaceOnUse_Global, chart.InbuiltStyleFontColor);
+
+                if (parent.TextBody.HasParagraphs && (parent.TextBody.Paragraphs.Any()))
                 {
-                    sls.Textbox.ImportParagraph(chart.Chart.Legend.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
+                    sls.Textbox.ImportParagraph(parent.TextBody.Paragraphs.FirstOrDefault(), 0, catValues[i].ToString());
                 }
                 else
                 {
@@ -401,7 +410,7 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             }
         }
 
-        internal static LineRenderItem GetLineSeriesIcon<T>(ChartRenderer chart, T parent, ExcelChartStandardSerie cStandardSerie, DrawingLegendSerie pSls, double entryWidth, double entryHeight, int numSeries) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        internal static LineRenderItem GetLineSeriesIcon<T>(ChartRenderer chart, T parent, ExcelChartStandardSerie cStandardSerie, DrawingLegendSerie pSls, double entryWidth, double entryHeight, int numSeries, double lineLength = LineLength) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
         {
             var line = new LineRenderItem(parent.Rectangle);
             //Default style is NoLine NoFill
@@ -409,13 +418,14 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
             totalVariations = totalVariations / 6;
 
             line.Style.SetDrawingPropertiesBorder(chart.Theme, cStandardSerie.Border, chart.Chart.StyleManager.Style?.SeriesLine.BorderReference.Color, cStandardSerie.Border.IsEmpty || cStandardSerie.Border.Fill.Style != eFillStyle.NoFill, () => ChartDrawingObject.GetLegacySeriesColor(chart.Theme, chart.Chart, cStandardSerie.Index, ChartDrawingObject.GetLegacySeriesCount(chart.Chart)) ?? ChartTypeDrawer.GetVaryColor(chart.Theme, chart.Chart.StyleManager, cStandardSerie.Index, totalVariations, numSeries == 1), ChartDrawingObject.GetLegacyLegendLineWidth((int)chart.Chart.Style));
+            ChartTypeFallback.ApplyLine3DRibbonColor(line.Style, chart.Theme, cStandardSerie._chart, cStandardSerie);
             double iconTop = 0, iconLeft = 0;
             pSls?.GetIconTopLeft(out iconTop, out iconLeft);
 
             GetItemPosition(chart, parent, pSls, entryWidth, entryHeight, iconLeft, pSls?.GetIconCenterY() ?? 0D, out double x, out double y);
 
             line.X1 = x;
-            line.X2 = x + LineLength;
+            line.X2 = x + lineLength;
             line.Y1 = y;
             line.Y2 = y;
             line.Style.LineCap = LineCap.Round;
@@ -531,6 +541,21 @@ namespace OfficeOpenXml.Drawing.Renderer.Chart
                 }
             }
             return c.IsTypeLine() ? LineLength : Math.Max(MinBarLength, highestText * 0.4);
+        }
+
+        /// <summary>
+        /// The width available for the text of a legend entry starting at <paramref name="tbLeft"/>.
+        /// The rectangle of a top or bottom legend is only an estimate made with the widest entry before the entries are placed,
+        /// and it is resized to the entries afterwards, so the text may use the full width a legend can get.
+        /// Otherwise an entry placed at the end of a row wraps its text, as "Operating expenses" did.
+        /// </summary>
+        internal static double GetTextBoxWidth<T>(T parent, double tbLeft) where T : ChartDrawingObjectWithBackground, ILegendKeyContainer
+        {
+            if (IsHorizontalLegend(parent))
+            {
+                return Math.Max(parent.MaxWidth - parent.RightMargin, parent.Rectangle.Width) - tbLeft;
+            }
+            return parent.Rectangle.Width - tbLeft;
         }
 
         private static bool IsHorizontalLegend(ILegendKeyContainer parent)

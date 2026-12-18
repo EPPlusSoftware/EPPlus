@@ -117,6 +117,33 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             }
         }
 
+        /// <summary>
+        /// Stacked vertical text. Each character is placed upright on a line of its own, as Excel does for vert="wordArtVert".
+        /// Set it before adding text. Setting it afterwards lays out the existing paragraphs again.
+        /// Stacked text is not rotated, so leave <see cref="InnerRotation"/> at 0.
+        /// </summary>
+        public bool Stacked
+        {
+            get
+            {
+                return TextBody != null && TextBody.Stacked;
+            }
+            set
+            {
+                if (TextBody == null || TextBody.Stacked == value) return;
+                TextBody.Stacked = value;
+                if (TextBody.Paragraphs.Count > 0)
+                {
+                    foreach (var p in TextBody.Paragraphs)
+                    {
+                        p.Relayout();
+                    }
+                    TextBody.RecalculateParagraphs(true);
+                    CalculateMargin();
+                }
+            }
+        }
+
         RectRenderItem ptOnCircle = new RectRenderItem();
         RectRenderItem rotPointDot = new RectRenderItem();
 

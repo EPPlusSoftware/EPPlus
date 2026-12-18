@@ -207,12 +207,35 @@ namespace OfficeOpenXml.Drawing.Chart
             return null;
         }
         /// <summary>
-        /// Returns the actual position of the axis, taking into account the position and crosses (min or max). This affects how the tickmarks are drawn (inside/outside).
+        /// Returns the actual position of the axis, taking into account the position, crosses (min or max) and the orientation of the crossing axis. This affects how the tickmarks are drawn (inside/outside).
         /// For example, if the axis position is left and the crosses is high, the actual position will be to the right of the plotarea.
+        /// If the crossing axis is reversed (MaxMin), the axis moves to the opposite side, as in Excel.
         /// </summary>
         public eAxisPosition  ActualAxisPosition
         {
             get
+            {
+                var ap = GetPositionFromCrosses();
+                if (CrossingAxis?.Orientation == eAxisOrientation.MaxMin)
+                {
+                    switch (ap)
+                    {
+                        case eAxisPosition.Left:
+                            return eAxisPosition.Right;
+                        case eAxisPosition.Right:
+                            return eAxisPosition.Left;
+                        case eAxisPosition.Top:
+                            return eAxisPosition.Bottom;
+                        default:
+                            return eAxisPosition.Top;
+                    }
+                }
+                return ap;
+            }
+        }
+
+        private eAxisPosition GetPositionFromCrosses()
+        {
             {
                 var ap = AxisPosition;
                 if (ap == eAxisPosition.Left)
@@ -1126,7 +1149,9 @@ namespace OfficeOpenXml.Drawing.Chart
                     }
                 }
             }
-            if (Orientation == eAxisOrientation.MaxMin)
+            //Text categories keep their order. The renderer places category i from the right (horizontal) or the top (vertical) on a MaxMin axis,
+            //so reversing them here would reverse the labels a second time.
+            if (Orientation == eAxisOrientation.MaxMin && isMulti == false && (AxisType == eAxisType.Val || isDate))
             {
                 dl.Reverse();
             }

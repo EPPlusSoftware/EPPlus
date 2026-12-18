@@ -46,6 +46,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Settings
             RenderDataAttributes = true;
             Css.ResetToDefault();
             Pictures.ResetToDefault();
+            SubstituteWebFonts = true;
         }
         /// <summary>
         /// Copy the values from another settings object.
@@ -64,6 +65,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Settings
             RenderDataAttributes = copy.RenderDataAttributes;
             Css.Copy(copy.Css);
             Pictures.Copy(copy.Pictures);
+            SubstituteWebFonts = copy.SubstituteWebFonts;
         }
         /// <summary>
         /// Configure the settings.

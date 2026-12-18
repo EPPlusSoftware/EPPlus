@@ -30,23 +30,29 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var search = ArgToString(arguments, 0);
-            if (string.IsNullOrEmpty(search))
-            {
-                return CreateResult(1D, DataType.Integer);
-            }
-
-            var searchIn = ArgToString(arguments, 1);
-
-            if (string.IsNullOrEmpty(searchIn))
-            {
-                return CompileResult.GetErrorResult(eErrorType.Value);
-            }
+            var searchIn = ArgToString(arguments, 1) ?? string.Empty;
 
             var startIndex = 0;
             if (arguments.Count > 2)
             {
                 startIndex = ArgToInt(arguments, 2, out ExcelErrorValue e3) - 1;
                 if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
+            }
+
+            if (startIndex < 0 || startIndex > searchIn.Length)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
+
+            if (string.IsNullOrEmpty(search))
+            {
+                //An empty find_text matches the character at start_num.
+                return CreateResult(startIndex + 1, DataType.Integer);
+            }
+
+            if (startIndex == searchIn.Length)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
             }
             var result = searchIn.IndexOf(search, startIndex, System.StringComparison.Ordinal);
             if (result == -1)

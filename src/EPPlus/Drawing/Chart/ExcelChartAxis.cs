@@ -152,19 +152,39 @@ namespace OfficeOpenXml.Drawing.Chart
                     var wb = _chart.WorkSheet._package.Workbook;
                     foreach (var ct in _chart.PlotArea.ChartTypes)
                     {
+                        ExcelFormatTranslator seriesFormat = null;
                         if (ct.XAxis.Id == Id)
                         {
-                            return GetFormatFromSeries(ct, true);
+                            seriesFormat = GetFormatFromSeries(ct, true);
                         }
                         else if (ct.YAxis.Id == Id)
                         {
-                            return GetFormatFromSeries(ct, false);
+                            seriesFormat = GetFormatFromSeries(ct, false);
                         }
+                        else
+                        {
+                            continue;
+                        }
+                        //Without a source to link to (for example a category axis without c:cat, where the categories are 1, 2, 3...), the axis' own format code is used, as in Excel.
+                        if (seriesFormat != null) return seriesFormat;
+                        if (string.IsNullOrEmpty(f) || f.Equals("General", StringComparison.OrdinalIgnoreCase)) return null;
+                        break;
                     }
                 }
                 if (string.IsNullOrEmpty(f)) return null;
-                return new ExcelFormatTranslator(f, 0);
+                return new ExcelFormatTranslator(f, GetBuiltInFormatId(f));
             }
+        }
+
+        /// <summary>
+        /// The built-in number format id for a format code, so built-in formats are shown in their regional form as in Excel.
+        /// Excel writes the short date (id 14) as m/d/yyyy in the chart XML.
+        /// </summary>
+        private static int GetBuiltInFormatId(string format)
+        {
+            if (format.Equals("m/d/yyyy", StringComparison.OrdinalIgnoreCase)) return 14;
+            var id = OfficeOpenXml.Style.ExcelNumberFormat.GetFromBuildIdFromFormat(format);
+            return id < 0 ? 0 : id;
         }
 
         private ExcelFormatTranslator GetFormatFromSeries(ExcelChart ct, bool isXAxis)

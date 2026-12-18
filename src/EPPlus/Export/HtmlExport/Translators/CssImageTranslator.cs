@@ -32,20 +32,41 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
             drawingId = p.Picture.Id;
         }
 
-        public CssImageTranslator(HtmlSvgDrawing d)
+        public CssImageTranslator(HtmlSvgDrawing d, HtmlDrawingSettings drawingSettings)
         {
             _p = d;
+            _drawing = d;
             drawingId = d.Drawing.Id;
-            var charArr = d.Drawing.ToSvg().ToCharArray();
-            var byteArr = System.Text.Encoding.UTF8.GetBytes(charArr);
-            _encodedImage = Convert.ToBase64String(byteArr);
-            type = ePictureType.Svg;
             isDrawing = true;
+            var svg = HtmlDrawingSvg.Render(d, drawingSettings);
+            if (svg == null)
+            {
+                //The drawing failed to render. type is left null, so no css is added for it.
+                return;
+            }
+            //Percent-encoded instead of base64, which is smaller for svg.
+            _dataUri = HtmlDrawingSvg.ToCssDataUri(svg);
+            type = ePictureType.Svg;
         }
+        /// <summary>
+        /// The complete data uri of a drawing rendered to svg. Null for pictures, which use <see cref="_encodedImage"/>.
+        /// </summary>
+        string _dataUri;
+        /// <summary>
+        /// The drawing rendered to svg. Null for pictures.
+        /// </summary>
+        HtmlSvgDrawing _drawing;
 
         internal override List<Declaration> GenerateDeclarationList(TranslatorContext context)
         {
-            AddDeclaration("content", $"url('data:{GetContentType(type.Value)};base64,{_encodedImage}')");
+            if (_dataUri != null)
+            {
+                AddDeclaration("content", $"url('{_dataUri}')");
+            }
+            else
+            {
+                AddDeclaration("content", $"url('data:{GetContentType(type.Value)};base64,{_encodedImage}')");
+            }
 
             //if (context.Drawings.Position != eDrawingPosition.DontSet)
             //{
@@ -57,16 +78,17 @@ namespace OfficeOpenXml.Export.HtmlExport.Translators
             //    AddDeclaration("position", $"{context.Drawings.Position.ToString().ToLower()}");
             //}
 
-            if (_p.FromColumnOff != 0 && context.Drawings.AddMarginLeft)
+            //An svg that reaches outside the drawing is moved left and up by the overflow, so the drawing stays in place.
+            var marginLeft = HtmlDrawingSvg.GetMargin(_p.FromColumnOff, context.Drawings.AddMarginLeft, _drawing?.Overflow?.Left ?? 0D);
+            if (marginLeft != null)
             {
-                var leftOffset = _p.FromColumnOff / ExcelPicture.EMU_PER_PIXEL;
-                AddDeclaration("margin-left", $"{leftOffset}px");
+                AddDeclaration("margin-left", marginLeft);
             }
 
-            if (_p.FromRowOff != 0 && context.Drawings.AddMarginTop)
+            var marginTop = HtmlDrawingSvg.GetMargin(_p.FromRowOff, context.Drawings.AddMarginTop, _drawing?.Overflow?.Top ?? 0D);
+            if (marginTop != null)
             {
-                var topOffset = _p.FromRowOff / ExcelPicture.EMU_PER_PIXEL;
-                AddDeclaration("margin-top", $"{topOffset}px");
+                AddDeclaration("margin-top", marginTop);
             }
 
             AddDeclaration("z-index", $"{drawingId}");

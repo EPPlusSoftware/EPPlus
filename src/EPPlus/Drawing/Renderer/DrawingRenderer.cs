@@ -14,6 +14,7 @@
 using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.DrawingRenderer.RenderItems.Textbox;
+using EPPlus.DrawingRenderer.Svg;
 using EPPlus.Export.ImageRenderer.RenderItems.Shared;
 using EPPlus.Export.ImageRenderer.Utils;
 using EPPlus.Export.Utils;
@@ -44,17 +45,43 @@ namespace OfficeOpenXml.Drawing.Renderer
         /// is <see cref="FontRenderTarget.Web"/>.
         /// </param>
         internal DrawingRenderer(ExcelDrawing drawing, FontRenderTarget target, bool substituteWebFonts)
+            : this(drawing, target, substituteWebFonts, FontResolutionMode.Default)
+        {
+        }
+
+        /// <summary>
+        /// Creates a renderer for svg output with the font options of <paramref name="options"/>: the web
+        /// target, web font substitution only without embedded fonts and when
+        /// <see cref="SvgRenderOptions.SubstituteWebFonts"/> is set, and fonts resolved
+        /// for embedding (<see cref="FontResolutionMode.WebEmbedded"/>) or for referencing by name
+        /// (<see cref="FontResolutionMode.WebByName"/>).
+        /// </summary>
+        internal DrawingRenderer(ExcelDrawing drawing, SvgRenderOptions options)
+            : this(drawing,
+                   FontRenderTarget.Web,
+                   !options.EmbedFonts && options.SubstituteWebFonts,
+                   options.EmbedFonts ? FontResolutionMode.WebEmbedded : FontResolutionMode.WebByName)
+        {
+        }
+
+        /// <param name="drawing">The drawing to render.</param>
+        /// <param name="target">The output kind text is laid out for.</param>
+        /// <param name="substituteWebFonts">Whether fonts are substituted for the web before measuring.</param>
+        /// <param name="resolutionMode">How a requested font is resolved to the font text is measured with.</param>
+        internal DrawingRenderer(ExcelDrawing drawing, FontRenderTarget target, bool substituteWebFonts, FontResolutionMode resolutionMode)
         {
             Drawing = drawing;
             Bounds = drawing.GetBoundingBox();
 
             var wb = drawing._drawings.Worksheet.Workbook;
             Theme = drawing is OfficeOpenXml.Drawing.Chart.ExcelChart chart ? chart.GetRenderTheme() : wb.ThemeManager.GetOrCreateTheme();
-            RenderContext = wb.RenderContext.ForTarget(target, substituteWebFonts);
+            RenderContext = wb.RenderContext.ForTarget(target, substituteWebFonts, resolutionMode);
             ShapeDefaultFont = new RichTextFormatDrawing();
             if (drawing is ExcelShapeBase shapeBase)
             {
-                var family = RenderContext.GetFamilyForTarget(shapeBase.Font.LatinFont);
+                //A shape uses the minor theme font unless a typeface is set. Theme font references such as +mn-lt are resolved before the target substitution.
+                var latinFont = string.IsNullOrEmpty(shapeBase.Font.LatinFont) ? "+mn-lt" : shapeBase.Font.LatinFont;
+                var family = RenderContext.GetFamilyForTarget(Theme.ResolveFontName(latinFont));
                 var importFont = shapeBase.Font;
                 ShapeDefaultFont.Family = family;
                 ShapeDefaultFont.FontColor = importFont.Color;
@@ -63,7 +90,9 @@ namespace OfficeOpenXml.Drawing.Renderer
                 ShapeDefaultFont.StrikeType = (eDrawingStrikeType)importFont.Strike;
                 ShapeDefaultFont.Baseline = importFont.Baseline;
                 ShapeDefaultFont.Capitalization = (int)importFont.Capitalization;
-                ShapeDefaultFont.Size = importFont.Size;
+                //An unset size is returned as int.MinValue. Shapes default to 11 points.
+                var size = importFont.Size;
+                ShapeDefaultFont.Size = size > 0 && float.IsNaN(size) == false ? size : global::OfficeOpenXml.Drawing.Renderer.Chart.DefaultFonts2007Style.Shape.Size;
                 ShapeDefaultFont.Spacing = importFont.Spacing;
                 ShapeDefaultFont.UnderlineColor = importFont.UnderLineColor;
                 ShapeDefaultFont.UnderlineType = (eDrawingUnderLineType)importFont.UnderLine;

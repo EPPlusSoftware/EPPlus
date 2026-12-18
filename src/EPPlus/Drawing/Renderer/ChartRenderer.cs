@@ -45,6 +45,7 @@ namespace EPPlusImageRenderer
             //In modern files the styles exist at ids 101->148 
             if(chartId > 100 && chartId < 148)
             {
+                
                 chartId = chartId - 100;
             }
 
@@ -70,7 +71,7 @@ namespace EPPlusImageRenderer
         internal Color? InbuiltStyleFontColor => GetDefaultFontColor();
 
         public ChartRenderer(ExcelChart chart, SvgRenderOptions options)
-            : base(chart, options.FontTarget, options.FontTarget == FontRenderTarget.Web && !options.EmbedFonts)
+            : base(chart, options)
         {
             SetChartArea(options);
 
@@ -98,13 +99,13 @@ namespace EPPlusImageRenderer
                 Legend = null;
             }
 
-            if (Chart.Axis.Length != 0)
+            if (RenderAxes.Length != 0)
             {
                 HorizontalAxis = GetAxis(false);
                 VerticalAxis = GetAxis(true);
             }
 
-            if (chart.Axis.Length > 2)
+            if (RenderAxes.Length > 2)
             {
                 SecondVerticalAxis = GetAxis(true, 2);
                 SecondHorizontalAxis = GetAxis(false, 2);
@@ -336,16 +337,28 @@ namespace EPPlusImageRenderer
                 horizontalAxis.Title.Rectangle.Height = ChartArea.Rectangle.Height / 4;
                 horizontalAxis.Title.Rectangle.Width = horizontalAxis.Rectangle?.Width ?? Plotarea.Rectangle.Width;
 
+                var tb = horizontalAxis.Title.TextBox;
+                var actualHeight = tb.GetActualHeight();
+                double top;
                 if (horizontalAxis.Axis.AxisPosition == eAxisPosition.Top)
                 {
-                    horizontalAxis.Title.TextBox.Top = GetTopAxisTitlePos() - horizontalAxis.Title.TextBox.GetActualHeight() - 1.5;
+                    top = GetTopAxisTitlePos() - actualHeight - 1.5;
+                }
+                else if (horizontalAxis.Title.Overlay)
+                {
+                    //No space is kept for an overlay title, so it is drawn over the axis labels and ends where a title with space would end.
+                    top = GetBottomAxisTitlePos() + 1.5 - actualHeight;
                 }
                 else
                 {
-                    horizontalAxis.Title.TextBox.Top = GetBottomAxisTitlePos() + 1.5;
+                    top = GetBottomAxisTitlePos() + 1.5;
                 }
+                var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.GetActualWidth() / 2);
 
-                horizontalAxis.Title.TextBox.Left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (horizontalAxis.Title.TextBox.Width / 2);
+                //The textbox is rotated around its top left corner, so move it by the offset of its rotated bounds.
+                GetRotatedBoundsOffset(tb.Width, tb.Height, tb.Rotation, out double offsetX, out double offsetY);
+                tb.Left = left - offsetX;
+                tb.Top = top - offsetY;
             }
 
             if(horizontalAxis.DisplayUnitTitle!=null)
@@ -491,6 +504,18 @@ namespace EPPlusImageRenderer
             }
 
             //PlaceVerticalAxisTitle(verticalAxis);
+        }
+
+        /// <summary>
+        /// The top left corner of a box rotated around its own top left corner, relative to that corner.
+        /// </summary>
+        private static void GetRotatedBoundsOffset(double width, double height, double rotation, out double offsetX, out double offsetY)
+        {
+            var rad = MathHelper.Radians(rotation);
+            var cos = Math.Cos(rad);
+            var sin = Math.Sin(rad);
+            offsetX = Math.Min(Math.Min(0, width * cos), Math.Min(-height * sin, width * cos - height * sin));
+            offsetY = Math.Min(Math.Min(0, width * sin), Math.Min(height * cos, width * sin + height * cos));
         }
 
         private void PlaceVerticalAxisTitle(ChartAxisRenderer verticalAxis)
@@ -665,21 +690,44 @@ namespace EPPlusImageRenderer
             //Without a roundedCorners element Excel draws rounded corners (the RoundedCorners property returns false).
             var roundedCorners = Chart.RoundedCorners || (Chart is ExcelChartStandard standardChart && standardChart.HasRoundedCornersElement == false);
             item.Rectangle.RoundedCornerRadius = roundedCorners ? 9 : 0;
+            //The shadow, glow, inner shadow and other effects of the chart area (c:chartSpace/c:spPr/a:effectLst).
+            var effect = Chart.Effect;
+            if (effect != null)
+            {
+                item.Rectangle.Style.SetDrawingPropertiesEffects(Theme, effect);
+            }
             item.AppendRenderItems(RenderItems);
             item.SetMargins(Chart.TextBody);
             ChartArea = item;
         }
 
+        ExcelChartAxis[] _renderAxes;
+        /// <summary>
+        /// The axes to render. The series axis (c:serAx) of a 3D chart gives the depth, which is not drawn when the chart is rendered as 2D.
+        /// The legend shows the series names instead.
+        /// </summary>
+        private ExcelChartAxis[] RenderAxes
+        {
+            get
+            {
+                if (_renderAxes == null)
+                {
+                    _renderAxes = Chart.Axis.Where(x => x.AxisType != eAxisType.Serie).ToArray();
+                }
+                return _renderAxes;
+            }
+        }
+
         private ChartAxisRenderer GetAxis(bool vertical, int offset = 0)
         {
-            var axis = (ExcelChartAxisStandard)Chart.Axis[offset];
+            var axis = (ExcelChartAxisStandard)RenderAxes[offset];
             if (axis.IsVertical == vertical)
             {
                 return new ChartAxisRenderer(this, axis);
             }
-            else if (Chart.Axis.Length > offset + 1)
+            else if (RenderAxes.Length > offset + 1)
             {
-                axis = (ExcelChartAxisStandard)Chart.Axis[offset + 1];
+                axis = (ExcelChartAxisStandard)RenderAxes[offset + 1];
                 return new ChartAxisRenderer(this, axis);
             }
             return null;

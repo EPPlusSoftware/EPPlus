@@ -28,6 +28,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime;
+using System.Text;
 using System.Xml;
 using static OfficeOpenXml.Export.HtmlExport.ColumnDataTypeManager;
 
@@ -159,7 +160,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
                     if ((Settings.Drawings.Include == eDrawingInclude.Include) || (Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly))
                     {
-                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol);
+                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Drawings);
                     }
 
                     if ((Settings.Drawings.Include == eDrawingInclude.Include) || (Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly))
@@ -183,7 +184,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                     }
                     else if (headers.Count < col)
                     {
-                        contentElement.Content = headers[col];
+                        contentElement.Content = HtmlExportEncoder.HtmlEncode(headers[col]);
                     }
 
                     rowElement.AddChildElement(th);
@@ -241,90 +242,97 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             HtmlImage image = null;
             HtmlSvgDrawing drawing = null;
             bool hasFooter = table != null && table.ShowTotal;
-            while (row <= endRow)
+            //Conditional formatting rules cache values from their range during the export. Make sure no cache is left from an earlier export or from a failed one.
+            range.Worksheet.ConditionalFormatting.ClearTempExportCacheForAllCFs();
+            try
             {
-                EpplusHtmlAttribute attribute = null;
-                if (HandleHiddenRow(attribute, range.Worksheet, Settings, ref row))
+                while (row <= endRow)
                 {
-                    continue; //The row is hidden and should not be included.
-                }
-
-                HTMLElement tFoot = null;
-                if (hasFooter && row == endRow)
-                {
-                    tFoot = new HTMLElement(HtmlElements.TFoot);
-                    if (attribute != null) { tFoot.AddAttribute(attribute.AttributeName, attribute.Value); }
-                    attribute = null;
-                }
-
-                var tr = new HTMLElement(HtmlElements.TableRow);
-
-                if (attribute != null) { tr.AddAttribute(attribute.AttributeName, attribute.Value); }
-
-                if (Settings.Accessibility.TableSettings.AddAccessibilityAttributes)
-                {
-                    tr.AddAttribute("role", "row");
-
-                    if (table == null || !table.ShowFirstColumn && !table.ShowLastColumn)
+                    EpplusHtmlAttribute attribute = null;
+                    if (HandleHiddenRow(attribute, range.Worksheet, Settings, ref row))
                     {
-                        tr.AddAttribute("scope", "row");
+                        continue; //The row is hidden and should not be included.
                     }
-                }
 
-                if (Settings.SetRowHeight) AddRowHeightStyle(tr, range, row, Settings.StyleClassPrefix, IsMultiSheet);
+                    HTMLElement tFoot = null;
+                    if (hasFooter && row == endRow)
+                    {
+                        tFoot = new HTMLElement(HtmlElements.TFoot);
+                        if (attribute != null) { tFoot.AddAttribute(attribute.AttributeName, attribute.Value); }
+                        attribute = null;
+                    }
 
-                foreach (var col in _columns)
-                {
-                    if (InMergeCellSpan(row, col)) continue;
-                    var colIx = col - range._fromCol;
-                    var cell = ws.Cells[row, col];
+                    var tr = new HTMLElement(HtmlElements.TableRow);
+
+                    if (attribute != null) { tr.AddAttribute(attribute.AttributeName, attribute.Value); }
+
+                    if (Settings.Accessibility.TableSettings.AddAccessibilityAttributes)
+                    {
+                        tr.AddAttribute("role", "row");
+
+                        if (table == null || !table.ShowFirstColumn && !table.ShowLastColumn)
+                        {
+                            tr.AddAttribute("scope", "row");
+                        }
+                    }
+
+                    if (Settings.SetRowHeight) AddRowHeightStyle(tr, range, row, Settings.StyleClassPrefix, IsMultiSheet);
+
+                    foreach (var col in _columns)
+                    {
+                        if (InMergeCellSpan(row, col)) continue;
+                        var colIx = col - range._fromCol;
+                        var cell = ws.Cells[row, col];
                     if(Settings.TableStyle== eHtmlRangeTableInclude.Include && _hasIntersectingTables)
                     {
                         inRangeTable = cell.GetIntersectingTable();
                     }
-                    var dataType = HtmlRawDataProvider.GetHtmlDataTypeFromValue(cell.Value);
+                        var dataType = HtmlRawDataProvider.GetHtmlDataTypeFromValue(cell.Value);
 
-                    var tblData = new HTMLElement(HtmlElements.TableData);
+                        var tblData = new HTMLElement(HtmlElements.TableData);
 
-                    SetColRowSpan(range, tblData, cell);
+                        SetColRowSpan(range, tblData, cell);
 
                     if ((Settings.Drawings.Include == eDrawingInclude.Include) || (Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly))
-                    { 
-                        image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol);
-                    }
+                        { 
+                            image = GetImage(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol, Settings.Drawings);
+                        }
 
                     if (Settings.Drawings.Include == eDrawingInclude.Include || Settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly)
                     {
                         drawing = GetDrawing(cell.Worksheet.PositionId, cell._fromRow, cell._fromCol);
                     }
 
-                    if (cell.Hyperlink == null)
-                    {
+                        if (cell.Hyperlink == null)
+                        {
                         var t = table ?? inRangeTable;
                         var addRowScope = t == null ? false : t.ShowFirstColumn && col == t.Address._fromCol || t.ShowLastColumn && col == t.Address._toCol;
                         AddTableDataFromCell(cell, dataType, tblData, Settings, addRowScope, image, drawing, _exporterContext, inRangeTable);
-                    }
-                    else
-                    {
+                        }
+                        else
+                        {
                         GetClassData(tblData, table != null, image, cell, Settings, _exporterContext, inRangeTable, out HTMLElement contentElement);
 
-                        AddImage(contentElement, Settings, image, cell.Value);
+                            AddImage(contentElement, Settings, image, cell.Value);
                         AddDrawing(contentElement, Settings, drawing, cell.Value);
-                        AddHyperlink(contentElement, cell, Settings);
+                            AddHyperlink(contentElement, cell, Settings);
+                        }
+                        tr.AddChildElement(tblData);
                     }
-                    tr.AddChildElement(tblData);
-                }
 
-                tBody.AddChildElement(tr);
+                    tBody.AddChildElement(tr);
 
-                if (tFoot != null)
-                {
-                    tBody.AddChildElement(tFoot);
+                    if (tFoot != null)
+                    {
+                        tBody.AddChildElement(tFoot);
+                    }
+                    row++;
                 }
-                row++;
             }
-
-            range.Worksheet.ConditionalFormatting.ClearTempExportCacheForAllCFs();
+            finally
+            {
+                range.Worksheet.ConditionalFormatting.ClearTempExportCacheForAllCFs();
+            }
             return tBody;
         }
 
@@ -353,7 +361,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
                     {
                         hyperlink.AddAttribute("target", settings.HyperlinkTarget);
                     }
-                    hyperlink.Content = string.IsNullOrEmpty(cell.Text) ? eurl.Display : cell.Text;
+                    hyperlink.Content = HtmlExportEncoder.HtmlEncode(string.IsNullOrEmpty(cell.Text) ? eurl.Display : cell.Text);
                     element.AddChildElement(hyperlink);
                 }
                 else
@@ -433,7 +441,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
             {
                 var child = new HTMLElement(HtmlElements.Img);
                 var name = GetPictureName(image);
-                string imageName = HtmlExportTableUtil.GetClassName(image.Picture.Name, ((IPictureContainer)image.Picture).ImageHash);
+                string imageName = HtmlExportTableUtil.GetClassName(image.Picture.Name, image.ImageHash);
                 child.AddAttribute("alt", image.Picture.Name);
                 if (settings.Drawings.AddNameAsId)
                 {
@@ -459,33 +467,75 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
         {
             if (d != null)
             {
-                var child = new HTMLElement(HtmlElements.Img);
                 string drawingName = HtmlExportTableUtil.GetClassName(d.Drawing.Name, $"drawing{d.Drawing.Id}");
-                child.AddAttribute("alt", d.Drawing.Name);
-                if (settings.Drawings.AddNameAsId)
-                {
-                    child.AddAttribute("id", drawingName);
-                }
-
+                var altText = HtmlDrawingSvg.EncodeAttribute(HtmlDrawingSvg.GetAlternativeText(d.Drawing));
+                HTMLElement child;
                 if (settings.Drawings.Include == eDrawingInclude.IncludeInHtmlOnly)
                 {
+                    //The svg is inlined in a div. No css is written in this mode, so the position and size are set in a style attribute.
+                    var svg = HtmlDrawingSvg.Render(d, settings.Drawings);
+                    if (svg == null) return;
                     child = new HTMLElement(HtmlElements.Svg);
                     child.ElementName = "div";
-                    child.Content = d.Drawing.ToSvg();
-                    //var _encodedImage = ImageEncoder.EncodeImage(image, out type);
-
-                    //child.AddAttribute("src", $"data:{GetContentType(type.Value)};base64,{_encodedImage}");
+                    child.Content = svg;
+                    child.AddAttribute("role", "img");
+                    child.AddAttribute("aria-label", altText);
+                    var style = GetInlineDrawingStyle(d, settings.Drawings);
+                    if (string.IsNullOrEmpty(style) == false)
+                    {
+                        child.AddAttribute("style", style);
+                    }
                 }
                 else
                 {
+                    child = new HTMLElement(HtmlElements.Img);
+                    child.AddAttribute("alt", altText);
                     child.AddAttribute("class", $"{settings.StyleClassPrefix}drawing-{drawingName} {settings.StyleClassPrefix}drawing-prop-{drawingName}");
+                }
+                if (settings.Drawings.AddNameAsId)
+                {
+                    child.AddAttribute("id", drawingName);
                 }
                 parent._childElements.Add(child);
             }
         }
 
+        /// <summary>
+        /// The same position, size and margin declarations as the css of a drawing, for a style attribute.
+        /// </summary>
+        private static string GetInlineDrawingStyle(HtmlSvgDrawing d, HtmlDrawingSettings drawings)
+        {
+            var context = new TranslatorContext((CssExportSettings)null) { Drawings = drawings };
+            var sb = new StringBuilder();
+            foreach (var declaration in new CssDrawingPropertiesTranslator(d).GenerateDeclarationList(context))
+            {
+                sb.Append(declaration.Name).Append(':').Append(declaration.ValuesToString()).Append(';');
+            }
+            //An svg that reaches outside the drawing is moved left and up by the overflow, so the drawing stays in place.
+            var marginLeft = HtmlDrawingSvg.GetMargin(d.FromColumnOff, drawings.AddMarginLeft, d.Overflow?.Left ?? 0D);
+            if (marginLeft != null)
+            {
+                sb.Append($"margin-left:{marginLeft};");
+            }
+            var marginTop = HtmlDrawingSvg.GetMargin(d.FromRowOff, drawings.AddMarginTop, d.Overflow?.Top ?? 0D);
+            if (marginTop != null)
+            {
+                sb.Append($"margin-top:{marginTop};");
+            }
+            sb.Append($"z-index:{d.Drawing.Id};");
+            return sb.ToString();
+        }
+
         protected List<int> _columns = new List<int>();
         protected HtmlExportSettings Settings;
+
+        internal override HtmlDrawingSettings DrawingSettings
+        {
+            get
+            {
+                return Settings?.Drawings;
+            }
+        }
         protected readonly List<ExcelAddressBase> _mergedCells = new List<ExcelAddressBase>();
 
         protected void LoadVisibleColumns(ExcelRangeBase range)
@@ -572,11 +622,7 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
         protected string GetPictureName(HtmlImage p)
         {
-            var hash = ((IPictureContainer)p.Picture).ImageHash;
-            var fi = new FileInfo(p.Picture.Part.Uri.OriginalString);
-            var name = fi.Name.Substring(0, fi.Name.Length - fi.Extension.Length);
-
-            return HtmlExportTableUtil.GetClassName(name, hash);
+            return HtmlExportImageUtil.GetPictureName(p);
         }
 
         protected bool InMergeCellSpan(int row, int col)
@@ -862,11 +908,11 @@ namespace OfficeOpenXml.Export.HtmlExport.Exporters.Internal
 
             if (cell.IsRichText)
             {
-                contentElement.Content = cell.RichText.HtmlText;
+                contentElement.Content = GetRichTextHtml(cell, settings);
             }
             else
             {
-                contentElement.Content = ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture);
+                contentElement.Content = HtmlExportEncoder.HtmlEncode(ValueToTextHandler.GetFormattedText(cell.Value, cell.Worksheet.Workbook, cell.StyleID, false, settings.Culture));
             }
         }
 

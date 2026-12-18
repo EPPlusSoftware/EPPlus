@@ -15,6 +15,7 @@ using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.Export.ImageRenderer.Svg.Chart;
 using EPPlus.Export.Utils;
 using EPPlus.Fonts.OpenType.Integration;
+using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using EPPlus.Graphics;
 using EPPlusImageRenderer.RenderItems;
 using OfficeOpenXml.Core;
@@ -61,7 +62,9 @@ namespace EPPlusImageRenderer.Svg
         {
 
             var mf = Chart.Font.GetMeasureFont(DefaultFonts2007Style.Legend);
-            var shaper = RenderContext.FontEngine.GetShaperForFont(mf);
+            // Through the render context, so the family is substituted for the target and resolved
+            // with the context's resolution mode, as the legend text itself is.
+            var shaper = RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
             var _ttMeasurer = new OpenTypeFontTextMeasurer(shaper);
 
             if (sc.Chart.HasLegend == false && sc.Chart.Series.Count == 0)
@@ -183,12 +186,74 @@ namespace EPPlusImageRenderer.Svg
             }
         }
 
+        /// <summary>
+        /// The space between the columns of a top or bottom legend that wraps to several rows. Calibrated against Excel.
+        /// </summary>
+        const double HorizontalGridColumnSpacing = 1.75;
+        /// <summary>
+        /// The space between the rows of a top or bottom legend that wraps to several rows, added to the line height.
+        /// Calibrated against Excel: about 5.8pt for both 9pt, 10pt and 14pt legend text.
+        /// </summary>
+        const double HorizontalGridRowSpacing = 5.8;
+        /// <summary>
+        /// When the entries of a top or bottom legend do not fit in one row, Excel places them in a grid:
+        /// all columns are as wide as the widest entry, and the entries are spread evenly over the rows
+        /// (8 entries that need 2 rows get 4 columns). The legend is resized to the grid and centered.
+        /// </summary>
+        private void LayoutHorizontalLegendGrid(double entryHeight)
+        {
+            var entries = SeriesIcon.Where(x => x != null && (x.SeriesIcon != null || x.Textbox != null)).ToList();
+            if (entries.Count == 0) return;
+
+            var widest = 0D;
+            var firstTop = double.MaxValue;
+            foreach (var e in entries)
+            {
+                e.GetEntryBounds(out double left, out double top, out double right, out _);
+                widest = Math.Max(widest, right - left);
+                firstTop = Math.Min(firstTop, top);
+            }
+            if (widest <= 0) return;
+
+            var available = MaxWidth - LeftMargin - RightMargin;
+            var maxCols = (int)Math.Floor((available + HorizontalGridColumnSpacing) / (widest + HorizontalGridColumnSpacing));
+            maxCols = Math.Max(1, Math.Min(maxCols, entries.Count));
+            var rows = (int)Math.Ceiling(entries.Count / (double)maxCols);
+            var cols = (int)Math.Ceiling(entries.Count / (double)rows);
+            var rowStep = entryHeight + HorizontalGridRowSpacing;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                e.GetEntryBounds(out double left, out double top, out _, out _);
+                var col = i % cols;
+                var row = i / cols;
+                e.OffsetX = LeftMargin + col * (widest + HorizontalGridColumnSpacing) - left;
+                e.OffsetY = firstTop + row * rowStep - top;
+            }
+
+            Rectangle.Width = LeftMargin + cols * widest + (cols - 1) * HorizontalGridColumnSpacing + RightMargin;
+            Rectangle.Left = (ChartRenderer.ChartArea.Rectangle.Width - Rectangle.Width) / 2;
+            Rectangle.Height = TopMargin + entryHeight + (rows - 1) * rowStep + BottomMargin;
+            if (Position == eLegendPosition.Bottom)
+            {
+                Rectangle.Top = ChartRenderer.ChartArea.Rectangle.Height - Rectangle.Height - BottomMargin - TopMargin;
+            }
+        }
+
         private void FitHorizontalLegend(double entryHeight)
         {
             if ((Position != eLegendPosition.Top && Position != eLegendPosition.Bottom) ||
                 SeriesIcon.Count == 0 ||
                 Chart.PlotArea.ChartTypes.Any(x => x.IsTypePieDoughnut()))
             {
+                return;
+            }
+
+            var textRows = SeriesIcon.Where(x => x.Textbox != null).Select(x => Math.Round(x.Textbox.Top, 2)).Distinct().Count();
+            if (textRows > 1)
+            {
+                LayoutHorizontalLegendGrid(entryHeight);
                 return;
             }
 
@@ -395,7 +460,9 @@ namespace EPPlusImageRenderer.Svg
                     rect.Left = (ChartRenderer.ChartArea.Rectangle.Width - rect.Width) / 2;
                     if (l.Position == eLegendPosition.Top)
                     {                        
-                        rect.Top = ChartRenderer.Title?.Rectangle.Bottom ?? 0D + MarginHeight;
+                        //Below the title: its top margin (8) + its height + a gap (8), as for the top-right legend.
+                        //(Title?.Rectangle.Bottom ?? 0D + MarginHeight never added the margin, as ?? binds weaker than +.)
+                        rect.Top = ChartRenderer.Title == null ? MarginHeight : ChartRenderer.Title.Rectangle.Height + 8 + 8;
                     }
                     else
                     {
@@ -476,7 +543,7 @@ namespace EPPlusImageRenderer.Svg
 
             if (_ttMeasurer == null)
             {
-                _ttMeasurer = new OpenTypeFontTextMeasurer(RenderContext.FontEngine.GetShaperForFont(mf));
+                _ttMeasurer = new OpenTypeFontTextMeasurer(RenderContext.GetMeasurementShaper(new FontFormatBase(mf)));
             }
 
             TextMeasurement tm;
@@ -514,7 +581,7 @@ namespace EPPlusImageRenderer.Svg
                 {
                     maxIconLength = il;
                 }
-                if (c.ChartType == eChartType.Pie && maxIconLength < MinPieLength)
+                if (ChartTypeFallback.GetRenderChartType(c) == eChartType.Pie && maxIconLength < MinPieLength)
                 {
                     maxIconLength = MinPieLength;
                 }                
@@ -598,7 +665,7 @@ namespace EPPlusImageRenderer.Svg
                         {
                             var sls = new DrawingLegendSerie();
 
-                            switch (ct.ChartType)
+                            switch (ChartTypeFallback.GetRenderChartType(ct))
                             {
                                 case eChartType.Line:
                                 case eChartType.LineMarkers:
@@ -620,8 +687,17 @@ namespace EPPlusImageRenderer.Svg
                                 case eChartType.PieExploded:
                                     if (ix == 0)
                                     {
+                                        string defaultTxtFillColor = "";
+                                        if (ShapeDefaultFont == null || ShapeDefaultFont.FontColor.IsEmpty)
+                                        {
+                                            defaultTxtFillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                                        }
+                                        else
+                                        {
+                                            defaultTxtFillColor = "#" + ShapeDefaultFont.FontColor.ToColorString();
+                                        }
                                         var preCount = SeriesIcon?.Count ?? 0;
-                                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, index, pSls, s, sls, entryWidth, entryHeight, maxIconLength);
+                                        LegendIconRenderer.SetPieLegend(ChartRenderer, this, ct, index, pSls, s, sls, entryWidth, entryHeight, maxIconLength, defaultTxtFillColor);
                                         pSls = null;
                                         sls = null;
                                     }
@@ -649,7 +725,14 @@ namespace EPPlusImageRenderer.Svg
                             {
                                 if(sls.Textbox != null)
                                 {
-                                    sls.Textbox.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                                    if(ShapeDefaultFont == null || ShapeDefaultFont.FontColor.IsEmpty)
+                                    {
+                                        sls.Textbox.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
+                                    }
+                                    else
+                                    {
+                                        sls.Textbox.Style.FillColor = "#" + ShapeDefaultFont.FontColor.ToColorString();
+                                    }
                                 }
                                 
                                 SeriesIcon.Add(sls);
@@ -701,7 +784,6 @@ namespace EPPlusImageRenderer.Svg
 
                         SetTrendlineLegend(ct, ix, index, pSls, pos, tl, sls, entryWidth, entryHeight);
 
-                        
                         if (sls.Textbox.Bottom > Rectangle.Height)
                         {
                             if(sls.Textbox.Bottom < _maxHeight)
@@ -742,7 +824,7 @@ namespace EPPlusImageRenderer.Svg
             var tbLeft = si.X1 + LineLength + MarginIconText;
             var tbTop = si.Y2 - entryHeight * 0.5;    //TODO:Should probably be font ascent 
             double tbWidth;
-            tbWidth = Rectangle.Width - tbLeft;
+            tbWidth = LegendIconRenderer.GetTextBoxWidth(this, tbLeft);
 
             var tbHeight = entryHeight;
             sls.Textbox = new DrawingTextBody(RenderContext, Chart, Rectangle, DefaultFonts2007Style.DataLabels, tbLeft, tbTop, tbWidth, tbHeight, false, true);

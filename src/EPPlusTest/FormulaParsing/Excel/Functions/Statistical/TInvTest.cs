@@ -98,5 +98,22 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
                 Assert.AreEqual(1.09781350, result);
             }
         }
+
+        [TestMethod]
+        public void TInvShouldHandleVerySmallProbabilities()
+        {
+            // Issue #2643
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = "T.INV(1E-10,3)";
+                sheet.Cells["A2"].Formula = "T.INV(1E-10,2)";
+                sheet.Cells["A3"].Formula = "T.INV(0.75,2)";
+                sheet.Calculate();
+                Assert.AreEqual(-2225.7692846830932, System.Convert.ToDouble(sheet.Cells["A1"].Value), System.Math.Abs(-2225.7692846830932) * 1E-9);
+                Assert.AreEqual(-70710.67810804816, System.Convert.ToDouble(sheet.Cells["A2"].Value), System.Math.Abs(-70710.67810804816) * 1E-9);
+                Assert.AreEqual(0.8164965809277261, System.Convert.ToDouble(sheet.Cells["A3"].Value), 1E-9);
+            }
+        }
     }
 }
