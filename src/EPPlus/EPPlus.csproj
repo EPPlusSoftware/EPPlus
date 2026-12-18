@@ -1,9 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFrameworks>net8.0;net9.0;net10.0;netstandard2.1;netstandard2.0;net462</TargetFrameworks>
-		<AssemblyVersion>9.0.0.1</AssemblyVersion>
-		<FileVersion>9.0.0.1</FileVersion>
-		<Version>9.0.0-preview2</Version>
+		<AssemblyVersion>9.0.0.2</AssemblyVersion>
+		<FileVersion>9.0.0.2</FileVersion>
+		<Version>9.0.0-rc</Version>
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 		<!-- Include the referenced project binaries in the generated NuGet package -->
 		<TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeReferencedProjectsInPackage</TargetsForTfmSpecificBuildOutput>
@@ -20,7 +20,7 @@
 		<PackageReadmeFile>readme.md</PackageReadmeFile>
 		<Copyright>EPPlus Software AB</Copyright>
 		<PackageReleaseNotes>
-			EPPlus 9.0.0-preview2
+			EPPlus 9.0.0-rc
 
 			IMPORTANT NOTICE!
 			From version 5 EPPlus changes the license model using a dual license, Polyform Non Commercial / Commercial license.
@@ -28,8 +28,17 @@
 			Commercial licenses can be purchased from https://epplussoftware.com
 			This applies to EPPlus version 5 and later. Earlier versions are still licensed LGPL.
 
+			## Version 9.0.0-rc
+			* Pdf export of workbooks, worksheets and ranges, including PDF/A support.
+			* Export of shapes, pictures and charts to svg (line-, bar-, column-, pie- and combo charts).
+			* The HTML export now includes pictures, shapes and supported charts by default. Charts and shapes are included as svg.
+			* .NET Framework 3.5 is no longer supported. See https://epplussoftware.com/docs/versions/breaking-changes-in-epplus-9/
+			* Release notes and fixes since preview 2 - See https://epplussoftware.com/Developers/MinorFeaturesAndIssues
+			* New Sample site: See https://samples.epplussoftware.com/EPPlus9
+
 			## Version 8.7.4
 			* Fix for security advisory GHSA-jxpr-x56x-3cv5, GHSA-j5x7-g4rr-q465, GHSA-rm3x-hx62-f85q and GHSA-x78q-5xm8-77c9.
+
 			## Version 9.0.0-preview2
 			* Pdf export of ranges and tables.
 			* Export of shapes and charts to svg (Support for Line-, bar-, column-, pie and combo charts).
@@ -38,7 +47,7 @@
 			* New Sample site: See https://samples.epplussoftware.com/EPPlus9
 
 			## Version 8.7.3
-			* Minor bug fixes. 
+			* Minor bug fixes.
 
 			## Version 8.7.2
 			* Fix for security advisory GHSA-f4h2-2r6m-w59r.
@@ -618,6 +627,7 @@
 			A list of fixed issues can be found here https://epplussoftware.com/docs/8.6/articles/fixedissues.html
 
 			Version history
+			9.0.0-rc		20261218 Pdf export of ranges and tables. Export of shapes and charts to svg. See https://epplussoftware.com/Developers/MinorFeaturesAndIssues
 			8.7.4			20261215 Updated references for security vulnerabilities. Minor bug fixes. https://epplussoftware.com/Developers/MinorFeaturesAndIssues
 			9.0.0-preview2	20261112 Pdf export of ranges and tables. Export of shapes and charts to svg. See https://epplussoftware.com/Developers/MinorFeaturesAndIssues
 			8.7.3			20261123 Minor bug fixes.
