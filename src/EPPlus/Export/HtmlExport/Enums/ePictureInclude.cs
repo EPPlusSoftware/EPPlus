@@ -17,13 +17,13 @@ namespace OfficeOpenXml.Export.HtmlExport
 {
     /// <summary>
     /// Obsolete: How to include picture drawings in the html
-    /// <see cref="HtmlDrawingSettings.DrawTypeInclude"/>
+    /// <see cref="HtmlDrawingSettings.Include"/>
     /// </summary>
     [Obsolete("Use general Drawings.Include property to set drawing behaviour.")]
     public enum ePictureInclude
     {
         /// <summary>
-        /// Do not include pictures in the html export. Default
+        /// Do not include pictures in the html export.
         /// </summary>
         Exclude,
         /// <summary>
@@ -31,7 +31,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// </summary>
         IncludeInCssOnly,
         /// <summary>
-        /// Include the images in the html export.
+        /// Include the images in the html export. Default
         /// </summary>
         Include,
         /// <summary>

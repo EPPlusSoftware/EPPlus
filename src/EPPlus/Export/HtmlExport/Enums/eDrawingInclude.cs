@@ -11,7 +11,7 @@ namespace OfficeOpenXml.Export.HtmlExport
     public enum eDrawingInclude
     {
         /// <summary>
-        /// Do not include supported drawing objects in the html export. Default
+        /// Do not include supported drawing objects in the html export.
         /// </summary>
         Exclude,
         /// <summary>
@@ -19,7 +19,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// </summary>
         IncludeInCssOnly,
         /// <summary>
-        /// Include the drawings as images in the html export.
+        /// Include the drawings as images in the html export. Default
         /// </summary>
         Include,
         /// <summary>

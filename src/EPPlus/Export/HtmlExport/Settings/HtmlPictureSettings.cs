@@ -28,7 +28,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         }
 
         /// <summary>
-        /// If picture drawings should be included in the html. Default is <see cref="ePictureInclude.Exclude"/>
+        /// If picture drawings should be included in the html. Default is <see cref="ePictureInclude.Include"/>
         /// </summary>
         public ePictureInclude Include
         {
@@ -160,7 +160,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// </summary>
         public void ResetToDefault()
         {
-            Include = ePictureInclude.Exclude;
+            Include = ePictureInclude.Include;
             Position = ePicturePosition.Relative;
             AddMarginLeft = false;
             AddMarginTop = false;

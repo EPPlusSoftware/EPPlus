@@ -23,6 +23,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         public Func<ExcelDrawing, bool> ExcludeDrawingHandler { get; set; } = null;
         /// <summary>
         /// If a drawing should be included in the export or not. Only pictures and drawings with <see cref="ExcelDrawing.SupportsSvgExport"/> set to true will be included.
+        /// Default is <see cref="eDrawingInclude.Include"/>.
         /// </summary>
         public eDrawingInclude Include = eDrawingInclude.Include;
         /// <summary>

@@ -121,9 +121,10 @@ namespace OfficeOpenXml.Interfaces.Fonts
         /// </para>
         /// <para>
         /// For web output the default policy subsets only fonts whose fsType permits it and that name
-        /// an open licence (<see cref="FontEmbeddingInfo.HasOpenLicense"/>); other fonts are referenced
-        /// by name. <see cref="FontEmbeddingDecision.EmbedWhole"/> is not supported for web output, and
-        /// such a font is referenced by name.
+        /// an open licence (<see cref="FontEmbeddingInfo.HasOpenLicense"/>). Text in another font is
+        /// measured and drawn with the first font of its fallback chain that may be embedded, or with the
+        /// bundled Archivo Narrow. <see cref="FontEmbeddingDecision.EmbedWhole"/> is not supported for
+        /// web output, and such a font is referenced by name.
         /// </para>
         /// <para>
         /// Fonts bundled with EPPlus are always subsetted, and the callback is not called for them.
