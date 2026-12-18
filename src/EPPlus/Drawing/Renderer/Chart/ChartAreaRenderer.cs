@@ -24,15 +24,7 @@ namespace EPPlusImageRenderer.Svg
     {
         public ChartAreaRenderer(ChartRenderer sc, SvgRenderOptions options) : base(sc)
         {
-            if(options.Width.HasValue)
-            {
-                sc.Bounds.Width = options.Width.Value;
-            }
-            if (options.Height.HasValue)
-            {
-                sc.Bounds.Height = options.Height.Value;
-            }
-
+            //sc.Bounds already holds the size the chart is laid out for (SvgRenderOptions.Width and Height in points), set by DrawingRenderer.
             Rectangle = new RectRenderItem(sc.Bounds);
         }
 

@@ -65,14 +65,18 @@ namespace OfficeOpenXml.Drawing.Renderer
         public ShapeRenderer(ExcelShape shape, SvgRenderOptions options)
             : base(shape, options)
         {
-            Initialize(shape);
+            Initialize(shape, options);
         }
 
-        private void Initialize(ExcelShape shape)
+        private void Initialize(ExcelShape shape, SvgRenderOptions options = null)
         {
             var style = shape.Style;
 
-            var parentBounds = shape.GetBoundingBox();
+            //The size the shape is laid out for, in pixels. SvgRenderOptions.Width and Height replace the size of the shape when set.
+            var width = options?.Width ?? shape._width;
+            var height = options?.Height ?? shape._height;
+
+            var parentBounds = shape.GetBoundingBox(options);
             var shapeGroup = new GroupRenderItem(parentBounds, shape.Rotation);
             //A shape is rotated around its center. Without a rotation point the group is rotated around its top left corner.
             shapeGroup.RotationPoint = new TranformPoint(parentBounds.Width / 2, parentBounds.Height / 2);
@@ -93,11 +97,11 @@ namespace OfficeOpenXml.Drawing.Renderer
                 var shapeDef = PresetShapeDefinitions.ShapeDefinitions[(ShapeStyle)style].Clone();
                 if (shape.HasCustomAdjustmentPoints())
                 {
-                    shapeDef.Calculate(shape._width, shape._height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, shape.GetAdjustmentPointsNames().ToList(), shape.GetAdjustmentPointsList().ToList());
+                    shapeDef.Calculate(width, height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, shape.GetAdjustmentPointsNames().ToList(), shape.GetAdjustmentPointsList().ToList());
                 }
                 else
                 {
-                    shapeDef.Calculate(shape._width, shape._height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, null, null);
+                    shapeDef.Calculate(width, height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, null, null);
                 }
 
                 //Draw Filled path's

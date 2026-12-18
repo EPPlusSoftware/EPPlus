@@ -42,6 +42,9 @@ namespace OfficeOpenXml.Export.HtmlExport
                     o.SubstituteWebFonts = settings.SubstituteWebFonts;
                     settings.SvgOptions?.Invoke(o);
                     o.UseFallbackForUnsupportedChartTypes = settings.UseFallbackForUnsupportedChartTypes;
+                    // The drawing is placed in the cells with its own size.
+                    o.Width = null;
+                    o.Height = null;
                 }
                 var svg = d.Drawing.ToSvg(o, out SvgOverflow overflow);
                 d.Overflow = overflow ?? new SvgOverflow();
