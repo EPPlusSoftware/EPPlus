@@ -1,4 +1,5 @@
 ﻿using EPPlus.DrawingRenderer.RenderItems;
+using EPPlus.DrawingRenderer.Svg;
 using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using OfficeOpenXml;
@@ -23,6 +24,24 @@ namespace EPPlus.Export.Utils
                 Width = drawing.GetPixelWidth().PixelToPoint(),
                 Height = drawing.GetPixelHeight().PixelToPoint()
             };
+        }
+
+        /// <summary>
+        /// The bounds the drawing is laid out for in svg output, in points.
+        /// <see cref="SvgRenderOptions.Width"/> and <see cref="SvgRenderOptions.Height"/> replace the size of the drawing when set.
+        /// </summary>
+        internal static BoundingBox GetBoundingBox(this ExcelDrawing drawing, SvgRenderOptions options)
+        {
+            var bounds = drawing.GetBoundingBox();
+            if (options?.Width != null)
+            {
+                bounds.Width = ((double)options.Width.Value).PixelToPoint();
+            }
+            if (options?.Height != null)
+            {
+                bounds.Height = ((double)options.Height.Value).PixelToPoint();
+            }
+            return bounds;
         }
 
         internal static List<object> LoadSeriesValues(ExcelChart chart, string serieAddressInput, double[] numLiterals, string[] strLiterals)

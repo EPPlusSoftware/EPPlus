@@ -55,6 +55,7 @@ namespace OfficeOpenXml.Drawing.Renderer
         /// <see cref="SvgRenderOptions.SubstituteWebFonts"/> is set, and fonts resolved
         /// for embedding (<see cref="FontResolutionMode.WebEmbedded"/>) or for referencing by name
         /// (<see cref="FontResolutionMode.WebByName"/>).
+        /// The drawing is laid out for <see cref="SvgRenderOptions.Width"/> and <see cref="SvgRenderOptions.Height"/> when they are set.
         /// </summary>
         internal DrawingRenderer(ExcelDrawing drawing, SvgRenderOptions options)
             : this(drawing,
@@ -62,6 +63,7 @@ namespace OfficeOpenXml.Drawing.Renderer
                    !options.EmbedFonts && options.SubstituteWebFonts,
                    options.EmbedFonts ? FontResolutionMode.WebEmbedded : FontResolutionMode.WebByName)
         {
+            Bounds = drawing.GetBoundingBox(options);
         }
 
         /// <param name="drawing">The drawing to render.</param>

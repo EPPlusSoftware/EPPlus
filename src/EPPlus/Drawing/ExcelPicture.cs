@@ -683,7 +683,7 @@ namespace OfficeOpenXml.Drawing
         }
 
         /// <summary>
-        /// Renders the picture to svg. The image is embedded as it is, stretched to the size of the drawing,
+        /// Renders the picture to svg. The image is embedded as it is, stretched to the size of the drawing (or to <see cref="SvgRenderOptions.Width"/> and <see cref="SvgRenderOptions.Height"/> when set),
         /// with the rotation and flips of the picture. Cropping, borders and effects are not rendered.
         /// </summary>
         internal string RenderSvg(SvgRenderOptions options)
@@ -696,7 +696,7 @@ namespace OfficeOpenXml.Drawing
 
             var sb = new StringBuilder();
             //The shape renderer writes the svg element with the size options, the defs and the style, so a picture is written as a drawing of the same kind.
-            var svg = new SvgShapeRenderer(this.GetBoundingBox(), sb, options);
+            var svg = new SvgShapeRenderer(this.GetBoundingBox(options), sb, options);
             svg.Render(new List<Transform>());
             var bounds = svg.Bounds;
 
