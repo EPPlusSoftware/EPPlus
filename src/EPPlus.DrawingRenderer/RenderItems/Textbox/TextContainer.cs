@@ -201,6 +201,8 @@ namespace EPPlus.DrawingRenderer.RenderItems.Textbox
             _marginGroup.Name = "MarginGroup";
         }
 
+        TranformPoint RotationPoint = Vector2.Zero;
+
         /// <summary>
         /// The point InnerRotation turns the box around, relative to where the box starts:
         /// <see cref="BoxCenter"/> with <see cref="RotationAnchor.Middle"/>, 0,0 with <see cref="RotationAnchor.TopLeft"/>.
