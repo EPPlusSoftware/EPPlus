@@ -39,6 +39,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
         internal override Color? DefaultBorderColor => null;
 
         double? SummedSeries = null;
+        int[] _roundedPercents = null;
 
         GroupRenderItem DatalabelsGroup;
 
@@ -64,6 +65,11 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     SummedSeries += ConvertUtil.GetValueDouble(yValues[i]);
                 }
+
+                if (ShowsPercent(serie._chart))
+                {
+                    _roundedPercents = CalculateRoundedPercentages(yValues);
+                }
             }
 
             if (dlbl.TextBody.Paragraphs.Count != 0)
@@ -88,13 +94,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 {
                     var yVal = yValues == null ? null : yValues[i];
                     var xVal = xValues == null ? (i+1).ToString() : xValues[i];
+                    int? roundedPercent = _roundedPercents != null && i < _roundedPercents.Length ? _roundedPercents[i] : (int?)null;
                     if (dlblSerie == null)
                     {
-                        AddDatalabel(serie, dlbl, xVal, yValues[i], maxBounds);
+                        AddDatalabel(serie, dlbl, xVal, yValues[i], maxBounds, roundedPercent);
                     }
                     else
                     {
-                        AddDatalabel(serie, dlblSerie, xVal, yValues[i], maxBounds);
+                        AddDatalabel(serie, dlblSerie, xVal, yValues[i], maxBounds, roundedPercent);
                     }
                     //Bit strange but in e.g. pie charts each datapoint counts as a new series for the purposes of legendIcons etc.
                     _serieIndex++;
@@ -106,13 +113,14 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var customIndex = 0;
                 for (int i = 0; i < serie.NumberOfItems; i++)
                 {
+                    int? roundedPercent = _roundedPercents != null && i < _roundedPercents.Length ? _roundedPercents[i] : (int?)null;
                     if (i == nextIndex)
                     {
                         var dataLabel = dlblSerie.DataLabels[customIndex++];
                         var individualIndex = dataLabel.Index;
                         var yVal = yValues == null ? null : yValues[i];
                         var xVal = xValues == null ? null : xValues[i];
-                        AddDatalabel(serie, dataLabel, xVal, yVal, maxBounds);
+                        AddDatalabel(serie, dataLabel, xVal, yVal, maxBounds, roundedPercent);
 
                         if (customIndex < dlblSerie.DataLabels.Count)
                         {
@@ -123,7 +131,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     {
                         var yVal = yValues == null ? null : yValues[i];
                         var xVal = xValues == null ? null : xValues[i];
-                        AddDatalabel(serie, dlblSerie, xVal, yValues[i], maxBounds);
+                        AddDatalabel(serie, dlblSerie, xVal, yValues[i], maxBounds, roundedPercent);
                     }
                 }
             }
@@ -206,7 +214,151 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
             return chartType != null && chartType.IsTypePieDoughnut();
         }
 
-        private void AddDatalabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, BoundingBox maxBounds)
+        /// <summary>
+        /// Rounds slice percentages to integers matching Excel's behavior:
+        /// round each slice half-away-from-zero first, then adjust by 1 the slices with the
+        /// largest rounding error in the needed direction (breaking ties by earliest index).
+        /// </summary>
+        internal static int[] CalculateRoundedPercentages(IReadOnlyList<object> yValues)
+        {
+            var count = yValues.Count;
+            var result = new int[count];
+            if (count == 0)
+            {
+                return result;
+            }
+
+            var values = new double[count];
+            double total = 0d;
+            for (int i = 0; i < count; i++)
+            {
+                var v = Math.Abs(ConvertUtil.GetValueDouble(yValues[i]));
+                if (!double.IsNaN(v) && !double.IsInfinity(v))
+                {
+                    values[i] = v;
+                    total += v;
+                }
+            }
+
+            if (total <= 0d)
+            {
+                return result;
+            }
+
+            var errors = new double[count];
+            var indices = new int[count];
+            int roundedSum = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                double exact = values[i] / total * 100d;
+                int rounded = (int)Math.Round(exact, 0, MidpointRounding.AwayFromZero);
+                result[i] = rounded;
+                // Positive error => rounded down; negative error => rounded up.
+                errors[i] = exact - rounded;
+                indices[i] = i;
+                roundedSum += rounded;
+            }
+
+            int diff = 100 - roundedSum;
+            if (diff > 0)
+            {
+                Array.Sort(indices, (a, b) =>
+                {
+                    int cmp = errors[b].CompareTo(errors[a]);
+                    return cmp != 0 ? cmp : a.CompareTo(b);
+                });
+
+                int toAdjust = Math.Min(diff, count);
+                for (int i = 0; i < toAdjust; i++)
+                {
+                    result[indices[i]]++;
+                }
+            }
+            else if (diff < 0)
+            {
+                Array.Sort(indices, (a, b) =>
+                {
+                    int cmp = errors[a].CompareTo(errors[b]);
+                    return cmp != 0 ? cmp : a.CompareTo(b);
+                });
+
+                int toAdjust = Math.Min(-diff, count);
+                for (int i = 0; i < toAdjust; i++)
+                {
+                    result[indices[i]]--;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Returns true if the given number format is a percent format with decimal places (e.g. "0.0%", "0.00%").
+        /// </summary>
+        internal static bool IsDecimalPercentFormat(string format)
+        {
+            if (string.IsNullOrEmpty(format) || format.Equals("General", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            bool inQuote = false;
+            bool inBracket = false;
+            bool hasPercent = false;
+            bool seenDecimal = false;
+            bool hasDecimalDigit = false;
+
+            for (int i = 0; i < format.Length; i++)
+            {
+                char c = format[i];
+                if (inQuote)
+                {
+                    if (c == '"') inQuote = false;
+                    continue;
+                }
+                if (inBracket)
+                {
+                    if (c == ']') inBracket = false;
+                    continue;
+                }
+                if (c == '\\')
+                {
+                    i++;
+                    continue;
+                }
+                if (c == '"')
+                {
+                    inQuote = true;
+                    continue;
+                }
+                if (c == '[')
+                {
+                    inBracket = true;
+                    continue;
+                }
+                if (c == ';')
+                {
+                    break;
+                }
+                if (c == '%')
+                {
+                    hasPercent = true;
+                }
+                else if (c == '.')
+                {
+                    seenDecimal = true;
+                }
+                else if (seenDecimal && (c == '0' || c == '#' || c == '?'))
+                {
+                    hasDecimalDigit = true;
+                }
+            }
+
+            return hasPercent && hasDecimalDigit;
+        }
+
+        private void AddDatalabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, BoundingBox maxBounds, int? roundedPercent = null)
         {
             //We don't add it if it's specified to be deleted
             if (dataLabel.HasDeleteNode == false)
@@ -214,7 +366,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var newDataLabel = new SvgDataLabelPoint(ChartRenderer, dataLabel, DefaultFillColor);
 
                 var dlblName = $"DatalabelPoint_{dataLabels.Count}";
-                newDataLabel.ImportDataLabel(serie, dataLabel, xValue, yValue, defaultParagraph, maxBounds, _defaultMargins, SummedSeries);
+                newDataLabel.ImportDataLabel(serie, dataLabel, xValue, yValue, defaultParagraph, maxBounds, _defaultMargins, SummedSeries, roundedPercent);
                 newDataLabel.DataLabelPointContainer.Name = dlblName;
 
                 if (dataLabel.ShowLegendKey)
