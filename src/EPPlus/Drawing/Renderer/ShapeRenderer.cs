@@ -14,13 +14,11 @@ using EPPlus.DrawingRenderer;
 using EPPlus.DrawingRenderer.RenderItems;
 using EPPlus.DrawingRenderer.ShapeDefinitions;
 using EPPlus.DrawingRenderer.Svg;
-using EPPlus.Export.ImageRenderer.Utils;
 using EPPlus.Export.Utils;
 using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
-using OfficeOpenXml;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.Interfaces.Drawing.Text;
@@ -30,8 +28,6 @@ using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using static Microsoft.IO.RecyclableMemoryStreamManager;
 using Vector2 = EPPlus.Graphics.Geometry.Vector2;
 
 namespace OfficeOpenXml.Drawing.Renderer

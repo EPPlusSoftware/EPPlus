@@ -20,17 +20,16 @@ namespace EPPlus.DrawingRenderer.Svg
     public class SvgRenderOptions
     {
         /// <summary>
-        /// The width of the drawing in pixels. Overrides the width of the drawing if set.
+        /// The layout width in pixels
         /// For output sizing, use the <see cref="SvgSize"/> property instead.
         /// </summary>
         public int? Width { get; set; }
         /// <summary>
-        /// The height of the drawing in pixels. Overrides the height of the drawing if set.
+        /// The layout Height in pixels
         /// For output sizing, use the <see cref="SvgSize"/> property instead.
         /// </summary>
         public int? Height { get; set; }
         /// <summary>
-        /// The width and height of the svg image. If not set, the size of the drawing is used.
         /// The width and height of the svg image. If not set, the size of the drawing is used.
         /// </summary>
         public SvgSize SvgSize { get; } = new SvgSize();
