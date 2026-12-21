@@ -38,8 +38,8 @@
 
 
     <ItemGroup>
-      <Folder Include="Chart\ClaudeTextContainer\" />
-      <Folder Include="Chart\ClaudeTestViewModel\" />
+      <Folder Include="Chart\TextContainerTests\" />
+      <Folder Include="Chart\TestsForChartViewer\" />
     </ItemGroup>
 
 </Project>
