@@ -509,6 +509,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
                     }
                     lineDp.Style.SetDrawingPropertiesBorder(ChartRenderer.Theme, dp.Border, chartType.StyleManager.Style?.SeriesLine.BorderReference.Color, true, () => ChartDrawingObject.GetLegacySeriesColor(ChartRenderer.Theme, ChartRenderer.Chart, serie.Index, ChartDrawingObject.GetLegacySeriesCount(ChartRenderer.Chart)) ?? ChartTypeDrawer.GetVaryColor(ChartRenderer.Theme, ChartRenderer.Chart.StyleManager, serie.Index + startSerie, _totalDataPoints / 6, chartType.Series.Count == 1), ChartDrawingObject.GetLegacyLineSeriesWidth((int)ChartRenderer.Chart.Style));
                     lineDp.Style.SetDrawingPropertiesEffects(ChartRenderer.Theme, dp.Effect);
+                    SetDefaultLineCap(lineDp.Style, dp.Border);
                     dataPointOverrides.Add(lineDp);
                 }
                 dataPoints.Add(pt);   //One entry per value index, null for blanks and #N/A.
@@ -542,6 +543,7 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             linePath.Style.FillColor = "none";    //No fill for line
             linePath.Style.StrokeMiterLimit = 4;  //A much higher value of the miter limit, might cause the "spike" to get beyond the data point on the vertical scale..
             linePath.Style.LineJoin = LineJoin.Round;
+            SetDefaultLineCap(linePath.Style, serie.Border);
             if (varyColors == false)
             {
                 SeriesRenderItems.Add(linePath);
@@ -549,6 +551,18 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart
             SeriesRenderItems.AddRange(dataPointOverrides);
             SeriesRenderItems.AddRange(markerItems);
             SeriesRenderItems.AddRange(errorBars);
+        }
+
+        /// <summary>
+        /// Excel draws the ends of a line series round when its a:ln has no cap attribute, for example in charts
+        /// made by other tools without a chart style part. An explicit cap is set by SetDrawingPropertiesBorder.
+        /// </summary>
+        private static void SetDefaultLineCap(RenderItemStyle style, ExcelDrawingBorder border)
+        {
+            if (border == null || border.HasLineCap == false)
+            {
+                style.LineCap = LineCap.Round;
+            }
         }
 
         private LineRenderItem GetVaryColorSegment(ExcelLineChart chartType, ExcelLineChartSerie serie, int pointIndex, int pointCount, double x1, double y1, double x2, double y2)

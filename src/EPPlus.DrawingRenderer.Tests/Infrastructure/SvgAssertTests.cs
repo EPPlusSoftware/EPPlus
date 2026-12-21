@@ -81,6 +81,12 @@ namespace EPPlus.DrawingRenderer.Tests
         }
 
         [TestMethod]
+        public void NaNAfterPathCommand_IsReportedAsNaN()
+        {
+            AssertFails(Svg("<path d=\"M1 2LNaN NaNA5 5 0 0 1 NaN 3Z\"/>"), "invalid numbers: NaN NaN NaN");
+        }
+
+        [TestMethod]
         public void InfinityInWidth_Fails()
         {
             AssertFails(Svg("<rect width=\"Infinity\" height=\"1\"/>"), "Infinity");

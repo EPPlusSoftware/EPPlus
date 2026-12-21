@@ -35,7 +35,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
             get
             {
                 var types = new[] { eChartType.ColumnClustered, eChartType.BarStacked, eChartType.LineMarkers, eChartType.Area, eChartType.Pie, eChartType.Doughnut, eChartType.XYScatterLines };
-                var data = new[] { ChartData.Negative, ChartData.AllZero, ChartData.SinglePoint, ChartData.Empty, ChartData.Decimals };
+                var data = new[] { ChartData.Negative, ChartData.AllNegative, ChartData.AllZero, ChartData.SinglePoint, ChartData.Empty, ChartData.Decimals };
                 return from t in types from d in data select new object[] { t, d };
             }
         }
@@ -82,6 +82,46 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
             }
         }
 
+        /// <summary>
+        /// A chart without series has no values on its axes. This once wrote NaN for gridlines and tick marks.
+        /// Excel draws such a chart blank: no axis lines, tick marks or gridlines.
+        /// </summary>
+        [TestMethod]
+        [DynamicData(nameof(ChartTypes))]
+        public void ChartType_WithoutSeries_RendersValidSvgOrIsNotSupported(eChartType type)
+        {
+            var context = type + "/NoSeries";
+            using (var p = CreatePackage())
+            {
+                var ws = p.Workbook.Worksheets.Add("Sheet1");
+                ExcelChart chart;
+                try
+                {
+                    chart = ws.Drawings.AddChart("Chart1", type);
+                    chart.Title.Text = "Chart title";
+                    chart.SetPosition(1, 0, 1, 0);
+                    chart.SetSize(480, 300);
+                }
+                catch (Exception ex)
+                {
+                    Assert.Inconclusive($"[{context}] could not be created with AddChart: {ex.GetType().Name}: {ex.Message}");
+                    return;
+                }
+
+                if (!chart.SupportsSvgExport)
+                {
+                    Assert.ThrowsExactly<NotSupportedException>(() => chart.ToSvg(DeterministicOptions),
+                        $"[{context}] SupportsSvgExport is false, so ToSvg should throw NotSupportedException.");
+                    return;
+                }
+
+                var svg = chart.ToSvg(DeterministicOptions);
+                var doc = AssertValidSvg(svg, context);
+                Assert.IsFalse(SvgAssert.Elements(doc, "line").Any(),
+                    $"[{context}] A chart without series should be blank, but the svg has line elements (axis lines, tick marks or gridlines).");
+            }
+        }
+
         private static void RenderAndValidate(eChartType type, ChartData data)
         {
             var context = type + "/" + data;
@@ -105,6 +145,7 @@ namespace EPPlus.DrawingRenderer.Tests.Chart
 
                 var svg = chart.ToSvg(DeterministicOptions);
                 var doc = AssertValidSvg(svg, context);
+                AssertAxesInsideChart(doc, context);
                 Assert.IsTrue(doc.Descendants(SvgAssert.SvgNs + "text").Any(),
                     $"[{context}] The chart has a title but the svg has no text element.");
             }

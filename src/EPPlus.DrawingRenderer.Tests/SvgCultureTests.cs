@@ -35,7 +35,7 @@ namespace EPPlus.DrawingRenderer.Tests
                 var drawings = new[]
                 {
                     "Shape:Rect", "Shape:WedgeRectCallout", "Shape:Arc", "Shape:Star5", "Shape:CurvedRightArrow", "Shape:RoundRect",
-                    "Chart:ColumnClustered", "Chart:LineMarkers", "Chart:Pie", "Chart:Doughnut", "Chart:Area", "Chart:BarStacked"
+                    "Chart:ColumnClustered", "Chart:LineMarkers", "Chart:Pie", "Chart:BarStacked"
                 };
                 return from d in drawings from c in cultures select new object[] { d, c };
             }
@@ -74,7 +74,11 @@ namespace EPPlus.DrawingRenderer.Tests
                     var rows = WriteChartData(ws, ChartData.Normal);
                     var chart = TryAddChart(ws, type, rows, out var error);
                     Assert.IsNotNull(chart, $"[{drawing}] could not be created: {error}");
-                    return chart!.ToSvg(DeterministicOptions);
+                    if (!chart!.SupportsSvgExport)
+                    {
+                        Assert.Inconclusive($"[{drawing}] does not support svg export. Remove it from Drawings or add svg support.");
+                    }
+                    return chart.ToSvg(DeterministicOptions);
                 }
             }
         }

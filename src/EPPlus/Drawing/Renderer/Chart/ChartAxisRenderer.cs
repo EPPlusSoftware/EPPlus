@@ -646,7 +646,8 @@ namespace EPPlusImageRenderer.Svg
         {
             var plotareaGroup = ChartRenderer.Plotarea.Group;
 
-            if (Line != null)
+            //A chart without series has no values on its axes. Excel draws such a chart blank, without axis lines.
+            if (Line != null && Values != null && Values.Count > 0)
             {
 
                 var axisGroup = new GroupRenderItem(ChartRenderer.Plotarea.Rectangle);
@@ -694,7 +695,10 @@ namespace EPPlusImageRenderer.Svg
         internal void AddTickmarksAndValues(List<RenderItem> DefItems)
         {
             var IsCatAxDataTable = (Axis.ActualAxisPosition == eAxisPosition.Bottom && ChartRenderer.HasDataTable && ChartRenderer.DataTable.IsHeaderBottomAxis); //Do not print axis textboxes if the data table header is the text boxes.
-            if (Axis.Deleted == false)
+            //An axis without values (a chart with no series) has no scale (Min == Max), so tick marks and gridlines
+            //would be placed at NaN. They are left out, the same as for an axis without tick marks or gridlines.
+            var hasValues = Values != null && Values.Count > 0;
+            if (Axis.Deleted == false && hasValues)
             {
                 if((Axis.LogBase ?? 1) > 1)
                 {
@@ -717,7 +721,7 @@ namespace EPPlusImageRenderer.Svg
                 }
             }
 
-            if(Axis.HasMajorGridlines)
+            if(Axis.HasMajorGridlines && hasValues)
             {
                 if(ChartRenderer.Plotarea.MajorGridlinePositions != null && ChartRenderer.Plotarea.MajorGridlinePositions.Count > 0)
                 {
@@ -729,7 +733,7 @@ namespace EPPlusImageRenderer.Svg
                 }
             }
 
-            if ((Axis.HasMinorGridlines))
+            if (Axis.HasMinorGridlines && hasValues)
             {
                 ChartRenderer.Plotarea.MinorGridlinePositions = AddGridlines(MinorUnit, MajorUnit, Axis.MinorGridlines, Chart.StyleManager.Style?.GridlineMinor);
             }
@@ -2466,6 +2470,12 @@ namespace EPPlusImageRenderer.Svg
 
         private double GetPositionInPlotAreaLinear(double val, bool startValue)
         {
+            //An axis without values (a chart with no series) has no scale: Min and Max are both 0,
+            //so every formula below divides by zero. Place everything at the start of the axis instead of writing NaN.
+            if (Values == null || Values.Count == 0)
+            {
+                return 0;
+            }
             if (Axis.AxisPosition == eAxisPosition.Left || Axis.AxisPosition == eAxisPosition.Right)
             {
                 if (AutoAxisType == eAxisType.Cat && IsDateAutoAxis == false)
@@ -3014,6 +3024,14 @@ namespace EPPlusImageRenderer.Svg
 
         internal double GetAxisPosition(double cv)
         {
+            //Only called on a vertical axis, for the y position where a horizontal axis crosses it.
+            //For a value axis the y position of a value outside the axis is its nearest end:
+            //for example 0 on an axis where all values are negative is the top, as in Excel.
+            //GetPositionInPlotarea handles the axis orientation (minMax/maxMin) and log scales.
+            if (Axis.AxisType == eAxisType.Val)
+            {
+                return GetPositionInPlotarea(Math.Min(Math.Max(cv, Min), Max));
+            }
             if(cv <= Min)
             {
                 if (Axis.CrossingAxis.ActualAxisPosition == eAxisPosition.Bottom)

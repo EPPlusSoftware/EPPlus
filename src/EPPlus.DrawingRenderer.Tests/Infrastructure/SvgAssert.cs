@@ -40,6 +40,8 @@ namespace EPPlus.DrawingRenderer.Tests
         static readonly Regex _transformFunctions = new Regex(@"\b(?:matrix|translate|scale|rotate|skewX|skewY)\b", RegexOptions.Compiled);
         static readonly Regex _pathCommands = new Regex(@"[MmLlHhVvCcSsQqTtAaZz]", RegexOptions.Compiled);
         static readonly Regex _nonFinite = new Regex(@"(?<![A-Za-z])(?:NaN|Infinity)|∞", RegexOptions.Compiled);
+        // NaN or Infinity in a list attribute, where it can follow a path command letter ("LNaN").
+        static readonly Regex _nonFiniteToken = new Regex(@"-?(?:NaN|Infinity)|∞", RegexOptions.Compiled);
         static readonly Regex _number = new Regex(NumberPattern, RegexOptions.Compiled);
         static readonly Regex _urlReference = new Regex(@"url\(\s*['""]?#([^'""\)\s]+)", RegexOptions.Compiled);
 
@@ -300,7 +302,9 @@ namespace EPPlus.DrawingRenderer.Tests
 
         static List<string> GetInvalidListTokens(string name, string value)
         {
-            var s = value;
+            // Non-finite values first, so the "a" in NaN is not taken for an arc command below.
+            var bad = _nonFiniteToken.Matches(value).Cast<Match>().Select(m => m.Value).ToList();
+            var s = _nonFiniteToken.Replace(value, " ");
             if (name == "d")
             {
                 s = _pathCommands.Replace(s, " ");
@@ -309,7 +313,6 @@ namespace EPPlus.DrawingRenderer.Tests
             {
                 s = _transformFunctions.Replace(s, " ");
             }
-            var bad = new List<string>();
             foreach (var token in _listSeparators.Split(s))
             {
                 if (token.Length == 0 || _keywords.Contains(token)) continue;

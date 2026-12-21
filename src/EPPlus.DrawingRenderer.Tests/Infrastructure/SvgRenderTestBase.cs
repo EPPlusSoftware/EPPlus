@@ -69,6 +69,29 @@ namespace EPPlus.DrawingRenderer.Tests
             return doc;
         }
 
+        static readonly System.Text.RegularExpressions.Regex _translate =
+            new System.Text.RegularExpressions.Regex(@"translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)");
+
+        /// <summary>
+        /// Asserts that every axis group (data-name Axis_0, Axis_1...) starts inside the viewBox.
+        /// An axis placed outside the chart hides its line and labels.
+        /// </summary>
+        protected static void AssertAxesInsideChart(XDocument doc, string context)
+        {
+            var viewBox = SvgAssert.GetViewBox(doc, context);
+            foreach (var g in SvgAssert.Elements(doc, "g"))
+            {
+                var name = (string?)g.Attribute("data-name");
+                if (name == null || !System.Text.RegularExpressions.Regex.IsMatch(name, @"^Axis_\d+$")) continue;
+                var m = _translate.Match((string?)g.Attribute("transform") ?? "");
+                if (!m.Success) continue;
+                var x = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                var y = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                Assert.IsTrue(x >= viewBox.X - 1 && x <= viewBox.X + viewBox.Width + 1 && y >= viewBox.Y - 1 && y <= viewBox.Y + viewBox.Height + 1,
+                    $"[{context}] {name} is placed at ({x}, {y}), outside the chart ({viewBox.Width} x {viewBox.Height}).");
+            }
+        }
+
         /// <summary>
         /// Adds a shape with a text run in Roboto from the test fonts.
         /// </summary>
@@ -111,7 +134,9 @@ namespace EPPlus.DrawingRenderer.Tests
             /// <summary>The value cells are empty.</summary>
             Empty,
             /// <summary>Numbers with decimals and large magnitudes.</summary>
-            Decimals
+            Decimals,
+            /// <summary>All values are negative. The category axis crosses the value axis at its top.</summary>
+            AllNegative
         }
 
         /// <summary>
@@ -136,6 +161,9 @@ namespace EPPlus.DrawingRenderer.Tests
                     break;
                 case ChartData.Empty:
                     rows = new[] { new object?[] { "Q1", null, null }, new object?[] { "Q2", null, null }, new object?[] { "Q3", null, null } };
+                    break;
+                case ChartData.AllNegative:
+                    rows = new[] { new object?[] { "Q1", -45d, -25d }, new object?[] { "Q2", -12d, -40d }, new object?[] { "Q3", -30d, -15d }, new object?[] { "Q4", -20d, -35d } };
                     break;
                 case ChartData.Decimals:
                     rows = new[] { new object?[] { "Q1", 0.125d, 1234567.5d }, new object?[] { "Q2", 0.5d, 2345678.25d }, new object?[] { "Q3", 0.0625d, 987654.75d }, new object?[] { "Q4", 0.333d, 1500000d } };

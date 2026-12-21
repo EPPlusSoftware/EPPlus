@@ -150,6 +150,16 @@ namespace OfficeOpenXml.Drawing
         }
         string _lineCapPath = "{0}/@cap";
         /// <summary>
+        /// True if the cap attribute is set. LineCap returns Flat both for cap="flat" and for a missing attribute.
+        /// </summary>
+        internal bool HasLineCap
+        {
+            get
+            {
+                return ExistsNode(_lineCapPath);
+            }
+        }
+        /// <summary>
         /// Specifies how to cap the ends of lines
         /// </summary>
         public eLineCap LineCap

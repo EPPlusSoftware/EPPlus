@@ -232,6 +232,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
                     //For now appears easier to add 0
                     dValue = 0;
                 }
+                //Excel sizes slices by the absolute value, so -20 is drawn as a slice of 20. Data labels still show the cell value.
+                dValue = Math.Abs(dValue);
                 _serieValuesAsDoubles.Add(dValue);
                 _totalOfSerieValues += dValue;
             }

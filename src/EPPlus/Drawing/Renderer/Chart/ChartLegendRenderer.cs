@@ -287,7 +287,7 @@ namespace EPPlusImageRenderer.Svg
                 if (ct.GetType() == typeof(ExcelPieChart))
                 {
                     //Pie chart cares only about first series
-                    if (ct.Series[0].GetType() == typeof(ExcelPieChartSerie))
+                    if (ct.Series.Count > 0 && ct.Series[0].GetType() == typeof(ExcelPieChartSerie))
                     {
                         var ps = (ExcelPieChartSerie)ct.Series[0];
                         var catValues = DrawingExtensions.LoadSeriesValues(ct, ps.XSeries, ps.NumberLiteralsX, ps.StringLiteralsX);

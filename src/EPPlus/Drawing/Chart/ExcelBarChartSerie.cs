@@ -68,7 +68,9 @@ namespace OfficeOpenXml.Drawing.Chart
         {
             get
             {
-                return ExistsNode("c:invertIfNegative") && GetXmlNodeBool(INVERTIFNEGATIVE_PATH, true);
+                //Excel inverts negative bars when the element is missing, as it does for <c:invertIfNegative/> without val.
+                //EPPlus writes val="0" for the series it creates, so this only affects files from other producers.
+                return GetXmlNodeBool(INVERTIFNEGATIVE_PATH, true, true);
             }
             set
             {

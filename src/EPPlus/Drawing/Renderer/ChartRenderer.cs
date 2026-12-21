@@ -159,7 +159,7 @@ namespace EPPlusImageRenderer
                 PlaceHorizontalAxis(HorizontalAxis, false);
             }
 
-            HorizontalAxis?.AddTickmarksAndValues(DefItems);
+            HorizontalAxis?.AddTickmarksAndValues(DefItems); 
             VerticalAxis?.AddTickmarksAndValues(DefItems);
 
             if (SecondVerticalAxis != null)
