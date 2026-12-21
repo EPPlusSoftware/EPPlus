@@ -1,34 +1,40 @@
-# Contributing to EPPlus 8 
+# Contributing to EPPlus
+
+Thank you for your interest in EPPlus! We really appreciate everyone who takes the time to report bugs, suggest improvements and help other users. Your input has shaped EPPlus a lot over the years.
 
 ## Got a Question or Problem?
-If you have questions about how to use EPPlus 5 and use the community license, please direct these to Stack Overflow.
-If you are a customer with a commercial license, please sign in on https://epplussoftware.com and ask your question at our online support service.
-
-## Found an Issue?
-If you find a bug in the source code or a mistake in the documentation, you can help us by submitting a Pull Request with a fix.
-Please see the Submission Guidelines below.
-
-## Submission Guidelines
-Before you submit your question or issue, search Stack Overflow, maybe your question was already answered.
-If your issue appears to be a bug, please verify that it hasn't been reported before. 
-If it's not reported create an issue in the issue tracker with a fully reproducible unit test including any Excel files necessary. 
-If we can't reproduce the issue, we can't fix it!
+If you have questions about how to use EPPlus under the community license, please ask them on Stack Overflow.
+If you are a customer with a commercial license, please sign in at https://epplussoftware.com and use our online support service.
 
 ## Pull requests
-Anyone that want to contribute and submit a pull request are welcome to do so. Please note that for pull requests with more than 20 significant lines of code it's mandatory to sign the EPPlus CAA, for the pull request to be accepted. 	
-This is not a complicated process. Just download the CAA form, sign it and mail it to github@epplussoftware.com. You only need to do this once either for you or your company. 
+**We do not accept pull requests from external contributors.** Pull requests can only be created by EPPlus Software collaborators.
 
-Our unit tests are still LGPL (as stated in the header of those code files). So the 20 lines are excluding unit tests.
+This is not because we don't value outside contributions. It reflects how we work:
+- EPPlus is developed and maintained by a dedicated team of full-time developers who plan, build and support the library long term.
+- Reviewing, adjusting and testing an external change often takes as much effort as making the change ourselves, and we want every change to fit our architecture, our roadmap and our test suite.
+- EPPlus Software must hold full ownership of the EPPlus source code. Keeping all code changes inside the team is the simplest and safest way to make sure of that.
 
-### Larger pull requests
-Larger pull requests are in general not likely to be accepted.
+The most valuable way to contribute is a good issue, as described below.
 
-If you are considering to submit code that has significant impact on the EPPlus code base, please reach out to us first. You can do this by creating an issue in our issue tracker. "Significant impact" would include one of the following definitions:
-- The pull request implements completely new features of EPPlus.
-- The pull request contains changes in central parts of the software.
-- The pull request would change the current behaviour of EPPlus.
+## Found a Bug?
+Before you create an issue, please search the [issue tracker](https://github.com/EPPlusSoftware/EPPlus/issues) to see if it has already been reported.
 
-If you have identified such a requirement we need to have a solid understanding of the issue before being able to advice the best way forward.
+If it hasn't, create a new issue and include:
+- The EPPlus version and target framework you are using.
+- A minimal, fully reproducible example, preferably as a unit test.
+- Any Excel files needed to reproduce the issue.
+- What you expected to happen and what actually happened.
 
-Please see our [CAA](https://epplussoftware.com/legal/caa) for more information.  
-For branch naming see [Branching-strategy-and-CI](https://github.com/EPPlusSoftware/EPPlus/wiki/Branching-strategy-and-CI)
+If we can't reproduce the issue, we can't fix it. A clear, reproducible report is often all we need to fix a bug quickly.
+
+## Have a Feature Request?
+Feature requests are welcome in the issue tracker. Please describe the use case and the problem you are trying to solve, not only the solution you have in mind. If the feature exists in Excel, a sample workbook that shows the expected result helps a lot.
+
+## Code in issues
+Please describe problems and expected behaviour instead of submitting code changes in issues. If you include a code snippet to illustrate a problem or a possible solution, we treat it as an illustration only. Any change to EPPlus is designed and implemented by our team.
+
+## Security vulnerabilities
+Please do not report security vulnerabilities in public issues. See our [security policy](SECURITY.md) for how to report them.
+
+## Branching
+For branch naming (collaborators), see [Branching-strategy-and-CI](https://github.com/EPPlusSoftware/EPPlus/wiki/Branching-strategy-and-CI).
