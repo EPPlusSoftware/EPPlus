@@ -42,8 +42,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
         private readonly int lastChar;
         private readonly int widthObjectNumber;
         private readonly int fontDescriptorObjectNumber;
+        private readonly int toUnicodeObjectNumber;
 
-        public PdfFont(int objectNumber, string fontName = "Helvetica", PdfFontSubType subType = PdfFontSubType.Type1, int firstChar = -1, int lastChar = -1, int widthObjectNumber = -1, int fontDescObjectNumner = -1, PdfFontEncoding encoding = PdfFontEncoding.WinAnsiEncoding)
+        public PdfFont(int objectNumber, string fontName = "Helvetica", PdfFontSubType subType = PdfFontSubType.Type1, int firstChar = -1, int lastChar = -1, int widthObjectNumber = -1, int fontDescObjectNumner = -1, int toUnicodeObjectNumber = -1, PdfFontEncoding encoding = PdfFontEncoding.WinAnsiEncoding)
             : base(objectNumber, 0)
         {
             baseFont = fontName;
@@ -85,6 +86,10 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
             if (fontDescriptorObjectNumber > -1)
             {
                 sb.AppendFormat($"   /FontDescriptor {fontDescriptorObjectNumber.ToPdfStringF0()} 0 R\n");
+            }
+            if (toUnicodeObjectNumber > -1)
+            {
+                sb.AppendFormat($"   /ToUnicode {toUnicodeObjectNumber.ToPdfStringF0()} 0 R\n");
             }
             sb.AppendFormat($"   /Encoding /{encoding} >>");
             return sb.ToString();

@@ -44,6 +44,7 @@ namespace EPPlus.Export.Pdf.Resources
         internal HashSet<char> Subset = new HashSet<char>();
         internal HashSet<ushort> Gids = new HashSet<ushort>();
         internal Dictionary<ushort, string> charactermappings = new Dictionary<ushort, string>();
+        internal FontEmbedMode EmbedMode = FontEmbedMode.EmbedType0;
 
         public PdfFontResource(string fontName, FontSubFamily subFamily, int labelNumber, PdfRenderSettings pageSettings)
             : base("F", labelNumber)
@@ -101,10 +102,11 @@ namespace EPPlus.Export.Pdf.Resources
             fontBBox.Width = fontData.HeadTable.Xmax;
             fontBBox.Height = fontData.HeadTable.Ymax;
             fontDescObjectNumber = objectNumber;
+            var descriptorName = EmbedMode == FontEmbedMode.SimpleNonEmbedded ? StripSubsetPrefix(fontData.FullName) : fontData.FullName;
             return new PdfFontDescriptor
             (
                 objectNumber,
-                fontData.FullName,
+                descriptorName,
                 flag,
                 fontBBox,
                 Convert.ToDouble(fontData.PostTable.italicAngle.FloatValue),
@@ -151,7 +153,7 @@ namespace EPPlus.Export.Pdf.Resources
         internal PdfFont GetFontObject(int objectNumber, int version = 0)
         {
             fontObjectNumber = objectNumber;
-            return new PdfFont(objectNumber, fontData.FullName, PdfFontSubType.Type1, firstChar, lastChar, fontWidthObjectNumber, fontDescObjectNumber, PdfFontEncoding.WinAnsiEncoding);
+            return new PdfFont(objectNumber, StripSubsetPrefix(fontData.FullName), PdfFontSubType.Type1, firstChar, lastChar, fontWidthObjectNumber, fontDescObjectNumber,  unicodeCMapFontObjectNumber, PdfFontEncoding.WinAnsiEncoding);
         }
 
         internal PdfCIDFont GetCIDFontObject(int objectNumber, int version = 0)
@@ -220,6 +222,53 @@ namespace EPPlus.Export.Pdf.Resources
             }
             cidSetObjectNumber = objectNumber;
             return new PdfCidSet(objectNumber, cidSet, version);
+        }
+
+        internal enum FontEmbedMode
+        {
+            /// <summary>Embedded Type0/CID font with the font program.</summary>
+            EmbedType0,
+            /// <summary>Simple Type1 font referenced by name.</summary>
+            SimpleNonEmbedded
+        }
+
+        internal FontEmbedMode ResolveEmbedMode(Settings.PdfFontEmbedding docMode)
+        {
+            if (docMode == Settings.PdfFontEmbedding.EmbedAll)
+                return FontEmbedMode.EmbedType0;
+
+            if (IsSimpleEncodable())
+                return FontEmbedMode.SimpleNonEmbedded;
+
+            return docMode == Settings.PdfFontEmbedding.NeverEmbed ? FontEmbedMode.SimpleNonEmbedded : FontEmbedMode.EmbedType0;
+        }
+
+        /// <summary>
+        /// True when every glyph actually used maps to a single character that the target single-byte
+        /// encoding (WinAnsi) can represent.
+        /// </summary>
+        private bool IsSimpleEncodable()
+        {
+            foreach (var gid in Gids)
+            {
+                if (!charactermappings.TryGetValue(gid, out var s)) return false;
+                if (s.Length != 1) return false;
+                char c = s[0];
+                if (c == '\uFFFD') return false;
+                if (!Helpers.WinAnsiEncoding.CanEncode(c)) return false;
+            }
+            return true;
+        }
+
+        private static string StripSubsetPrefix(string name)
+        {
+            if (name != null && name.Length > 7 && name[6] == '+')
+            {
+                for (int i = 0; i < 6; i++)
+                    if (name[i] < 'A' || name[i] > 'Z') return name;
+                return name.Substring(7);
+            }
+            return name;
         }
     }
 }

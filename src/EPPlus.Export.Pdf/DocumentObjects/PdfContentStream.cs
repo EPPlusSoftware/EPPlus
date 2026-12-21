@@ -26,6 +26,7 @@ using EPPlus.Export.Pdf.Helpers;
 using EPPlus.Export.Pdf.Resources;
 using EPPlus.Export.Pdf.Settings;
 using EPPlus.Export.Pdf.Enums;
+using static EPPlus.Export.Pdf.Resources.PdfFontResource;
 
 namespace EPPlus.Export.Pdf.DocumentObjects
 {
@@ -358,7 +359,28 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                         // CID-keyed CFF outlines. Same font lookup as PdfCellContentLayout.GidsAndCharMap.
                         var usedFonts = shapedText.UsedFonts;
                         var glyphFont = usedFonts != null && glyph.FontId < usedFonts.Count ? usedFonts[glyph.FontId] : null;
-                        sb.Append($"<{PdfFontResource.GetCharacterCode(glyphFont, glyph.GlyphId):X4}>");
+                        var glyphRes = glyphFont != null
+                            ? dictionaries.GetFont(pageSettings, glyphFont.GetEnglishFontFamilyName(), glyphFont.NameTable.GetSubfamilyEnum())
+                            : fontResource;
+
+                        if (glyphRes.EmbedMode == FontEmbedMode.SimpleNonEmbedded)
+                        {
+                            // Simple WinAnsi font: write the single byte of the glyph's source character.
+                            if (glyphRes.charactermappings.TryGetValue(glyph.GlyphId, out var src)
+                                && src.Length == 1 && WinAnsiEncoding.TryGetCode(src[0], out var code))
+                            {
+                                sb.Append($"<{code:X2}>");
+                            }
+                            else
+                            {
+                                // NeverEmbed on a glyph WinAnsi can't represent: emit an undefined code → viewer shows .notdef.
+                                sb.Append("<7F>");
+                            }
+                        }
+                        else
+                        {
+                            sb.Append($"<{PdfFontResource.GetCharacterCode(glyphFont, glyph.GlyphId):X4}>");
+                        }
 
                         if (xOffset != 0.0)
                         {

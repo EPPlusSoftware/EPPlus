@@ -23,6 +23,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using static EPPlus.Export.Pdf.Resources.PdfFontResource;
 
 namespace EPPlus.Export.Pdf
 {
@@ -76,29 +77,28 @@ namespace EPPlus.Export.Pdf
         //Add Fonts //Need to update this method a bit. We should check for all default fonts and not only courier new? Also need to check if we are allowed to embedd the font.
         internal void AddFontData()
         {
-            foreach (var f in _dictionaries.Fonts)
-                Debug.WriteLine($"Fonts: {f.Key} → label={f.Value.Label} nr={f.Value.labelNumber}");
-            if (_documentSettings.EmbeddFonts)
+            foreach (var font in _dictionaries.Fonts)
             {
-                foreach (var font in _dictionaries.Fonts)
+                var fr = font.Value;
+                fr.EmbedMode = fr.ResolveEmbedMode(_documentSettings.FontEmbedding);
+
+                if (fr.EmbedMode == FontEmbedMode.EmbedType0)
                 {
-                    var cidSet = font.Value.GetCidSet(_document.Count + 1);
+                    var cidSet = fr.GetCidSet(_document.Count + 1);
                     if (cidSet != null) _document.Add(cidSet);
-                    _document.Add(font.Value.GetEmbeddedFontStreamObject(_document.Count + 1));
-                    _document.Add(font.Value.GetFontDescriptorObject(_document.Count + 1));
-                    _document.Add(font.Value.GetCIDFontObject(_document.Count + 1));
-                    _document.Add(font.Value.GetUnicodeCmapObject(_document.Count + 1));
-                    _document.Add(font.Value.GetType0FontDictObject(_document.Count + 1));
-                    font.Value.fontObjectNumber = font.Value.type0FontObjectNumber;
+                    _document.Add(fr.GetEmbeddedFontStreamObject(_document.Count + 1));
+                    _document.Add(fr.GetFontDescriptorObject(_document.Count + 1));
+                    _document.Add(fr.GetCIDFontObject(_document.Count + 1));
+                    _document.Add(fr.GetUnicodeCmapObject(_document.Count + 1));
+                    _document.Add(fr.GetType0FontDictObject(_document.Count + 1));
+                    fr.fontObjectNumber = fr.type0FontObjectNumber;
                 }
-            }
-            else
-            {
-                foreach (var font in _dictionaries.Fonts)
+                else // No Embedd
                 {
-                    _document.Add(font.Value.GetFontDescriptorObject(_document.Count + 1));
-                    _document.Add(font.Value.GetWidthsObject(_document.Count + 1));
-                    _document.Add(font.Value.GetFontObject(_document.Count + 1));
+                    _document.Add(fr.GetFontDescriptorObject(_document.Count + 1));
+                    _document.Add(fr.GetWidthsObject(_document.Count + 1));
+                    _document.Add(fr.GetUnicodeCmapObject(_document.Count + 1));
+                    _document.Add(fr.GetFontObject(_document.Count + 1));
                 }
             }
         }
