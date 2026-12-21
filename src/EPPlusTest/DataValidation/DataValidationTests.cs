@@ -1377,6 +1377,36 @@ namespace EPPlusTest.DataValidation
             }
         }
 
+
+        [TestMethod]
+        public void SingleCellDataValidationInsertRowExtension()
+        {
+            using (var pck = OpenPackage("DV_SingleCellInsertRow.xlsx", true))
+            {
+                var sheet1 = pck.Workbook.Worksheets.Add("DV_Single_sheet");
+
+                var singleCellAddress = sheet1.Cells["C6"];
+
+                var validation = singleCellAddress.DataValidation.AddAnyDataValidation();
+
+                validation.ShowInputMessage = true;
+                validation.PromptTitle = "Any Validation";
+                validation.Prompt = "Can be here";
+
+                singleCellAddress.Style.Fill.SetBackground(Color.PowderBlue);
+
+                sheet1.Cells["E7"].Value = "row under";
+
+                var sheet2 = pck.Workbook.Worksheets.Add("DV_InsertedRow", sheet1);
+
+                sheet2.InsertRow(7, 5);
+
+                Assert.AreEqual("C6:C11", sheet2.DataValidations[0].Address.Address);
+
+                SaveAndCleanup(pck);
+            }
+        }
+
         //Generated test by user from #2571
         //Note that currently the column-tests are unneccesary and unrelated to the actual bug
         //However they are not neccesarily bad tests to have for future-proofing.
