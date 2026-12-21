@@ -1348,7 +1348,12 @@ namespace EPPlusTest.DataValidation
                 Assert.AreEqual("D20,G21", dv.Address.Address);
 
                 var cellRef = sheet1.Cells["A1 C6"];
+                cellRef.Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
                 cellRef.Style.Fill.BackgroundColor.SetColor(Color.PowderBlue);
+
+                sheet1.Cells["C6"].Style.Fill.PatternType = OfficeOpenXml.Style.ExcelFillStyle.Solid;
+                sheet1.Cells["C6"].Style.Fill.BackgroundColor.SetColor(Color.PowderBlue);
+
                 var cellRef2 = sheet1.Cells["A1:A6 A6:D6"];
 
                 var listDv = sheet1.Cells["A1 C6"].DataValidation.AddListDataValidation();
