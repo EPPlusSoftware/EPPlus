@@ -98,6 +98,20 @@ internal class ValueAxisScaleCalculator
             axisMax = hi;
         }
 
+        //All values are zero (or there are no values): the axis has no range, and every position on it would be NaN.
+        //Excel shows 0 to 1 in this case. A locked end is kept and the other end is moved.
+        if (axisMax == axisMin)
+        {
+            if (axisOptions.LockedMax.HasValue == false)
+            {
+                axisMax = axisMin + 1;
+            }
+            else if (axisOptions.LockedMin.HasValue == false)
+            {
+                axisMin = axisMax - 1;
+            }
+        }
+
         //The major unit. A locked unit is used as is, but the min and max are still calculated and rounded to it.
         double scaleInterval;
         if (axisOptions.LockedInterval.HasValue && axisOptions.LockedInterval.Value > 0)

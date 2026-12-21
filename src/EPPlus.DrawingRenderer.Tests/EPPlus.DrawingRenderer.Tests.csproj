@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
 	  <TargetFrameworks>net481;net10.0</TargetFrameworks>
 	  <!-- Build servers only build and test .NET 8. Pass -p:TestAllFrameworks=true to include all frameworks. -->
@@ -35,5 +34,4 @@
 	    <PackageReference Include="MSTest.TestAdapter" />
 	    <PackageReference Include="MSTest.TestFramework" />
     </ItemGroup>
-
 </Project>

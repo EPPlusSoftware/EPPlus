@@ -152,28 +152,57 @@ public abstract class TestBase
 
     private static int _nFailedWriteAttempts = 0;
 
+    /// <summary>
+    /// Writes the file to the test output folder. A file with the .svg extension is also validated with
+    /// <see cref="EPPlus.DrawingRenderer.Tests.SvgAssert.IsValid"/>, so tests that export svg for visual inspection fail on invalid output.
+    /// The file is written before it is validated, so an invalid svg can still be inspected.
+    /// If the file cannot be written, the test is Inconclusive (after the validation).
+    /// </summary>
     protected static void SaveTextFileToWorkbook(string fileName, string content)
+    {
+        var writeError = TryWriteTextFile(_worksheetPath + fileName, content);
+        ValidateIfSvg(fileName, content);
+        if (writeError != null)
+        {
+            Assert.Inconclusive(writeError);
+        }
+    }
+
+    private static string? TryWriteTextFile(string path, string content)
     {
         if(_nFailedWriteAttempts > 4)
         {
-            Assert.Inconclusive("Number of write failures exceeds 4, file writing is most likely not possible in this environment");
+            return "Number of write failures exceeds 4, file writing is most likely not possible in this environment";
         }
         try
         {
-            var file = EnsurePathExists(_worksheetPath + fileName);
+            var file = EnsurePathExists(path);
             File.WriteAllText(file, content);
+            return null;
         }
         catch(Exception ex)
         {
             _nFailedWriteAttempts++;
-            Assert.Inconclusive($"Could not write file '{fileName}, error: '{ex.Message}'");
+            return $"Could not write file '{path}', error: '{ex.Message}'";
         }
-        
     }
+
+    private static void ValidateIfSvg(string fileName, string content)
+    {
+        if (fileName.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+        {
+            EPPlus.DrawingRenderer.Tests.SvgAssert.IsValid(content, fileName);
+        }
+    }
+
     protected void SaveSvg(string fileName, string svg)
     {
-        var file = EnsurePathExists(_imagePath + fileName);
-        File.WriteAllText(_imagePath + fileName, svg);
+        var writeError = TryWriteTextFile(_imagePath + fileName, svg);
+        ValidateIfSvg(fileName, svg);
+        if (writeError != null)
+        {
+            Assert.Inconclusive(writeError);
+        }
     }
 
 

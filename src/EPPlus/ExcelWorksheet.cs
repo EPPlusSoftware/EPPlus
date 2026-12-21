@@ -458,7 +458,11 @@ namespace OfficeOpenXml
                 SetXmlNodeString("@xr:uid", sVal, true);
             }
         }
-        internal bool IsChartSheet { get; set; } = false;
+        /// <summary>
+        /// If the chart is a chart sheet. Chart sheet is a sheet that contains only a chart and no cells. 
+        /// See also <seealso cref="ExcelChartsheet"/>
+        /// </summary>
+        public bool IsChartSheet { get; set; } = false;
         internal static bool NameNeedsApostrophes(string ws)
         {
             if (ws[0] >= '0' && ws[0] <= '9')

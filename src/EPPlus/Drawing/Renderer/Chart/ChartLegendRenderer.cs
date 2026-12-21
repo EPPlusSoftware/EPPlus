@@ -701,6 +701,12 @@ namespace EPPlusImageRenderer.Svg
                                         pSls = null;
                                         sls = null;
                                     }
+                                    else
+                                    {
+                                        //A pie chart only shows its first series, and the legend lists that series' categories.
+                                        //Other series get no legend entry.
+                                        sls = null;
+                                    }
                                     break;
                                 default:
                                     break;

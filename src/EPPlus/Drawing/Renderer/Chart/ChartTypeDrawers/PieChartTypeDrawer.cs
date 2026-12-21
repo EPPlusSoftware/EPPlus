@@ -103,7 +103,8 @@ namespace EPPlus.Export.ImageRenderer.Svg.Chart.ChartTypeDrawers
 
             for (int i = 0; i < _serieValuesAsDoubles.Count; i++)
             {   //Calculate how many percent of the pie this slice is
-                var valPercent = _serieValuesAsDoubles[i] / _totalOfSerieValues;
+                //If all values are zero (or empty) there is nothing to divide by. Excel draws no slices, so all slices get zero size.
+                var valPercent = _totalOfSerieValues == 0 ? 0 : _serieValuesAsDoubles[i] / _totalOfSerieValues;
                 valPercents.Add(valPercent);
             }
 
