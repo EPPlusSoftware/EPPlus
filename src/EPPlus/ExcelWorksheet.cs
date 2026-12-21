@@ -3367,6 +3367,10 @@ namespace OfficeOpenXml
         /// DataValidation defined in the worksheet. Use the Add methods to create DataValidations and add them to the worksheet. Then
         /// set the properties on the instance returned.
         /// Must know worksheet or at least worksheet name to determine if extLst when user input DataValidations in API.
+        /// <para>
+        /// Space Separated addresses note:
+        /// While space separated addresses like e.g. 
+        /// </para>
         /// </summary>
         /// <seealso cref="ExcelDataValidationCollection"/>
         public ExcelDataValidationCollection DataValidations

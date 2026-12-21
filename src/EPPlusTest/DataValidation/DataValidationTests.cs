@@ -1326,6 +1326,52 @@ namespace EPPlusTest.DataValidation
             }
         }
 
+        [TestMethod]
+        public void SpaceSeparatedAddressesHandling()
+        {
+            using (var pck = OpenPackage("DV_SpaceSeparated.xlsx", true))
+            {
+                // GIVEN a data validation over two areas, D16:D20 and D28
+                var sheet1 = pck.Workbook.Worksheets.Add("Sheet1 and stuff");
+
+                sheet1.Cells["D20"].Value = 5;
+                sheet1.Cells["G21"].Value = 10;
+
+                var dv = sheet1.DataValidations.AddAnyValidation("D20 G21");
+                dv.ShowInputMessage = true;
+                dv.PromptTitle = "Hello";
+                dv.Prompt = "I'm validated";
+
+                //This is intentionally different from the space input.
+                //We allow spaces in any add functions for validations and conditional formatting
+                //but they are always kept comma-separated internally otherwise.
+                Assert.AreEqual("D20,G21", dv.Address.Address);
+
+                var cellRef = sheet1.Cells["A1 C6"];
+                cellRef.Style.Fill.BackgroundColor.SetColor(Color.PowderBlue);
+                var cellRef2 = sheet1.Cells["A1:A6 A6:D6"];
+
+                var listDv = sheet1.Cells["A1 C6"].DataValidation.AddListDataValidation();
+
+                for (int i = 1; i < 6; i++)
+                {
+                    sheet1.Cells[i, 2].Value = i;
+                }
+
+                listDv.PromptTitle = "I'm list validation";
+                listDv.Prompt = "I'm List validated";
+                listDv.Formula.ExcelFormula = "$B$1:$B$5";
+
+                var addressText = listDv.Address.Address;
+
+                //Same as previous check applies
+                Assert.AreEqual("A1,C6", addressText);
+
+
+                SaveAndCleanup(pck);
+            }
+        }
+
         //Generated test by user from #2571
         //Note that currently the column-tests are unneccesary and unrelated to the actual bug
         //However they are not neccesarily bad tests to have for future-proofing.
