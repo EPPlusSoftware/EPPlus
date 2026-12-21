@@ -3369,7 +3369,8 @@ namespace OfficeOpenXml
         /// Must know worksheet or at least worksheet name to determine if extLst when user input DataValidations in API.
         /// <para>
         /// Space Separated addresses note:
-        /// While space separated addresses like e.g. 
+        /// While space separated addresses like e.g. "A1 C6" are allowed 
+        /// they will be converted internally to "A1,C6" this is visible on e.g. "myValidation.Address.Address" Property
         /// </para>
         /// </summary>
         /// <seealso cref="ExcelDataValidationCollection"/>
