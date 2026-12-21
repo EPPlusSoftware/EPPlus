@@ -23,6 +23,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         public Func<ExcelDrawing, bool> ExcludeDrawingHandler { get; set; } = null;
         /// <summary>
         /// If a drawing should be included in the export or not. Only pictures and drawings with <see cref="ExcelDrawing.SupportsSvgExport"/> set to true will be included.
+        /// Default is <see cref="eDrawingInclude.Include"/>.
         /// </summary>
         public eDrawingInclude Include = eDrawingInclude.Include;
         /// <summary>
@@ -44,6 +45,7 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// <summary>
         /// Sets the options used when charts and shapes are rendered to svg, for example <see cref="SvgRenderOptions.EmbedFonts"/> or <see cref="SvgRenderOptions.CoordinateDecimals"/>.
         /// <see cref="UseFallbackForUnsupportedChartTypes"/> of this object is used instead of the value set here.
+        /// <see cref="SvgRenderOptions.Width"/> and <see cref="SvgRenderOptions.Height"/> are ignored, as the drawings are placed in the cells with their own size.
         /// Note that when <see cref="Include"/> is <see cref="eDrawingInclude.Include"/> or <see cref="eDrawingInclude.IncludeInCssOnly"/>, the svg is used as an image,
         /// which can use the fonts installed on the viewer's machine but not the web fonts of the page.
         /// With <see cref="SvgRenderOptions.EmbedFonts"/> false (the default) the text is drawn with the fonts the viewer has installed.
@@ -56,6 +58,11 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// rendering and the css translators only get the drawing settings of the export.
         /// </summary>
         internal bool SubstituteWebFonts { get; set; } = true;
+        /// <summary>
+        /// If a chart or shape that fails to render should stop the export with an exception.
+        /// Default is false, which leaves the drawing out and continues the export.
+        /// </summary>
+    
         /// <summary>
         /// If a chart or shape that fails to render should stop the export with an exception.
         /// Default is false, which leaves the drawing out and continues the export.

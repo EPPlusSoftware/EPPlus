@@ -134,18 +134,11 @@ namespace EPPlus.Export.Pdf.Helpers
         }
 
         /// <summary>
-        /// True if a hyperlink URI uses an active-content scheme that should never be turned into
-        /// a PDF URI action (javascript:, vbscript:, data:, file:, about:). Whitespace and control
-        /// characters are stripped first so "java\tscript:" / " javascript:" can't slip past.
-        /// Relative URIs and ordinary web/mail schemes are treated as safe.
+        /// True if a hyperlink URI uses an active-content scheme that should never be turned into a PDF URI action (javascript:, vbscript:, data:, file:, about:).
         /// </summary>
         internal static bool IsDangerousUriScheme(string uri)
         {
             if (string.IsNullOrEmpty(uri)) return false;
-
-            // Normalize: percent-decode one level, then drop spaces + control chars, so
-            // "java\tscript:", " javascript:", "java%73cript:" and "javascript%3A..."
-            // all resolve to their real scheme before the blocklist check below.
             var sb = new System.Text.StringBuilder(uri.Length);
             for (int i = 0; i < uri.Length; i++)
             {
@@ -155,18 +148,18 @@ namespace EPPlus.Export.Pdf.Helpers
                     c = (char)((HexVal(uri[i + 1]) << 4) | HexVal(uri[i + 2]));
                     i += 2;
                 }
-                if (c > ' ') sb.Append(c);   // drop spaces + control chars
+                if (c > ' ') sb.Append(c);
             }
             string norm = sb.ToString();
 
             int colon = norm.IndexOf(':');
-            if (colon <= 0) return false;                        // no scheme (relative) -> safe
+            if (colon <= 0) return false;
             for (int i = 0; i < colon; i++)
             {
                 char c = norm[i];
                 bool schemeChar = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
                                   (i > 0 && ((c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.'));
-                if (!schemeChar) return false;                   // not a real scheme -> leave as-is
+                if (!schemeChar) return false;
             }
             switch (norm.Substring(0, colon).ToLowerInvariant())
             {

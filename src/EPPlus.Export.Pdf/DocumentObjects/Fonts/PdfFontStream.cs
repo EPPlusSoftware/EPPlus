@@ -18,11 +18,6 @@ namespace EPPlus.Export.Pdf.DocumentObjects.Fonts
 {
     internal class PdfFontStream : PdfObject
     {
-        // A font with CFF outlines cannot be subset yet and is embedded whole, as an OpenType
-        // font program (/FontFile3 /Subtype /OpenType). A viewer draws the glyphs from the CFF
-        // table and takes the widths from /W, and the text is already shaped, so the layout
-        // tables (GSUB, GPOS, GDEF, BASE, JSTF...) and other tables a viewer does not read are
-        // left out. The required OpenType tables are kept, so the font program stays valid.
         private static readonly string[] CffEmbeddedTables =
         {
             "CFF ", "cmap", "head", "hhea", "hmtx", "maxp", "name", "OS/2", "post"

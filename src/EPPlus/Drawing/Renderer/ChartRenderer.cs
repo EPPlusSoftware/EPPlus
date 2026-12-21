@@ -46,6 +46,7 @@ namespace EPPlusImageRenderer
             if(chartId > 100 && chartId < 148)
             {
                 
+                
                 chartId = chartId - 100;
             }
 
@@ -351,6 +352,7 @@ namespace EPPlusImageRenderer
                 }
                 else
                 {
+                    top = GetBottomAxisTitlePos() + 1.5;
                     top = GetBottomAxisTitlePos() + 1.5;
                 }
                 var left = Plotarea.Group.Left + (Plotarea.Rectangle.Width / 2) - (tb.RotatedWidth / 2);

@@ -59,24 +59,13 @@ namespace OfficeOpenXml.Export.PdfExport.TextMapping
                 double axisFraction;
                 if (dataBarRule.AxisPosition == eExcelDatabarAxisPosition.None) axisFraction = 0d;
                 else if (dataBarRule.AxisPosition == eExcelDatabarAxisPosition.Middle) axisFraction = 0.5d;
-                else if (low >= 0d) axisFraction = 0d;                 // all positive: axis at left
-                else if (high <= 0d) axisFraction = 1d;                 // all negative: axis at right
-                else axisFraction = Math.Abs(low) / (high - low);   // mixed
-
-                // None shows negatives in the positive direction, so only flag negatives when there's an axis.
-                bool isNeg = dataBarRule.AxisPosition != eExcelDatabarAxisPosition.None
-                             && ConvertUtil.GetValueDouble(cell.Value) < 0d;
-
+                else if (low >= 0d) axisFraction = 0d;
+                else if (high <= 0d) axisFraction = 1d;
+                else axisFraction = Math.Abs(low) / (high - low);
+                bool isNeg = dataBarRule.AxisPosition != eExcelDatabarAxisPosition.None && ConvertUtil.GetValueDouble(cell.Value) < 0d;
                 var fillCol = (isNeg ? dataBarRule.NegativeFillColor : dataBarRule.FillColor).GetColorAsColor();
-                Color? border = dataBarRule.Border
-                    ? (isNeg ? dataBarRule.NegativeBorderColor : dataBarRule.BorderColor).GetColorAsColor()
-                    : (Color?)null;
-                Color? axis = (axisFraction > 0d && axisFraction < 1d)
-                    ? (dataBarRule.AxisColor != null && dataBarRule.AxisColor.HasValue
-                          ? dataBarRule.AxisColor.GetColorAsColor()
-                          : Color.FromArgb(0x14, 0x09, 0x04))          // Excel's default dark axis
-                    : (Color?)null;
-
+                Color? border = dataBarRule.Border ? (isNeg ? dataBarRule.NegativeBorderColor : dataBarRule.BorderColor).GetColorAsColor() : (Color?)null;
+                Color? axis = (axisFraction > 0d && axisFraction < 1d) ? (dataBarRule.AxisColor != null && dataBarRule.AxisColor.HasValue ? dataBarRule.AxisColor.GetColorAsColor() : Color.FromArgb(0x14, 0x09, 0x04)) : (Color?)null;
                 cellStyle.DataBar = new PdfDataBar
                 {
                     Percentage = dataBarRule.GetPercentageAtCell(cell),

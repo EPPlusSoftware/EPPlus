@@ -118,10 +118,6 @@ namespace EPPlus.Export.Pdf.Layout
         private string ExtractCharactersForGlyph(ShapedGlyph glyph, string textLine)
         {
             int start = glyph.ClusterIndex;
-
-            // A glyph that consumes characters maps to exactly those characters. CharCount counts
-            // UTF-16 code units, so surrogate pairs are preserved and a ligature (CharCount >= 2)
-            // comes out as the whole cluster.
             if (glyph.CharCount > 0 && start < textLine.Length)
             {
                 int count = glyph.CharCount;
@@ -129,9 +125,6 @@ namespace EPPlus.Export.Pdf.Layout
                     count = textLine.Length - start;
                 return textLine.Substring(start, count);
             }
-
-            // Continuation glyph (CharCount 0, from a one-to-many GSUB Multiple Substitution): it
-            // shares its cluster's source position, so map it to that cluster's base code point.
             if (start < textLine.Length)
             {
                 char c = textLine[start];
@@ -140,9 +133,6 @@ namespace EPPlus.Export.Pdf.Layout
                 if (!char.IsSurrogate(c))
                     return c.ToString();
             }
-            // No usable source character (cluster index out of range, or a lone surrogate):
-            // U+FFFD keeps the glyph mapped - and PDF/A level U satisfied - without claiming a
-            // specific character.
             return "\uFFFD";
         }
     }

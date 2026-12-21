@@ -1,4 +1,4 @@
-﻿/*************************************************************************************************
+/*************************************************************************************************
   Required Notice: Copyright (C) EPPlus Software AB. 
   This software is licensed under PolyForm Noncommercial License 1.0.0 
   and may only be used for noncommercial purposes 
@@ -20,7 +20,6 @@ using EPPlus.Fonts.OpenType.Utils;
 using EPPlus.Graphics;
 using EPPlusImageRenderer;
 using EPPlusImageRenderer.RenderItems;
-using Vector2 = EPPlus.Graphics.Geometry.Vector2;
 using OfficeOpenXml;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
@@ -32,6 +31,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using static Microsoft.IO.RecyclableMemoryStreamManager;
+using Vector2 = EPPlus.Graphics.Geometry.Vector2;
 
 namespace OfficeOpenXml.Drawing.Renderer
 {
@@ -69,9 +70,13 @@ namespace OfficeOpenXml.Drawing.Renderer
             Initialize(shape);
         }
 
-        private void Initialize(ExcelShape shape)
+        private void Initialize(ExcelShape shape, SvgRenderOptions options = null)
         {
             var style = shape.Style;
+
+            //The size the shape is laid out for, in pixels. SvgRenderOptions.Width and Height replace the size of the shape when set.
+            var width = options?.Width ?? shape._width;
+            var height = options?.Height ?? shape._height;
 
             var parentBounds = shape.GetBoundingBox();
             var shapeGroup = new GroupRenderItem(parentBounds, 0);
@@ -101,11 +106,11 @@ namespace OfficeOpenXml.Drawing.Renderer
                 var shapeDef = PresetShapeDefinitions.ShapeDefinitions[(ShapeStyle)style].Clone();
                 if (shape.HasCustomAdjustmentPoints())
                 {
-                    shapeDef.Calculate(shape._width, shape._height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, shape.GetAdjustmentPointsNames().ToList(), shape.GetAdjustmentPointsList().ToList());
+                    shapeDef.Calculate(width, height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, shape.GetAdjustmentPointsNames().ToList(), shape.GetAdjustmentPointsList().ToList());
                 }
                 else
                 {
-                    shapeDef.Calculate(shape._width, shape._height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, null, null);
+                    shapeDef.Calculate(width, height, shape.TextBody.TextAutofit == eTextAutofit.ShapeAutofit, null, null);
                 }
 
                 //Draw Filled path's
@@ -622,4 +627,4 @@ namespace OfficeOpenXml.Drawing.Renderer
             }
         }
     }
-}
+}

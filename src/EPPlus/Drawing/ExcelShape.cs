@@ -103,7 +103,7 @@ namespace OfficeOpenXml.Drawing
         {
             var sr = new ShapeRenderer(this, options);
             var sb = new StringBuilder();
-            var svg = new SvgShapeRenderer(this.GetBoundingBox(), sb, options, sr.RenderContext);
+            var svg = new SvgShapeRenderer(this.GetBoundingBox(options), sb, options, sr.RenderContext);
             svg.Render(sr.RenderItems);
             overflow = svg.Overflow;
             return SvgOutputFinalizer.Complete(sb.ToString(), svg.Bounds, sr.RenderContext);

@@ -55,6 +55,7 @@ namespace EPPlus.Export.Pdf.Layout
         internal const string MediumDashed = "[6 4] 0 d";
         internal const double DoubleWidth = 0.75d;
         internal const double DoubleOffset = 0.85d;
+        internal const double OuterOffset = 0.375d;
         public ExcelBorderStyle BorderStyle = ExcelBorderStyle.None;
         public readonly LineType LineType;
         public Color BorderColor = Color.Black;

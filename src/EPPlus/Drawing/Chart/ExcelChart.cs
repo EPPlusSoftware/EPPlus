@@ -1284,18 +1284,30 @@ namespace OfficeOpenXml.Drawing.Chart
         /// Returns true if the chart supports svg export via the <see cref="ExcelDrawing.ToSvg()"/> method.
         /// All chart types in the plot area must be supported. 3D bar, column, line and pie charts are supported and rendered as 2D,
         /// unless <c>SvgRenderOptions.UseFallbackForUnsupportedChartTypes</c> is set to false.
+        /// Pivot charts are not supported.
         /// </summary>
         public override bool SupportsSvgExport
         {
             get
             {
-                if (_isChartEx) return false;
+                if (_isChartEx || IsPivotChart) return false;
                 var chartTypes = PlotArea?.ChartTypes;
                 if (chartTypes == null || chartTypes.Any() == false)
                 {
                     return IsSvgSupportedChartType(ChartType);
                 }
                 return chartTypes.All(x => IsSvgSupportedChartType(x.ChartType));
+            }
+        }
+
+        /// <summary>
+        /// True if the chart has a pivot table as source. Also true when the pivot table could not be resolved, for example if it is in another workbook.
+        /// </summary>
+        private bool IsPivotChart
+        {
+            get
+            {
+                return PivotTableSource != null || _chartXmlHelper.ExistsNode("c:pivotSource");
             }
         }
 

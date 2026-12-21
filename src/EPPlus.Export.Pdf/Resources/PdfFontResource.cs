@@ -116,8 +116,6 @@ namespace EPPlus.Export.Pdf.Resources
                 embedFontStreamObjectNumber,
                 cidSetObjectNumber,
                 version,
-                // /FontFile2 may only hold a TrueType font program. A font with CFF outlines is
-                // embedded as an OpenType font program in a /FontFile3 stream.
                 fontData.HasCffOutlines ? PdfFontFileType.FontFile3 : PdfFontFileType.FontFile2
             );
         }
@@ -165,17 +163,10 @@ namespace EPPlus.Export.Pdf.Resources
             cidSystemInfo.Registry = "Adobe";
             cidSystemInfo.Ordering = "Identity";
             cidSystemInfo.Supplement = 0;
-            // A font with CFF outlines is embedded as an OpenType font program (/FontFile3), which
-            // makes the descendant font a CIDFontType0. /CIDToGIDMap only applies to CIDFontType2.
             var subtype = fontData.HasCffOutlines ? CIDFontSubtype.CIDFontType0 : CIDFontSubtype.CIDFontType2;
             return new PdfCIDFont(objectNumber, fontData, Gids, subtype, cidSystemInfo, "/Identity", fontDescObjectNumber);
         }
 
-        /// <summary>
-        /// The character code written to the content stream for a glyph of this font. With the
-        /// Identity-H encoding the code is the CID: the glyph ID, except for a font with CID-keyed
-        /// CFF outlines, see <see cref="Fonts.OpenType.Tables.Cff.CffTable.GetCid(ushort)"/>.
-        /// </summary>
         internal static ushort GetCharacterCode(OpenTypeFont font, ushort glyphId)
         {
             if (font == null || !font.HasCffOutlines)

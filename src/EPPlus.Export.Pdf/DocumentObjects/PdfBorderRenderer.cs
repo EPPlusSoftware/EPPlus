@@ -206,6 +206,7 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             const double G = PdfCellBorderData.DoubleOffset;
             bool mStart = border.PerpAtStart;
             bool mEnd = border.PerpAtEnd;
+            var OuterOffset = PdfCellBorderData.OuterOffset;
             if (border.LineType == LineType.Top)
             {
                 iy1 = y1 - G; iy2 = y2 - G;
@@ -217,9 +218,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                     if (DiagonalUp.BorderStyle != ExcelBorderStyle.None) ix2 = x2 - 4.87d;
                     if (DiagonalDown.BorderStyle != ExcelBorderStyle.None) ix1 = x1 + 4.87d;
                 }
-                oy1 = y1 + G; oy2 = y2 + G;
-                ox1 = border.CutOuterAtStart ? x1 + G : (mStart ? x1 - G : ox1);
-                ox2 = border.CutOuterAtEnd ? x2 - G : (mEnd ? x2 + G : ox2);
+                oy1 = y1 + OuterOffset; oy2 = y2 + OuterOffset;
+                ox1 = border.CutOuterAtStart ? x1 + G : (mStart ? x1 - OuterOffset : ox1);
+                ox2 = border.CutOuterAtEnd ? x2 - G : (mEnd ? x2 + OuterOffset : ox2);
                 if (border.NeighborDiagAtStart) ox1 = x1 + 4.87d;
                 if (border.NeighborDiagAtEnd) ox2 = x2 - 4.87d;
             }
@@ -230,9 +231,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 if (mEnd) ix2 = x2 - G;
                 if (DiagonalUp.BorderStyle != ExcelBorderStyle.None) ix1 = x1 + 4.87d;
                 if (DiagonalDown.BorderStyle != ExcelBorderStyle.None) ix2 = x2 - 4.87d;
-                oy1 = y1 - G; oy2 = y2 - G;
-                ox1 = border.CutOuterAtStart ? x1 + G : (mStart ? x1 - G : ox1);
-                ox2 = border.CutOuterAtEnd ? x2 - G : (mEnd ? x2 + G : ox2);
+                oy1 = y1 - OuterOffset; oy2 = y2 - OuterOffset;
+                ox1 = border.CutOuterAtStart ? x1 + G : (mStart ? x1 - OuterOffset : ox1);
+                ox2 = border.CutOuterAtEnd ? x2 - G : (mEnd ? x2 + OuterOffset : ox2);
                 if (border.NeighborDiagAtStart) ox1 = x1 + 4.87d;
                 if (border.NeighborDiagAtEnd) ox2 = x2 - 4.87d;
             }
@@ -248,9 +249,9 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                     if (DiagonalUp.BorderStyle != ExcelBorderStyle.None) iy1 = y1 + G + DiagonalUpFactor;
                     if (DiagonalDown.BorderStyle != ExcelBorderStyle.None) iy2 = y2 - G - DiagonalDownFactor;
                 }
-                ox1 = x1 - G; ox2 = x2 - G;
-                oy2 = border.CutOuterAtEnd ? y2 - G : (mEnd ? y2 + G : oy2);
-                oy1 = border.CutOuterAtStart ? y1 + G : (mStart ? y1 - G : oy1);
+                ox1 = x1 - OuterOffset; ox2 = x2 - OuterOffset;
+                oy2 = border.CutOuterAtEnd ? y2 - G : (mEnd ? y2 + OuterOffset : oy2);
+                oy1 = border.CutOuterAtStart ? y1 + G : (mStart ? y1 - OuterOffset : oy1);
                 if (border.NeighborDiagAtStart) oy1 = y1 + G + 0.5d;
                 if (border.NeighborDiagAtEnd) oy2 = y2 - G - 0.5d;
             }
@@ -262,67 +263,59 @@ namespace EPPlus.Export.Pdf.DocumentObjects
                 if (mStart) iy1 = y1 + G;
                 if (DiagonalUp.BorderStyle != ExcelBorderStyle.None) iy2 = y2 - G - DiagonalUpFactor;
                 if (DiagonalDown.BorderStyle != ExcelBorderStyle.None) iy1 = y1 + G + DiagonalDownFactor;
-                ox1 = x1 + G; ox2 = x2 + G;
-                oy2 = border.CutOuterAtEnd ? y2 - G : (mEnd ? y2 + G : oy2);
-                oy1 = border.CutOuterAtStart ? y1 + G : (mStart ? y1 - G : oy1);
+                ox1 = x1 + OuterOffset; ox2 = x2 + OuterOffset;
+                oy2 = border.CutOuterAtEnd ? y2 - G : (mEnd ? y2 + OuterOffset : oy2);
+                oy1 = border.CutOuterAtStart ? y1 + G : (mStart ? y1 - OuterOffset : oy1);
                 if (border.NeighborDiagAtStart) oy1 = y1 + G + 0.5d;
                 if (border.NeighborDiagAtEnd) oy2 = y2 - G - 0.5d;
             }
-            else if (border.LineType == LineType.DiagonalUp)
+            else if (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown)
             {
-                ix1 = x1 + 0.6d; ix2 = x2 - 4.87d; iy1 = y1 + 0.98d; iy2 = y2 - 0.765d;
-                ox1 = x1 + 4.87d; ox2 = x2 - 0.6d; oy1 = y1 + 0.765d; oy2 = y2 - 0.98d;
-            }
-            else if (border.LineType == LineType.DiagonalDown)
-            {
-                ix1 = x1 + 0.6d; ix2 = x2 - 4.87d; iy1 = y1 - 0.98d; iy2 = y2 + 0.765d;
-                ox1 = x1 + 4.87d; ox2 = x2 - 0.6d; oy1 = y1 - 0.765d; oy2 = y2 + 0.98d;
+                double ddx = x2 - x1, ddy = y2 - y1;
+                double dlen = System.Math.Sqrt(ddx * ddx + ddy * ddy);
+                double upx = ddx / dlen, upy = ddy / dlen;
+                double npx = -upy, npy = upx;
+                double h = (G + PdfCellBorderData.OuterOffset) / 2.0;
+
+                double rxMin = System.Math.Min(x1, x2) + G, rxMax = System.Math.Max(x1, x2) - G;
+                double ryMin = System.Math.Min(y1, y2) + G, ryMax = System.Math.Max(y1, y2) - G;
+
+                ClipSegToRect(x1 + h * npx, y1 + h * npy, x2 + h * npx, y2 + h * npy, rxMin, ryMin, rxMax, ryMax, out ix1, out iy1, out ix2, out iy2);
+                ClipSegToRect(x1 - h * npx, y1 - h * npy, x2 - h * npx, y2 - h * npy, rxMin, ryMin, rxMax, ryMax, out ox1, out oy1, out ox2, out oy2);
             }
             contentStream.AddCommand(border.BorderColor.ToStrokeCommand());
             contentStream.AddCommand($"{PdfCellBorderData.DoubleWidth.ToPdfString()} w");
             contentStream.AddCommand(border.BorderStyle != ExcelBorderStyle.Dotted ? (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown ? "0 J" : "2 J") : "1 J");
             contentStream.AddCommand(PdfCellBorderData.NoDash);
-
             double idx = ix2 - ix1, idy = iy2 - iy1;
             double odx = ox2 - ox1, ody = oy2 - oy1;
             double iLen = System.Math.Sqrt(idx * idx + idy * idy);
             double oLen = System.Math.Sqrt(odx * odx + ody * ody);
-
-            // Only split the line to leave the mid-gap when both segments have real length;
-            // a zero-length (degenerate / zero-size cell) segment would divide by zero -> NaN operands.
-            bool diagDoubleGap =
-                (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown)
-                && DiagonalUp.BorderStyle != ExcelBorderStyle.None
-                && DiagonalDown.BorderStyle != ExcelBorderStyle.None
-                && iLen > 1e-6 && oLen > 1e-6;
-
+            bool diagDoubleGap = (border.LineType == LineType.DiagonalUp || border.LineType == LineType.DiagonalDown) && 
+                                    DiagonalUp.BorderStyle != ExcelBorderStyle.None &&
+                                    DiagonalDown.BorderStyle != ExcelBorderStyle.None &&
+                                    iLen > 1e-6 &&
+                                    oLen > 1e-6;
             if (diagDoubleGap)
             {
-                double ux = idx / iLen;
-                double uy = idy / iLen;
-                double midX = (ix1 + ix2) / 2.0;
-                double midY = (iy1 + iy2) / 2.0;
-                double leftDist = 0.25;
-                double rightDist = 2.15;
-                double xA = midX - leftDist * ux;
-                double yA = midY - leftDist * uy;
-                double xB = midX + rightDist * ux;
-                double yB = midY + rightDist * uy;
+                double hGap = (G + PdfCellBorderData.OuterOffset) / 2.0;
+                double cx = (x1 + x2) / 2.0, cy = (y1 + y2) / 2.0;
+                double ovx = x2 - x1, ovy = -(y2 - y1);
+                double ux = idx / iLen, uy = idy / iLen;
+                double sinT = 2.0 * System.Math.Abs(ux * uy); 
+                if (sinT < 0.05) sinT = 0.05;
+                double half = hGap / sinT;
+                LineIntersect(ix1, iy1, ux, uy, cx, cy, ovx, ovy, out double gx, out double gy);
+                double xA = gx - half * ux, yA = gy - half * uy;
+                double xB = gx + half * ux, yB = gy + half * uy;
                 contentStream.AddCommand($"{ix1.ToPdfStringF4()} {iy1.ToPdfStringF4()} m");
                 contentStream.AddCommand($"{xA.ToPdfStringF4()} {yA.ToPdfStringF4()} l");
                 contentStream.AddCommand($"{xB.ToPdfStringF4()} {yB.ToPdfStringF4()} m");
                 contentStream.AddCommand($"{ix2.ToPdfStringF4()} {iy2.ToPdfStringF4()} l");
-
-                ux = odx / oLen;
-                uy = ody / oLen;
-                midX = (ox1 + ox2) / 2.0;
-                midY = (oy1 + oy2) / 2.0;
-                leftDist = 2.15;
-                rightDist = 0.25;
-                xA = midX - leftDist * ux;
-                yA = midY - leftDist * uy;
-                xB = midX + rightDist * ux;
-                yB = midY + rightDist * uy;
+                ux = odx / oLen; uy = ody / oLen;
+                LineIntersect(ox1, oy1, ux, uy, cx, cy, ovx, ovy, out gx, out gy);
+                xA = gx - half * ux; yA = gy - half * uy;
+                xB = gx + half * ux; yB = gy + half * uy;
                 contentStream.AddCommand($"{ox1.ToPdfStringF4()} {oy1.ToPdfStringF4()} m");
                 contentStream.AddCommand($"{xA.ToPdfStringF4()} {yA.ToPdfStringF4()} l");
                 contentStream.AddCommand($"{xB.ToPdfStringF4()} {yB.ToPdfStringF4()} m");
@@ -330,15 +323,74 @@ namespace EPPlus.Export.Pdf.DocumentObjects
             }
             else
             {
-                contentStream.AddCommand($"{ix1.ToPdfStringF4()} {iy1.ToPdfStringF4()} m");
-                contentStream.AddCommand($"{ix2.ToPdfStringF4()} {iy2.ToPdfStringF4()} l");
-                if (!border.NeighborDouble)
+                bool loserOnSharedEdge = border.NeighborDouble && (border.LineType == LineType.Right || border.LineType == LineType.Bottom);
+                if (!loserOnSharedEdge)
                 {
+                    contentStream.AddCommand($"{ix1.ToPdfStringF4()} {iy1.ToPdfStringF4()} m");
+                    contentStream.AddCommand($"{ix2.ToPdfStringF4()} {iy2.ToPdfStringF4()} l");
                     contentStream.AddCommand($"{ox1.ToPdfStringF4()} {oy1.ToPdfStringF4()} m");
                     contentStream.AddCommand($"{ox2.ToPdfStringF4()} {oy2.ToPdfStringF4()} l");
                 }
             }
             contentStream.AddCommand("S");
+        }
+
+        private static void LineIntersect(double px, double py, double ux, double uy, double qx, double qy, double vx, double vy, out double ix, out double iy)
+        {
+            double den = ux * vy - uy * vx;
+            if (System.Math.Abs(den) < 1e-9)
+            {
+                ix = px; iy = py;
+                return;
+            }
+            double t = ((qx - px) * vy - (qy - py) * vx) / den;
+            ix = px + t * ux; iy = py + t * uy;
+        }
+
+        private static void ClipSegToRect(double ax, double ay, double bx, double by, double xmin, double ymin, double xmax, double ymax, out double cx1, out double cy1, out double cx2, out double cy2)
+        {
+            double dx = bx - ax, dy = by - ay;
+            double t0 = 0.0, t1 = 1.0;
+            double[] p = { -dx, dx, -dy, dy };
+            double[] q = { ax - xmin, xmax - ax, ay - ymin, ymax - ay };
+            for (int i = 0; i < 4; i++)
+            {
+                if (System.Math.Abs(p[i]) < 1e-9)
+                {
+                    if (q[i] < 0)
+                    {
+                        cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay; return;
+                    }
+                }
+                else
+                {
+                    double r = q[i] / p[i];
+                    if (p[i] < 0) { if (r > t1)
+                        {
+                            cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay;
+                            return;
+                        }
+                        if (r > t0)
+                        {
+                            t0 = r;
+                        }
+                    }
+                    else
+                    {
+                        if (r < t0)
+                        {
+                            cx1 = ax; cy1 = ay; cx2 = ax; cy2 = ay;
+                            return;
+                        }
+                        if (r < t1)
+                        {
+                            t1 = r;
+                        }
+                    }
+                }
+            }
+            cx1 = ax + t0 * dx; cy1 = ay + t0 * dy;
+            cx2 = ax + t1 * dx; cy2 = ay + t1 * dy;
         }
 
         private void DrawSlantDashDotBorder(PdfContentStream contentStream, PdfCellBorderData border, double x1, double y1, double x2, double y2)

@@ -19,13 +19,19 @@ namespace EPPlus.Export.Pdf.Helpers
     /// </summary>
     internal static class ImageLimits
     {
-        /// <summary>Hard cap on either axis. Matches the existing BMP/GIF/TIFF/ICO caps.</summary>
+        /// <summary>
+        /// Hard cap on either axis. Matches the existing BMP/GIF/TIFF/ICO caps.
+        /// </summary>
         internal const int MaxDimension = 30000;
 
-        /// <summary>Total pixel ceiling. 100 MP keeps width*height*4 well inside Int32 range.</summary>
+        /// <summary>
+        /// Total pixel ceiling. 100 MP keeps width*height*4 well inside Int32 range.
+        /// </summary>
         internal const long MaxPixels = 100_000_000;
 
-        /// <summary>Upper bound on bytes produced by a single inflate (anti decompression-bomb).</summary>
+        /// <summary>
+        /// Upper bound on bytes produced by a single inflate (anti decompression-bomb).
+        /// </summary>
         internal const long MaxDecodedBytes = 512L * 1024 * 1024;
 
         internal const long MaxDecodeWorkingBytes = 256L * 1024 * 1024;
@@ -37,9 +43,7 @@ namespace EPPlus.Export.Pdf.Helpers
         }
 
         /// <summary>
-        /// True only when width/height are positive, within range, and width*height*bytesPerPixel
-        /// stays within the pixel and byte ceilings. All arithmetic is done in long, so this never
-        /// overflows and can be called safely right before an allocation.
+        /// True only when width/height are positive, within range, and width*height*bytesPerPixel stays within the pixel and byte ceilings.
         /// </summary>
         internal static bool IsAllowed(int width, int height, int bytesPerPixel)
         {

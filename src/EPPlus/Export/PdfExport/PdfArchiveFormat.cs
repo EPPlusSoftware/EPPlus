@@ -14,13 +14,15 @@ namespace OfficeOpenXml.Export.PdfExport
 {
     /// <summary>
     /// The archival PDF format to target when exporting to PDF. Archival formats such as PDF/A
-    /// (ISO 19005) are intended for long-term preservation: the file is self-contained — fonts
-    /// are embedded and device colours are pinned to an output intent — and features that could
+    /// (ISO 19005) are intended for long-term preservation. The file is self-contained. Fonts
+    /// are embedded and device colours are pinned to an output intent. Features that could
     /// make faithful future reproduction uncertain are omitted.
     /// </summary>
     public enum PdfArchiveFormat
     {
-        /// <summary>No archival format; a regular PDF 1.7 file is produced. This is the default.</summary>
+        /// <summary>
+        /// No archival format; a regular PDF 1.7 file is produced. This is the default.
+        /// </summary>
         None,
 
         /// <summary>

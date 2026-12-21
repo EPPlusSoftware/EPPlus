@@ -18,7 +18,6 @@ using EPPlus.Fonts.OpenType.Integration;
 using EPPlus.Fonts.OpenType.Integration.DataHolders;
 using OfficeOpenXml.Drawing.Interfaces;
 using OfficeOpenXml.Style.HeaderFooterTextFormat;
-using System;
 using System.Collections.Generic;
 
 namespace OfficeOpenXml.Export.PdfExport.TextMapping

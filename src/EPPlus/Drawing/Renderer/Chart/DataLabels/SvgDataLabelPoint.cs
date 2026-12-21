@@ -483,6 +483,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     _hasManualLayout = true;
                     var rect = GetRectFromManualLayout(ChartRenderer, individualLabel.Layout);
 
+
                     //The offset is added once the label has its default position (ApplyManualLayoutOffset).
                     ManualLayoutRect = rect;
 
@@ -1250,7 +1251,9 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 var iconGrp = new GroupRenderItem(_rotatedContent);
                 iconGrp.Name = "iconGrp_" + DataLabelPointContainer.Name;
                 iconGrp.Left = _seriesIcon.Left;
+                iconGrp.Left = _seriesIcon.Left;
 
+                if (_dlblSeparator != "\r\n"&& _dlblSeparator != "\n")
                 if (_dlblSeparator != "\r\n"&& _dlblSeparator != "\n")
                 {
                     iconGrp.Top = (height / 2) - 2;

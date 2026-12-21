@@ -31,8 +31,6 @@ namespace EPPlus.Export.Pdf.Resources
         internal readonly Dictionary<string, PdfShadingResource> Shadings = new Dictionary<string, PdfShadingResource>();
         internal readonly Dictionary<string, PdfImageResource> Images = new Dictionary<string, PdfImageResource>();
         internal Dictionary<FontKey, IFontProvider> ShapedProviders = new Dictionary<FontKey, IFontProvider>();
-        // Shapers and layout engines are reused within one export only. TextShaper keeps
-        // per-call state and is not thread-safe, so it must not be shared between exports.
         private readonly Dictionary<IFontProvider, TextShaper> _shapers = new Dictionary<IFontProvider, TextShaper>();
         private readonly Dictionary<IFontProvider, TextLayoutEngine> _layoutEngines = new Dictionary<IFontProvider, TextLayoutEngine>();
         private DocumentFontSubsetBuilder _subsetBuilder;
@@ -60,10 +58,7 @@ namespace EPPlus.Export.Pdf.Resources
         }
 
         /// <summary>
-        /// Returns a provider for the full (not subset) font, for text shaped before the subsets
-        /// exist. One provider per requested font and export: the shaper and layout engine are
-        /// cached per provider, so a new provider per text fragment would build a new shaper, with
-        /// its kerning data, for every fragment.
+        /// Returns a provider for the full (not subset) font, for text shaped before the subsets exist.
         /// </summary>
         internal IFontProvider GetUnsubsetProvider(PdfRenderSettings pageSettings, string family, FontSubFamily subFamily)
         {
@@ -93,8 +88,7 @@ namespace EPPlus.Export.Pdf.Resources
         }
 
         /// <summary>
-        /// Returns the layout engine for <paramref name="provider"/> in this export, built on the
-        /// export's shaper for that provider.
+        /// Returns the layout engine for <paramref name="provider"/> in this export, built on the export's shaper for that provider.
         /// </summary>
         internal TextLayoutEngine GetLayoutEngine(IFontProvider provider)
         {

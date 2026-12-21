@@ -2637,7 +2637,7 @@ namespace OfficeOpenXml.Drawing
         /// <summary>
         /// Converts the drawing to a SVG image. 
         /// This is currently only supported for shapes, pictures, line-, column-, bar- and pie- charts.
-        /// 3D line-, column-, bar- and pie charts are rendered as 2D charts.
+        /// 3D line-, column-, bar- and pie charts are rendered as 2D charts. Pivot charts are not supported.
         /// Please use <see cref="SupportsSvgExport"/> to verify svg export is supported.
         /// </summary>
         /// <param name="options"></param>
@@ -2646,7 +2646,7 @@ namespace OfficeOpenXml.Drawing
         public string ToSvg(Action<SvgRenderOptions> options)
         {
             var o = new SvgRenderOptions();
-            if(options != null) options.Invoke(o);
+            if (options != null) options.Invoke(o);
             return ToSvg(o, out _);
         }
 
@@ -2678,7 +2678,7 @@ namespace OfficeOpenXml.Drawing
 
                 var sb = new StringBuilder();
 
-                var shapeRenderer = new SvgShapeRenderer(this.GetBoundingBox(), sb, o, cr.RenderContext);
+                var shapeRenderer = new SvgShapeRenderer(this.GetBoundingBox(o), sb, o, cr.RenderContext);
                 //The elements of a chart are drawn within the chart, so only the chart area (its border, shadow and glow) can reach outside it.
                 shapeRenderer.OverflowItems = new List<EPPlus.Graphics.Transform>() { cr.ChartArea.Rectangle };
                 shapeRenderer.Render(cr.RenderItems);
@@ -2688,7 +2688,7 @@ namespace OfficeOpenXml.Drawing
 
                 return str;
             }
-            throw new NotSupportedException("Only line-, column-, bar- and pie charts (3D charts are rendered as 2D), shapes and pictures in png, jpg, gif, bmp, svg, webp or ico format can be rendered to svg");
+            throw new NotSupportedException("Only line-, column-, bar- and pie charts (3D charts are rendered as 2D, pivot charts are not supported), shapes and pictures in png, jpg, gif, bmp, svg, webp or ico format can be rendered to svg");
         }
     }
 }

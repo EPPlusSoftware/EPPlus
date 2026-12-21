@@ -2144,6 +2144,7 @@ namespace EPPlusImageRenderer.Svg
                     {
                         case eAxisPosition.Left:
                             y1 = (float)(Rectangle.Height - (fraction * Rectangle.Height));
+                            y1 = (float)(Rectangle.Height - (fraction * Rectangle.Height));
                             y2 = y1;
                             x1 = (float)-tickMarkWidthOutside;
                             x2 = (float)+tickMarkWidthInside;

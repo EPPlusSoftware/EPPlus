@@ -37,7 +37,7 @@ namespace OfficeOpenXml.Export.PdfExport.Data
         public ExcelWorksheet Worksheet { get; set; }
         public ExcelWorksheet CommentsAndNotesSheet { get; set; }
         public ExcelNamedStyleXml NormalStyle { get { return Worksheet.Workbook.Styles.GetNormalStyle(); } }
-        public FontSubFamily GetSubFamilyFromNormalStyle //move this to a helper class or something.
+        public FontSubFamily GetSubFamilyFromNormalStyle
         {
             get
             {

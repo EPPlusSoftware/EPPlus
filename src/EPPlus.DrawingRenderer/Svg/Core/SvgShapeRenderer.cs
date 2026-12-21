@@ -79,16 +79,6 @@ namespace EPPlus.DrawingRenderer
             _idPrefix = options.IdPrefix ?? CreateIdPrefix();
             BasicShapesRenderer = new SvgBasicShapesRenderer(outputStream, _fontPlan, _idPrefix);
             _options = options;
-            //Override size.
-            if (options.Width.HasValue)
-            {
-                bounds.Width = (double)options.Width;
-            }
-            if (options.Height.HasValue)
-            {
-                bounds.Height = (double)options.Height;
-            }
-
             Bounds = bounds;
             OutputStream = outputStream;
         }
