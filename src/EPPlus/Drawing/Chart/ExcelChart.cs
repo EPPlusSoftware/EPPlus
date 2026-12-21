@@ -113,7 +113,7 @@ namespace OfficeOpenXml.Drawing.Chart
         }
         private bool HasPrimaryAxis()
         {
-            if (_plotArea.ChartTypes.Count == 1)
+            if (PlotArea.ChartTypes.Count == 1)
             {
                 return false;
             }
@@ -295,7 +295,7 @@ namespace OfficeOpenXml.Drawing.Chart
             get;
             set;
         }
-        internal ExcelChartPlotArea _plotArea = null;
+        internal protected ExcelChartPlotArea _plotArea = null;
         /// <summary>
         /// Plotarea
         /// </summary>
