@@ -669,14 +669,11 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
         private string GenerateArrayFormulaXml(string cTag, string fTag, string cellAddress, string styleID, string mdAttr, string mdAttrForFTag, string refAddress, object value, string formula, string prefix)
         {
             var cellType = ConvertUtil.GetCellType(value, true);
-            var refStr = string.Format("{0}:{1}", refAddress, refAddress);
             var xmlFormula = ConvertUtil.ExcelEscapeAndEncodeString(formula, false);
             var formulaValue = GetFormulaValue(value, prefix);
-
-            var cellNode = GetSingleCellNode(cTag, cellAddress, styleID, cellType, mdAttr, formulaValue);
-            var formulaNode = GetSingleCellFormulaNode(fTag, refStr, mdAttrForFTag, xmlFormula);
-
-            return string.Format(cellNode, formulaNode);
+            return $"<{cTag} r=\"{cellAddress}\" s=\"{styleID}\"{cellType}{mdAttr}>" +
+                   $"<{fTag} ref=\"{refAddress}:{refAddress}\" t=\"array\"{mdAttrForFTag}>{xmlFormula}</{fTag}>" +
+                   $"{formulaValue}</{cTag}>";
         }
 
         private string GetSingleCellNode(string cTag, string cellAddress, string styleID, string cellType,string mdAttr, object formulaValue)
