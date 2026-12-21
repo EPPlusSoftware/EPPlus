@@ -67,7 +67,7 @@ namespace OfficeOpenXml.Drawing.Renderer
         public ShapeRenderer(ExcelShape shape, SvgRenderOptions options)
             : base(shape, options)
         {
-            Initialize(shape);
+            Initialize(shape, options);
         }
 
         private void Initialize(ExcelShape shape, SvgRenderOptions options = null)
@@ -78,7 +78,7 @@ namespace OfficeOpenXml.Drawing.Renderer
             var width = options?.Width ?? shape._width;
             var height = options?.Height ?? shape._height;
 
-            var parentBounds = shape.GetBoundingBox();
+            var parentBounds = shape.GetBoundingBox(options);
             var shapeGroup = new GroupRenderItem(parentBounds, 0);
             shapeGroup.Name = "ShapeGroup";
             shapeGroup.GroupDefaultFont = ShapeDefaultFont;
