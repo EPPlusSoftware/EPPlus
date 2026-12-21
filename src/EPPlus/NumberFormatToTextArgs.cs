@@ -25,7 +25,7 @@ namespace OfficeOpenXml
     {
         internal int _styleId;
 
-        ExcelNumberFormatWithoutId fallbackNumberFormat = null;
+        IExcelNumberFormat fallbackNumberFormat = null;
 
         /// <summary>
         /// If these args are provided from a formula
@@ -48,6 +48,25 @@ namespace OfficeOpenXml
             Value = value;
             _styleId = -1;
             fallbackNumberFormat = new ExcelNumberFormatWithoutId(numberFormat);
+        }
+
+        /// <summary>
+        /// Constructor when the numberformat is a number format in the workbook's styles, but no cell style is used. 
+        /// Used by the TEXT function for built-in formats.
+        /// </summary>
+        /// <param name="ws"></param>
+        /// <param name="row"></param>
+        /// <param name="column"></param>
+        /// <param name="value"></param>
+        /// <param name="numberFormat"></param>
+        internal NumberFormatToTextArgs(ExcelWorksheet ws, int row, int column, object value, ExcelNumberFormatXml numberFormat)
+        {
+            Worksheet = ws;
+            Row = row;
+            Column = column;
+            Value = value;
+            _styleId = -1;
+            fallbackNumberFormat = numberFormat;
         }
 
         internal NumberFormatToTextArgs(ExcelWorksheet ws, int row, int column, object value, int styleId)
@@ -101,7 +120,7 @@ namespace OfficeOpenXml
             { 
                 if(fallbackNumberFormat != null)
                 {
-                    var ft = new ExcelFormatTranslator(NumberFormat.Format, -1);
+                    var ft = fallbackNumberFormat is ExcelNumberFormatXml nfXml ? nfXml.FormatTranslator : new ExcelFormatTranslator(fallbackNumberFormat.Format, -1);
                     bool isValidFormat = false;
                     var frmt = ValueToTextHandler.FormatValue(Value, false, ft, null, out isValidFormat);
                     return frmt;

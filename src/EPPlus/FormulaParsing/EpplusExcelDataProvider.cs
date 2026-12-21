@@ -640,21 +640,42 @@ namespace OfficeOpenXml.FormulaParsing
             }
             else
             {
-                isValidFormat = true;
                 var ws = _currentWorksheet ?? _context.CurrentWorksheet;
 
-                var existingId = ExcelNumberFormat.GetFromBuildIdFromFormat(format);
+                var builtInId = ExcelNumberFormat.GetFromBuildIdFromFormat(format);
+
+                //builtInId is a number format id, not a cell style id, so get the number format from the workbook's styles.
+                ExcelNumberFormatXml builtInFormat = null;
+                if (builtInId != int.MinValue)
+                {
+                    foreach (var nf in _package.Workbook.Styles.NumberFormats)
+                    {
+                        if (nf.NumFmtId == builtInId)
+                        {
+                            builtInFormat = nf;
+                            break;
+                        }
+                    }
+                }
+
+                //Validate the format the same way as without a handler, so TEXT returns #VALUE! for an invalid format.
+                var ft = builtInFormat == null ? new ExcelFormatTranslator(format, -1) : builtInFormat.FormatTranslator;
+                isValidFormat = ft.GetFormatPart(value ?? 0).IsValid;
+                if (isValidFormat == false)
+                {
+                    return null;
+                }
 
                 NumberFormatToTextArgs arg;
-                if (existingId == int.MinValue)
+                if (builtInFormat == null)
                 {
-                    //The format does not have a corresponding styleId
+                    //The format is not a built-in format.
                     //Still allow the NumberFormatToTextHandler to see the format
                     arg = new NumberFormatToTextArgs(ws, _context.CurrentCell.Row, _context.CurrentCell.Column, value, format);
                 }
                 else
                 {
-                    arg = new NumberFormatToTextArgs(ws, _context.CurrentCell.Row, _context.CurrentCell.Column, value, existingId);
+                    arg = new NumberFormatToTextArgs(ws, _context.CurrentCell.Row, _context.CurrentCell.Column, value, builtInFormat);
                 }
                 arg.FromFormula = true;
                 return _workbook.NumberFormatToTextHandler(arg);
