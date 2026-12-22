@@ -171,7 +171,9 @@ namespace OfficeOpenXml.Core
                 var col = c._value as ExcelColumn;
                 if(col.Hidden || col.Width == 0)
                 {
-                    for(int i=col.ColumnMin; i<=col.ColumnMax; i++)
+                    //Only columns inside the source range are relevant for the copy.
+                    var toCol = Math.Min(col.ColumnMax, _sourceRange._toCol);
+                    for(int i=col.ColumnMin; i<=toCol; i++)
                     {
                         _columnsIsHidden.Add(i);
                     }

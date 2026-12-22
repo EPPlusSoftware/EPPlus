@@ -58,9 +58,9 @@ namespace OfficeOpenXml
             get { return _columnMax; }
 			set 
             {
-                if (value < _columnMin && value > ExcelPackage.MaxColumns)
+                if (value < _columnMin || value > ExcelPackage.MaxColumns)
                 {
-                    throw new Exception("ColumnMax out of range");
+                    throw new ArgumentOutOfRangeException(nameof(ColumnMax), $"ColumnMax out of range. Must be between {_columnMin} and {ExcelPackage.MaxColumns}.");
                 }
 
                 var cse = new CellStoreEnumerator<ExcelValue>(_worksheet._values, 0, 0, 0, ExcelPackage.MaxColumns);
