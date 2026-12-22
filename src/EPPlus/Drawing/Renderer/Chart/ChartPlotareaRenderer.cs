@@ -43,7 +43,10 @@ namespace EPPlusImageRenderer.Svg
         internal void SetPlotAreaRectangle()
         {
             _pa = Chart.PlotArea;
-            TopMargin = BottomMargin = LeftMargin = RightMargin = 10.5;     //14px
+            BottomMargin = LeftMargin = 10.5;     //14px
+            //Calibrated against Excel (LegendGap workbooks): the plot area starts 11pt (14.67px) below the top of the chart
+            //and ends 11pt from its right edge, plus half the last label of a horizontal value axis (see GetLastLabelOverhang).
+            TopMargin = RightMargin = 11;
             Group = new GroupRenderItem(ChartRenderer.Bounds)
             {
                 Name = "PlotArea",
@@ -55,7 +58,16 @@ namespace EPPlusImageRenderer.Svg
                 (Chart.Legend.Position == eLegendPosition.Right || Chart.Legend.Position == eLegendPosition.Left) &&
                 ((ExcelChartStandard)Chart).Legend.Layout.HasLayout == false)
             {
-                var legendTop = Group.Top + rect.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                double legendTop;
+                if (ChartRenderer.Legend.IsExcelVerticalLayout && ChartRenderer.Title == null)
+                {
+                    //Excel centers a left or right legend on the chart height, not on the plot area (LegendGap workbooks).
+                    legendTop = ChartRenderer.ChartArea.Rectangle.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                }
+                else
+                {
+                    legendTop = Group.Top + rect.Height / 2 - ChartRenderer.Legend.Rectangle.Height / 2;
+                }
                 //Keep the legend inside the chart area, also if the plot area is very small.
                 var maxTop = ChartRenderer.ChartArea.Rectangle.Height - ChartRenderer.Legend.Rectangle.Height - ChartRenderer.Legend.BottomMargin;
                 legendTop = Math.Max(Math.Min(legendTop, maxTop), ChartRenderer.Legend.TopMargin);
@@ -170,9 +182,21 @@ namespace EPPlusImageRenderer.Svg
         internal double GetPlotAreaWidth(RectRenderItem rect)
         {
             var lp = ChartRenderer.Chart.Legend?.Position;
-            var right = ((lp == eLegendPosition.Right || lp == eLegendPosition.TopRight) && ChartRenderer.Legend != null && ChartRenderer.Legend.Overlay==false ?
-                        ChartRenderer.ChartArea.Rectangle.Width - ChartRenderer.Legend.LayoutRectangle.Width - RightMargin :
-                        ChartRenderer.ChartArea.Rectangle.Width - RightMargin);
+            var legendOnRight = (lp == eLegendPosition.Right || lp == eLegendPosition.TopRight) && ChartRenderer.Legend != null && ChartRenderer.Legend.Overlay == false;
+            double right;
+            if (legendOnRight && ChartRenderer.Legend.IsExcelVerticalLayout)
+            {
+                //Excel leaves a fixed gap between the plot area and the legend keys, plus half the last label of a horizontal value axis.
+                right = ChartRenderer.Legend.LayoutRectangle.Left + ChartRenderer.Legend.LeftMargin - ChartLegendRenderer.PlotAreaToKeyGap;
+            }
+            else if (legendOnRight)
+            {
+                right = ChartRenderer.ChartArea.Rectangle.Width - ChartRenderer.Legend.LayoutRectangle.Width - RightMargin;
+            }
+            else
+            {
+                right = ChartRenderer.ChartArea.Rectangle.Width - RightMargin;
+            }
 
             //The left edge the plot area actually got (GetPlotAreaLeft): includes the legend, the left axes and the rotated-label overflow.
             var left = rect.GlobalLeft;
@@ -202,6 +226,13 @@ namespace EPPlusImageRenderer.Svg
             if(ChartRenderer.HasDataTable && ChartRenderer.DataTable!=null && ChartRenderer.DataTable.IsHeaderBottomAxis)
             {
                 left = Math.Max(left, ChartRenderer.Plotarea.Rectangle.GlobalLeft); //if the data table is integrated into the cat ax, the plotarea is adjusted for the legend column in the data table. Use plotarea left.
+            }
+            //Half of the last label of a horizontal value axis reaches past the plot area. Excel keeps it inside the chart.
+            var lastLabelOverhang = Math.Max(ChartRenderer.HorizontalAxis?.GetLastLabelOverhang() ?? 0D,
+                                             ChartRenderer.SecondHorizontalAxis?.GetLastLabelOverhang() ?? 0D);
+            if (lastLabelOverhang > rightAxisWidth)
+            {
+                rightAxisWidth = lastLabelOverhang;
             }
             return right - rightAxisWidth - left;
         }

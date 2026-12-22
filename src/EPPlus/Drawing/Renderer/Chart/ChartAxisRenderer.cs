@@ -528,6 +528,27 @@ namespace EPPlusImageRenderer.Svg
             return highest;
         }
 
+        /// <summary>
+        /// How far the label at the right end of a horizontal value axis reaches past the end of the axis: half its width.
+        /// Excel keeps that half label inside the chart, between the plot area and the chart edge or the legend
+        /// (calibrated with the AxisUnitCalibration and LegendGap workbooks: the right margin is the margin plus half the last label).
+        /// 0 for vertical, category and date axes, hidden or rotated labels, and multi-level labels.
+        /// </summary>
+        internal double GetLastLabelOverhang()
+        {
+            if (Axis.Deleted || Axis.IsVertical || Axis.AxisType != eAxisType.Val || Axis.LabelPosition == eTickLabelPosition.None ||
+                _isMulti || AxisValues == null || AxisValues.Count == 0 || LabelOrientation != eTextOrientation.Horizontal)
+            {
+                return 0D;
+            }
+            var label = Axis.Orientation == eAxisOrientation.MaxMin ? AxisValues[0] : AxisValues[AxisValues.Count - 1];
+            if (string.IsNullOrEmpty(label)) return 0D;
+            var mf = Axis.Font.GetMeasureFont(DefaultFonts2007Style.Axis);
+            var shaper = ChartRenderer.RenderContext.GetMeasurementShaper(new FontFormatBase(mf));
+            var tm = new OpenTypeFontTextMeasurer(shaper);
+            return tm.MeasureText(label, mf).Width / 2;
+        }
+
         private double GetTextWidest(ExcelChartAxisStandard ax, bool isMulti)
         {
             //The shaper is obtained through the render context so the family is substituted

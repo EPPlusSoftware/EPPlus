@@ -19,10 +19,17 @@ internal class ValueAxisScaleCalculator
     /// </summary>
     private const int MaxUnitsInPaddedRange = 10;
     /// <summary>
-    /// Space along the axis each label needs, as a factor of its extent (label width on a horizontal axis).
-    /// Calibrated against Excel; the samples allow 1.24 - 1.42.
+    /// Space along a horizontal axis each label needs, as a factor of its width, when that is more than <see cref="MinHorizontalLabelSpacing"/>.
+    /// Calibrated against Excel with the AxisUnitCalibration workbook (64 bar charts, Calibri 10pt, labels 1 to 9 characters,
+    /// plot areas 185 - 653 px): the samples allow 1.130 - 1.140.
     /// </summary>
-    private const double LabelSpacingFactor = 1.33;
+    private const double LabelSpacingFactor = 1.135;
+    /// <summary>
+    /// Minimum space between the labels of a horizontal value axis, in points. Short labels (up to about 7 digits at 10pt) all switch unit
+    /// at the same plot widths, so the space they need does not depend on their width.
+    /// Calibrated with the AxisUnitCalibration workbook: the samples allow 35.6 - 39.2pt. Only 10pt labels were sampled.
+    /// </summary>
+    private const double MinHorizontalLabelSpacing = 37.5;
     /// <summary>
     /// Minimum space between the labels of a vertical value axis, in points. It does not grow with the font size, only the line height must fit.
     /// Calibrated against Excel with the ValueAxisScale workbook: 24 charts with 9pt labels allow 13.65 - 15.34pt,
@@ -208,7 +215,10 @@ internal class ValueAxisScaleCalculator
 
     /// <summary>
     /// Excel's automatic major unit: the smallest 1, 2 or 5 times a power of ten that fits the padded range into at most <see cref="MaxUnitsInPaddedRange"/> units,
-    /// and that leaves each label <see cref="LabelSpacingFactor"/> times its extent along the axis.
+    /// and that leaves each label enough space along the axis.
+    /// On a vertical axis each label needs <see cref="MinVerticalLabelSpacing"/> or its line height.
+    /// On a horizontal axis each label needs <see cref="MinHorizontalLabelSpacing"/> or <see cref="LabelSpacingFactor"/> times its width,
+    /// and the first and last labels may reach half a label width outside the plot area, so the units must fit in the plot length plus one label width.
     /// </summary>
     /// <param name="axisMin">The automatic min, not yet rounded to the unit.</param>
     /// <param name="axisMax">The automatic max, not yet rounded to the unit.</param>
@@ -232,8 +242,19 @@ internal class ValueAxisScaleCalculator
         var unit = RoundUpToScaleNumber(range / MaxUnitsInPaddedRange);
         for (int i = 0; i < 30; i++)
         {
-            var spacing = isVertical ? Math.Max(MinVerticalLabelSpacing, lineHeight) : LabelSpacingFactor * Math.Max(GetWidestLabel(axisMin, axisMax, unit, shaper, fontSize, axisOptions), 1D);
-            var labelsThatFit = Math.Max(1D, Math.Floor(plotLength / spacing));
+            double spacing, available;
+            if (isVertical)
+            {
+                spacing = Math.Max(MinVerticalLabelSpacing, lineHeight);
+                available = plotLength;
+            }
+            else
+            {
+                var widest = Math.Max(GetWidestLabel(axisMin, axisMax, unit, shaper, fontSize, axisOptions), 1D);
+                spacing = Math.Max(MinHorizontalLabelSpacing, LabelSpacingFactor * widest);
+                available = plotLength + widest;
+            }
+            var labelsThatFit = Math.Max(1D, Math.Floor(available / spacing));
             if (range / unit <= labelsThatFit + 1e-9)
             {
                 break;

@@ -384,7 +384,7 @@ namespace OfficeOpenXml.Drawing
 
         internal ExcelChart AddAllChartTypes(string Name, eChartType ChartType, ExcelPivotTable PivotTableSource, eEditAs DrawingType = eEditAs.TwoCell)
         {
-            if (_drawingNames.ContainsKey(Name))
+            if(_drawingNames.ContainsKey(Name))
             {
                 throw new Exception("Name already exists in the drawings collection");
             }

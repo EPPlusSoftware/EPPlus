@@ -58,6 +58,24 @@ namespace EPPlusImageRenderer.Svg
         float MinPieLength = 5.25f;
         float _marginItemsWidth;
         double _maxWidth, _maxHeight;
+        double _legendFontSize = 10;
+
+        //A left or right legend, calibrated against Excel with the LegendGap and LongNames workbooks (Calibri 10pt). All values in points.
+        /// <summary>The gap between the right edge of the plot area and the legend keys, when the legend is on the right.
+        /// Half the last label of a horizontal value axis is added to it (see ChartAxisRenderer.GetLastLabelOverhang).</summary>
+        internal const double PlotAreaToKeyGap = 16.125;
+        /// <summary>The distance from the end of the widest legend text to the right edge of the chart.</summary>
+        const double TextToChartEdge = 10;
+        /// <summary>The size of a square legend key, as a factor of the font size (5.45pt for 10pt text).</summary>
+        const double KeySizeFactor = 0.545;
+        /// <summary>The distance from the left edge of the key to the start of the text, as a factor of the font size (7.84pt for 10pt text).</summary>
+        const double KeyToTextFactor = 0.784;
+        /// <summary>The space between two entries, added to the height of the text. Close to <see cref="HorizontalGridRowSpacing"/>.</summary>
+        const double VerticalEntrySpacing = 5.9;
+        /// <summary>The largest width of the legend, from the left edge of the keys to the chart edge, as a factor of the chart width.
+        /// Longer text wraps at word boundaries. Where Excel broke the lines in the LongNames workbook (charts 400 and 600 pixels wide)
+        /// puts the factor between 34.5% and 35.3%.</summary>
+        const double VerticalMaxWidthFactor = 0.349;
         internal ChartLegendRenderer(ChartRenderer sc) : base(sc)
         {
 
@@ -73,6 +91,10 @@ namespace EPPlusImageRenderer.Svg
             }
 
             var l = ((ExcelChartStandard)sc.Chart).Legend;
+            _legendFontSize = l.Font.GetMeasureFont(DefaultFonts2007Style.Legend).Size;
+            IsExcelVerticalLayout = (l.Position == eLegendPosition.Left || l.Position == eLegendPosition.Right || l.Position == eLegendPosition.TopRight) &&
+                                    l.Layout.HasLayout == false &&
+                                    sc.Chart.PlotArea.ChartTypes.Any(x => x.IsTypePieDoughnut()) == false;
 
             LeftMargin = RightMargin = 3; //4px
             TopMargin = BottomMargin = 3; //4px
@@ -114,6 +136,7 @@ namespace EPPlusImageRenderer.Svg
             SetLegendTrendlines(entryWidth, entryHeight, pSls);
             if (l.Layout.HasLayout == false)
             {
+                LayoutVerticalLegend();
                 RemoveOverflowingEntries();
                 FitHorizontalLegend(entryHeight);
             }
@@ -174,16 +197,82 @@ namespace EPPlusImageRenderer.Svg
             if (Position != eLegendPosition.Left && Position != eLegendPosition.Right && Position != eLegendPosition.TopRight) return;
 
             var maxBottom = Rectangle.Height - BottomMargin;
+            var removed = false;
             for (int i = SeriesIcon.Count - 1; i >= 0; i--)
             {
                 var e = SeriesIcon[i];
                 if (e == null || (e.SeriesIcon == null && e.Textbox == null)) continue;
                 e.GetEntryBounds(out _, out _, out _, out double bottom);
-                if (bottom > maxBottom + 0.01)
+                if (bottom + e.OffsetY > maxBottom + 0.01)
                 {
                     SeriesIcon.RemoveAt(i);
+                    removed = true;
                 }
             }
+
+            if (removed && IsExcelVerticalLayout)
+            {
+                //The legend shrinks to the entries that are left.
+                var lastBottom = SeriesIcon.Where(x => x != null && (x.SeriesIcon != null || x.Textbox != null))
+                                           .Select(x => { x.GetEntryBounds(out _, out _, out _, out double b); return b + x.OffsetY; })
+                                           .DefaultIfEmpty(TopMargin).Max();
+                Rectangle.Height = lastBottom + BottomMargin;
+            }
+        }
+
+        /// <summary>
+        /// A left or right legend laid out as Excel does (see the constants above):
+        /// every entry gets a row as high as the highest entry, so text that wraps to several lines makes all rows higher,
+        /// and the text is at the top of its row,
+        /// the keys are squares that scale with the font, the legend is as wide as its widest text,
+        /// and a right legend ends a fixed distance from the chart edge. The legend is centered vertically in <see cref="ChartPlotareaRenderer"/>.
+        /// Line keys keep their length and position.
+        /// </summary>
+        private void LayoutVerticalLegend()
+        {
+            if (IsExcelVerticalLayout == false) return;
+            var entries = SeriesIcon.Where(x => x != null && (x.SeriesIcon != null || x.Textbox != null)).ToList();
+            if (entries.Count == 0) return;
+
+            var keySize = _legendFontSize * KeySizeFactor;
+            var right = 0D;
+            var rowHeight = 0D;
+            foreach (var e in entries)
+            {
+                if (e.SeriesIcon is RectRenderItem key && e.Textbox != null)
+                {
+                    //The key is centered on the first line of the text.
+                    var center = key.Top + key.Height / 2;
+                    key.Width = keySize;
+                    key.Height = keySize;
+                    key.Top = center - keySize / 2;
+                    e.Textbox.Left = key.Left + GetKeyToText();
+                }
+                e.GetEntryBounds(out _, out double entryTop, out double entryRight, out double entryBottom);
+                rowHeight = Math.Max(rowHeight, entryBottom - entryTop);
+                right = Math.Max(right, entryRight);
+            }
+
+            //Excel gives all entries the same row height: a wrapped name of three lines makes every row three lines high (LongNames workbook, charts 4 and 5).
+            var top = TopMargin;
+            foreach (var e in entries)
+            {
+                e.GetEntryBounds(out _, out double entryTop, out _, out _);
+                e.OffsetY = top - entryTop;
+                top += rowHeight + VerticalEntrySpacing;
+            }
+
+            Rectangle.Width = right + RightMargin;
+            Rectangle.Height = Math.Min(top - VerticalEntrySpacing + BottomMargin, _maxHeight);
+            if (Position == eLegendPosition.Right || Position == eLegendPosition.TopRight)
+            {
+                Rectangle.Left = ChartRenderer.ChartArea.Rectangle.Width - TextToChartEdge - right;
+            }
+        }
+
+        private double GetKeyToText()
+        {
+            return _legendFontSize * KeyToTextFactor;
         }
 
         /// <summary>
@@ -475,6 +564,14 @@ namespace EPPlusImageRenderer.Svg
                     rect.Width = LeftMargin + entryWidth + RightMargin;
                     rect.Height = TopMargin + (entryHeight * index) + ((index - 1) * entryHeight * 0.5) + BottomMargin; //use margin as 50% of the entry height and to the top and the bottom.;
 
+                    if (IsExcelVerticalLayout)
+                    {
+                        //Excel wraps the legend text when the legend, from the keys to the chart edge, would be wider than a share of the chart.
+                        //The text box of an entry starts at LeftMargin + maxIconLength + MarginIconText and gets the rest of the rectangle.
+                        var maxTextWidth = ChartRenderer.ChartArea.Rectangle.Width * VerticalMaxWidthFactor - GetKeyToText() - TextToChartEdge;
+                        _maxWidth = LeftMargin + maxIconLength + MarginIconText + Math.Max(maxTextWidth, MinBarLength);
+                    }
+
                     if (rect.Height > _maxHeight)
                     {
                         rect.Height = _maxHeight;
@@ -592,13 +689,18 @@ namespace EPPlusImageRenderer.Svg
 
         /// <summary>
         /// If the legend lists the series of a chart type in reverse order, so it matches how the series are drawn.
-        /// Bar charts are drawn bottom-up, so they are reversed unless the category axis is reversed.
+        /// Clustered bar charts are drawn bottom-up, so they are reversed unless the category axis is reversed.
+        /// Stacked bars are stacked left to right, so their legend keeps the series order, as in Excel.
         /// Stacked columns and areas are stacked bottom-up, so a vertical legend (left or right) lists them top-down, starting with the last series, as in Excel.
         /// </summary>
         private static bool IsLegendOrderReversed(ExcelChart ct, eLegendPosition pos)
         {
             if (ct.IsTypeBar())
             {
+                if (ct.IsTypeStacked() || ct.IsTypePercentStacked())
+                {
+                    return false;
+                }
                 return ct.XAxis.Orientation == eAxisOrientation.MinMax;
             }
             if ((ct.IsTypeColumn() || ct.IsTypeArea()) && (ct.IsTypeStacked() || ct.IsTypePercentStacked()))
@@ -721,7 +823,10 @@ namespace EPPlusImageRenderer.Svg
                             }
                             else
                             {
-                                if (sls != null && sls.Textbox.Bottom > Rectangle.Height)
+                                //An entry whose text wraps is higher than the estimate the rectangle was made with.
+                                //LayoutVerticalLegend stacks the entries with their real height, and RemoveOverflowingEntries removes those that do not fit,
+                                //so the entries are only cut here for the other legends. Before, a wrapped entry was dropped.
+                                if (IsExcelVerticalLayout == false && sls != null && sls.Textbox != null && sls.Textbox.Bottom > Rectangle.Height)
                                 {
                                     break;
                                 }
@@ -936,5 +1041,11 @@ namespace EPPlusImageRenderer.Svg
         public ExcelTextBody TextBody => ChartRenderer.Chart.Legend.TextBody;
 
         public bool Overlay => ChartRenderer.Chart.Legend.Overlay;
+
+        /// <summary>
+        /// True for a left, right or top-right legend without a manual layout in a chart without pie or doughnut series.
+        /// Such a legend is laid out by <see cref="LayoutVerticalLegend"/>, and the plot area ends <see cref="PlotAreaToKeyGap"/> before its keys.
+        /// </summary>
+        internal bool IsExcelVerticalLayout { get; private set; }
     }
 }
