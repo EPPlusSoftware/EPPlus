@@ -2646,7 +2646,7 @@ namespace OfficeOpenXml.Drawing
         public string ToSvg(Action<SvgRenderOptions> options)
         {
             var o = new SvgRenderOptions();
-            if(options != null) options.Invoke(o);
+            if (options != null) options.Invoke(o);
             return ToSvg(o, out _);
         }
 

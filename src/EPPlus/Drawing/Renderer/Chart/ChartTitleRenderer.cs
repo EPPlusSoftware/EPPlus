@@ -25,6 +25,7 @@ using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart;
 using OfficeOpenXml.Drawing.Renderer.Chart.Defaults;
+using OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox;
 using OfficeOpenXml.Drawing.Renderer.TextBox;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
@@ -111,6 +112,16 @@ namespace EPPlusImageRenderer.Svg
                 if (axis == null)
                 {
                     InitTextBox(maxWidth, maxHeight, DefaultFonts2007Style.Title);
+                    if (TextBox.Rotation != 0)
+                    {
+                        //A rotated chart title turns in place around its centre, and is placed by the turned box,
+                        //so it stays centred below the top edge instead of swinging around its top-left corner.
+                        TextBox.InnerRotationAnchor = RotationAnchor.Middle;
+                        TextBox.InnerRotation = TextBox.Rotation;
+                        TextBox.Rotation = 0;
+                        TextBox.AlignLeftWithXPos();
+                        TextBox.AlignTopWithYPos();
+                    }
                     TextBox.Top = (float)6;                                       //6 point for the chart title standard offset.
                     TextBox.Left = (float)(sc.Bounds.Width - TextBox.Width) / 2;
                 }
@@ -162,7 +173,7 @@ namespace EPPlusImageRenderer.Svg
                     TextBox.Left = GetHorizontalLeft(sc);
                     break;
                 case eAxisPosition.Top:
-                    TextBox.Top = sc.Title != null && sc.Title._title.Layout.HasLayout==false ? sc.Title.Rectangle.Bottom+margin : margin;
+                    TextBox.Top = sc.Title != null && sc.Title._title.Layout.HasLayout==false ? sc.Title.TextBox.Height+margin : margin;
                     TextBox.Left = GetHorizontalLeft(sc);
                     break;
                 //case eActualAxisPosition.BottomSecond:
@@ -228,7 +239,8 @@ namespace EPPlusImageRenderer.Svg
 
         internal void InitTextBox(double maxWidth, double maxHeight, MeasurementFont defaultFont)
         {
-            TextBox = new DrawingTextBox(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
+            TextBox = new DrawingTextContainer(ChartRenderer.RenderContext, _svgChart.Drawing, _svgChart.ChartArea.Rectangle, defaultFont, maxWidth, maxHeight);
+            TextBox.HasBackground = true;
             TextBox.TextBody.Style.FillColor = "#" + ChartRenderer.InbuiltStyleFontColor.Value.ToColorString();
 
             TextBox.TextBody.GroupDefaultFont = new RichTextFormatDrawing()
@@ -281,8 +293,8 @@ namespace EPPlusImageRenderer.Svg
                 var p = _title.DefaultTextBody.Paragraphs.FirstOrDefault();                
                 if(p==null)
                 {
-                    //Default font size for an item within a drawing is 10pt if unspecified
-                    var rtItem = new RichTextFormatSimple(_titleText, "Aptos Narrow", 10f);
+                    //Default font size for an item within a drawing is 10pt if unspecified. The font is the theme's minor (body) font.
+                    var rtItem = new RichTextFormatSimple(_titleText, ChartRenderer.Theme.GetFontByCode("+mn-lt"), 10f);
                     rtItem.Bold = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Bold;
                     rtItem.Size = _title.DefaultTextBody.Paragraphs.FirstDefaultRunProperties.Size;
                     rtItem.FontColor = Color.Black;
@@ -317,7 +329,7 @@ namespace EPPlusImageRenderer.Svg
             TextBox.TextBody.VerticalAlignment = TextAnchoringType.Top;
         }
 
-        public DrawingTextBox TextBox
+        public DrawingTextContainer TextBox
         {
             get; private set;
         }
@@ -342,7 +354,7 @@ namespace EPPlusImageRenderer.Svg
                 //Default is actually NoLine
                 TextBox.Rectangle.Style.SetDrawingPropertiesBorder(_svgChart.Theme, _title.Border, _svgChart.Chart.StyleManager.Style?.Title.BorderReference.Color, _title.Border.Fill.Style != eFillStyle.NoFill, () => DefaultBorderColor, 0.75);
             }
-            TextBox.AppendRenderItems(renderItems);
+            renderItems.Add(TextBox);
         }
 
         internal override Color? GetDefaultFillColor()
@@ -369,11 +381,12 @@ namespace EPPlusImageRenderer.Svg
                     
                     //Excel spaces the bottom one line lower than the rect
                     var lineSpace = lastLine.LargestDescent*2d;
-                    return Rectangle.GlobalBottom + lineSpace;
+                    //The container's bottom: the title's bottom also when its text is turned (InnerRotation).
+                    return TextBox.GlobalBottom + lineSpace;
                 }
                 else
                 {
-                    return Rectangle.GlobalBottom;
+                    return TextBox.GlobalBottom;
                 }
             }
         }
@@ -386,7 +399,7 @@ namespace EPPlusImageRenderer.Svg
             }
             else
             {
-                return TextBox?.GetActualHeight() ?? overlayValue;                
+                return TextBox?.RotatedHeight ?? overlayValue;                
             }
         }
     }

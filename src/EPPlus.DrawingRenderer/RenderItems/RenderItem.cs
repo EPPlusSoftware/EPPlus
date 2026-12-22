@@ -250,7 +250,6 @@ namespace EPPlus.DrawingRenderer.RenderItems
             var item = new GroupRenderItem(this)
             {
                 Rotation = Rotation,
-                TextAnchor = TextAnchor,
                 TransformOrigin = TransformOrigin,
                // GroupTransform = GroupTransform,
                 RotationPoint = RotationPoint,

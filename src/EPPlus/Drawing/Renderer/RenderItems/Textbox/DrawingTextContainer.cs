@@ -11,51 +11,57 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
 {
     public class DrawingTextContainer : TextContainer
     {
-        //internal DrawingTextContainer(BoundingBox parent) : base(parent)
-        //{
-
-        //}
-
         /// <summary>
         /// Creates a text box at a given position.
         /// </summary>
         /// <param name="renderContext">The render context of the renderer creating the text box. Decides the font render target.</param>
+        /// <param name="drawing">The drawing the text belongs to</param>
+        /// <param name="parent">The parent the position is relative to</param>
+        /// <param name="defaultFont">The font used where the text sets none</param>
+        /// <param name="left">The left position in the parent</param>
+        /// <param name="top">The top position in the parent</param>
+        /// <param name="maxWidth">The width the text wraps at, or NaN for no limit</param>
+        /// <param name="maxHeight">The maximum height, or NaN for no limit</param>
         internal DrawingTextContainer
           (
-            RenderContext renderContext, 
-            ExcelDrawing drawing, 
-            BoundingBox parent, 
-            MeasurementFont defaultFont, 
-            double left, double top, double width, double height,
-            double maxWidth = double.NaN, double maxHeight = double.NaN
-          ):base(parent, renderContext)
+            RenderContext renderContext,
+            ExcelDrawing drawing,
+            BoundingBox parent,
+            MeasurementFont defaultFont,
+            double left, double top,
+            double maxWidth, double maxHeight
+          ):base(parent, renderContext, false)
         {
-            Init(renderContext, drawing, parent, maxWidth, maxHeight, defaultFont);
+            Init(renderContext, drawing, maxWidth, maxHeight, defaultFont);
             Left = left;
             Top = top;
         }
 
         internal DrawingTextContainer(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, MeasurementFont defaultFont, double maxWidth, double maxHeight)
-            : base(parent, renderContext)
+            : base(parent, renderContext, false)
         {
-            Init(renderContext, drawing, parent, maxWidth, maxHeight, defaultFont);
+            Init(renderContext, drawing, maxWidth, maxHeight, defaultFont);
         }
 
-        private void Init(RenderContext renderContext, ExcelDrawing drawing, BoundingBox parent, double maxWidth, double maxHeight, MeasurementFont defaultFont)
+        private void Init(RenderContext renderContext, ExcelDrawing drawing, double maxWidth, double maxHeight, MeasurementFont defaultFont)
         {
-            if (renderContext == null)
-                throw new ArgumentNullException("renderContext");
+            //A null render context is refused by the TextContainer constructor.
             //The context must come from the renderer, not the workbook, so the render target is preserved.
             TextBody = new DrawingTextBody(renderContext, drawing, _marginGroup, defaultFont, true)
             {
                 MaxWidth = maxWidth,
                 MaxHeight = maxHeight
             };
-
-            Parent = parent;
         }
 
-        public override RenderTextBody TextBody { get { return _textBody; } set { _textBody = (DrawingTextBody)value; } }
+        /// <summary>
+        /// Gets the text body as a <see cref="DrawingTextBody"/>.
+        /// </summary>
+        /// <returns>The text body</returns>
+        public DrawingTextBody GetTextBody()
+        {
+            return (DrawingTextBody)_textBody;
+        }
 
         internal void ImportTextBodyAndParagraphs(ExcelTextBody body, bool useDefaults = true, ExcelHorizontalAlignment horizontalDefault = ExcelHorizontalAlignment.Left)
         {
@@ -74,13 +80,11 @@ namespace OfficeOpenXml.Drawing.Renderer.RenderItems.Textbox
             BottomMargin = b;
 
             ((DrawingTextBody)_textBody).ImportTextBodyAndParagraphs(body, horizontalDefault);
-            CalculateMargin();
         }
 
         internal void ImportParagraph(ExcelDrawingParagraph item, double startingY, string text = null)
         {
             ((DrawingTextBody)_textBody).ImportParagraph(item, startingY, text);
-            CalculateMargin();
         }
     }
 }

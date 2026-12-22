@@ -62,6 +62,11 @@ namespace OfficeOpenXml.Export.HtmlExport
         /// If a chart or shape that fails to render should stop the export with an exception.
         /// Default is false, which leaves the drawing out and continues the export.
         /// </summary>
+    
+        /// <summary>
+        /// If a chart or shape that fails to render should stop the export with an exception.
+        /// Default is false, which leaves the drawing out and continues the export.
+        /// </summary>
         public bool ThrowOnDrawingRenderError { get; set; } = false;
         /// <summary>
         /// If the drawing image should be added as absolut or relative in the css.

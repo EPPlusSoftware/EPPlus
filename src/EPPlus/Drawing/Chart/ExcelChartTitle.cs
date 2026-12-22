@@ -179,8 +179,10 @@ namespace OfficeOpenXml.Drawing.Chart
                         //Excel also uses these default settings but they are not written out in the xml explicitly
                         if(_textBody.Paragraphs.FirstDefaultRunProperties != null && _textBody.Paragraphs.FirstDefaultRunProperties.IsEmpty /*_textBody.Paragraphs.FirstDefaultRunProperties.PathElement.IsEmpty*/)
                         {
-                            _textBody.Paragraphs.FirstDefaultRunProperties.Bold = true;
-                            _textBody.Paragraphs.FirstDefaultRunProperties.Size = 10f;
+                            //We cannot overwrite it explicitly. In the case of an existing empty DefRpr node Excel does NOT always default to 10
+                            //See Chart28 in Epplus_Svg_Line file
+                            //_textBody.Paragraphs.FirstDefaultRunProperties.Bold = true;
+                            //_textBody.Paragraphs.FirstDefaultRunProperties.Size = 10f;
                         }
                     }
                 }

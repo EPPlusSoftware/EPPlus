@@ -20,15 +20,13 @@ namespace EPPlus.DrawingRenderer.Svg
     public class SvgRenderOptions
     {
         /// <summary>
-        /// The width in pixels to lay out the drawing for, instead of the width of the drawing.
-        /// Titles, labels and legends are placed for this size. The drawing in the workbook is not changed.
-        /// To set the size the svg is displayed at, use <see cref="SvgSize"/>.
+        /// The layout width in pixels
+        /// For output sizing, use the <see cref="SvgSize"/> property instead.
         /// </summary>
         public int? Width { get; set; }
         /// <summary>
-        /// The height in pixels to lay out the drawing for, instead of the height of the drawing.
-        /// Titles, labels and legends are placed for this size. The drawing in the workbook is not changed.
-        /// To set the size the svg is displayed at, use <see cref="SvgSize"/>.
+        /// The layout Height in pixels
+        /// For output sizing, use the <see cref="SvgSize"/> property instead.
         /// </summary>
         public int? Height { get; set; }
         /// <summary>

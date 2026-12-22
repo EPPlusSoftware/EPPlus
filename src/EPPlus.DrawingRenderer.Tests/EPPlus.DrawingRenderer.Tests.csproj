@@ -36,4 +36,10 @@
 	    <PackageReference Include="MSTest.TestFramework" />
     </ItemGroup>
 
+
+    <ItemGroup>
+      <Folder Include="Chart\TextContainerTests\" />
+      <Folder Include="Chart\TestsForChartViewer\" />
+    </ItemGroup>
+
 </Project>
