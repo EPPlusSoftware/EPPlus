@@ -216,7 +216,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
 
         List<string> _dlblStrings = new List<string>();
 
-        internal void ImportDataLabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, ExcelDrawingParagraph defaultParagraph, BoundingBox maxBounds, BoundingBox defaultMargins, double? summedYValue)
+        internal void ImportDataLabel(ExcelChartStandardSerie serie, ExcelChartDataLabel dataLabel, object xValue, object yValue, ExcelDrawingParagraph defaultParagraph, BoundingBox maxBounds, BoundingBox defaultMargins, double? summedYValue, int? roundedPercent = null)
         {
             string finalString = "";
 
@@ -247,6 +247,7 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                     }
                     _dlblStrings.Add(xValue?.ToString()??"");
                 }
+                double rawYValue = ConvertUtil.GetValueDouble(yValue);
                 if (dataLabel.ShowValue)
                 {
                     if (yValue != null)
@@ -268,11 +269,26 @@ namespace EPPlus.Export.ImageRenderer.RenderItems.SvgItem
                 }
                 if (dataLabel.ShowPercent && ChartSerieDataLabelRenderer.ShowsPercent(serie._chart))
                 {
-                    if (summedYValue != null)
+                    string percentFormat = dataLabel.Format;
+                    if (ChartSerieDataLabelRenderer.IsDecimalPercentFormat(percentFormat))
                     {
-                        double percent = ConvertUtil.GetValueDouble(yValue) / summedYValue.Value;
+                        if (summedYValue != null && summedYValue.Value != 0d)
+                        {
+                            double fraction = rawYValue / summedYValue.Value;
+                            var nf = new ExcelFormatTranslator(percentFormat, 0);
+                            var formatted = ValueToTextHandler.FormatValue(fraction, false, nf, null, out bool isValidFormat);
+                            _dlblStrings.Add(formatted ?? "");
+                        }
+                    }
+                    else if (roundedPercent.HasValue)
+                    {
+                        _dlblStrings.Add($"{roundedPercent.Value}%");
+                    }
+                    else if (summedYValue != null && summedYValue.Value != 0d)
+                    {
+                        double percent = rawYValue / summedYValue.Value;
                         percent *= 100;
-                        _dlblStrings.Add($"{Math.Round(percent, 0)}%");
+                        _dlblStrings.Add($"{Math.Round(percent, 0, MidpointRounding.AwayFromZero)}%");
                     }
                 }
 

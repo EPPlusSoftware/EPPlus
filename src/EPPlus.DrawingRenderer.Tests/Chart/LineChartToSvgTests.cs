@@ -595,5 +595,121 @@ namespace EPPlus.Export.ImageRenderer.Tests.Chart
             return package;
         }
 
+        [TestMethod]
+        public void PieChartPercentDatalabelsSumTo100()
+        {
+            ExcelPackage.License.SetNonCommercialOrganization("EPPlus Project");
+
+            using (var p = CreateWorkbook(eChartType.PieExploded, ePresetChartStyleMultiSeries.PieChartStyle2))
+            {
+                var svg = p.Workbook.Worksheets[0].Drawings[0].ToSvg();
+                var matches = System.Text.RegularExpressions.Regex.Matches(svg, @">(\d+)%<");
+                var percents = matches.Cast<System.Text.RegularExpressions.Match>().Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
+
+                CollectionAssert.AreEqual(new[] { 15, 25, 11, 7, 16, 26 }, percents);
+                Assert.AreEqual(100, percents.Sum());
+            }
+
+            using (var p = new ExcelPackage())
+            {
+                var ws = p.Workbook.Worksheets.Add("ThreeEqual");
+                ws.Cells["A1"].Value = "A";
+                ws.Cells["A2"].Value = "B";
+                ws.Cells["A3"].Value = "C";
+                ws.Cells["B1"].Value = 1;
+                ws.Cells["B2"].Value = 1;
+                ws.Cells["B3"].Value = 1;
+
+                var pie = ws.Drawings.AddPieChart("PieThreeEqual", ePieChartType.Pie);
+                pie.Series.Add(ws.Cells["B1:B3"], ws.Cells["A1:A3"]);
+                pie.DataLabel.ShowPercent = true;
+
+                var svg = pie.ToSvg();
+                var matches = System.Text.RegularExpressions.Regex.Matches(svg, @">(\d+)%<");
+                var percents = matches.Cast<System.Text.RegularExpressions.Match>().Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
+
+                CollectionAssert.AreEqual(new[] { 34, 33, 33 }, percents);
+                Assert.AreEqual(100, percents.Sum());
+            }
+        }
+
+        [TestMethod]
+        public void PieChartPercentDatalabelsMatchExcelCases()
+        {
+            ExcelPackage.License.SetNonCommercialOrganization("EPPlus Project");
+            var prevCulture = System.Threading.Thread.CurrentThread.CurrentCulture;
+            System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+            try
+            {
+                string[] RenderPieLabels(double[] values, string seriesFormat, int? customLabelIndex = null, string customLabelFormat = null)
+                {
+                    using (var p = new ExcelPackage())
+                    {
+                        var ws = p.Workbook.Worksheets.Add("Pie");
+                        for (int i = 0; i < values.Length; i++)
+                        {
+                            ws.Cells[i + 1, 1].Value = $"Item {i + 1}";
+                            ws.Cells[i + 1, 2].Value = values[i];
+                        }
+
+                        var pie = ws.Drawings.AddPieChart("PieChart", ePieChartType.Pie);
+                        var serie = pie.Series.Add(ws.Cells[1, 2, values.Length, 2], ws.Cells[1, 1, values.Length, 1]);
+                        serie.DataLabel.ShowPercent = true;
+                        if (seriesFormat != null)
+                        {
+                            serie.DataLabel.Format = seriesFormat;
+                        }
+                        if (customLabelIndex.HasValue)
+                        {
+                            var lbl = serie.DataLabel.DataLabels.Add(customLabelIndex.Value);
+                            lbl.ShowValue = false;
+                            lbl.ShowPercent = true;
+                            lbl.Format = customLabelFormat;
+                        }
+
+                        var svg = pie.ToSvg();
+                        var matches = System.Text.RegularExpressions.Regex.Matches(svg, @">([0-9.]+%)<");
+                        return matches.Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
+                    }
+                }
+
+                CollectionAssert.AreEqual(
+                    new[] { "7%", "23%", "8%", "21%", "13%", "21%", "7%" },
+                    RenderPieLabels(new double[] { 3060, 9208, 3119, 8466, 5135, 8322, 3046 }, "0%"));
+
+                CollectionAssert.AreEqual(
+                    new[] { "34%", "33%", "33%" },
+                    RenderPieLabels(new double[] { 1, 1, 1 }, "0%"));
+
+                CollectionAssert.AreEqual(
+                    new[] { "16%", "16%", "17%", "17%", "17%", "17%" },
+                    RenderPieLabels(new double[] { 1, 1, 1, 1, 1, 1 }, "0%"));
+
+                CollectionAssert.AreEqual(
+                    new[] { "48%", "3%", "49%" },
+                    RenderPieLabels(new double[] { 485, 29, 486 }, "0%"));
+
+                CollectionAssert.AreEqual(
+                    new[] { "0%", "1%", "33%", "33%", "33%" },
+                    RenderPieLabels(new double[] { 0, 4, 332, 332, 332 }, "0%"));
+
+                CollectionAssert.AreEqual(
+                    new[] { "7.6%", "22.8%", "7.7%", "21.0%", "12.7%", "20.6%", "7.5%" },
+                    RenderPieLabels(new double[] { 3060, 9208, 3119, 8466, 5135, 8322, 3046 }, "0.0%"));
+
+                Assert.AreEqual(
+                    "34%, 33%, 33.33%",
+                    string.Join(", ", RenderPieLabels(new double[] { 1, 1, 1 }, "0%", 2, "0.00%")));
+
+                Assert.AreEqual(
+                    "33.33%, 33%, 33%",
+                    string.Join(", ", RenderPieLabels(new double[] { 1, 1, 1 }, "0%", 0, "0.00%")));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = prevCulture;
+            }
+        }
+
     }
 }
