@@ -121,14 +121,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             error = null;
             KahanSum returnValue = 0d;
             var nMatches = 0;
-            if(criteria=="")
+            if (criteria != null && Evaluate(null, criteria) && !argRange.IsInMemoryRange && !sumRange.IsInMemoryRange)
             {
-                var adrDA = argRange.GetAddressDimensionAdjusted(0).Address;
-                for (int r = adrDA.FromRow; r <= adrDA.ToRow; r++)
+                // The cells to match might not exist, so loop over the cells with values to average.
+                foreach (var cell in sumRange)
                 {
-                    for (int c = adrDA.FromCol; c <= adrDA.ToCol; c++)
+                    var rowOffset = cell.Row - sumRange.Address.FromRow;
+                    var columnOffset = cell.Column - sumRange.Address.FromCol;
+                    if (rowOffset < argRange.Size.NumberOfRows && columnOffset < argRange.Size.NumberOfCols)
                     {
-                        SumAndCount(r, c, argRange.GetValue(r, c), criteria, argRange, sumRange, ref returnValue, ref nMatches, out ExcelErrorValue eev);
+                        SumAndCount(argRange.Address.FromRow + rowOffset, argRange.Address.FromCol + columnOffset, argRange.GetOffset(rowOffset, columnOffset), criteria, argRange, sumRange, ref returnValue, ref nMatches, out ExcelErrorValue eev);
                     }
                 }
             }

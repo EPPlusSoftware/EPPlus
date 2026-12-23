@@ -113,14 +113,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         private double CalculateWithSumRange(IRangeInfo range, IEnumerable<string> criteria, IRangeInfo sumRange, ParsingContext context)
         {
             KahanSum retVal = 0d;
-            if (criteria.Any(x=>x==""))
+            if (criteria.Any(x => x != null && _evaluator.Evaluate(null, x)) && !range.IsInMemoryRange && !sumRange.IsInMemoryRange)
             {
-                var adrDA = range.GetAddressDimensionAdjusted(0).Address;
-                for(int r=adrDA.FromRow; r <= adrDA.ToRow; r++)
+                // The cells to match might not exist, so loop over the cells with values to sum.
+                foreach (var cell in sumRange)
                 {
-                    for(int c= adrDA.FromCol; c <= adrDA.ToCol; c++)
+                    var rowOffset = cell.Row - sumRange.Address.FromRow;
+                    var columnOffset = cell.Column - sumRange.Address.FromCol;
+                    if (rowOffset < range.Size.NumberOfRows && columnOffset < range.Size.NumberOfCols)
                     {
-                        CalculateCell(range, criteria, sumRange, r, c, range.GetValue(r,c), ref retVal);
+                        CalculateCell(range, criteria, sumRange, range.Address.FromRow + rowOffset, range.Address.FromCol + columnOffset, range.GetOffset(rowOffset, columnOffset), ref retVal);
                     }
                 }
             }

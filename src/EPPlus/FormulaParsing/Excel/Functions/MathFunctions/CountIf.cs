@@ -55,12 +55,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             var arg1 = arguments[1].ValueFirst??0;
             string criteria = null;
             bool isString = false;
-            bool isEmptyCriteria = false;
+            bool matchesBlankCells = false;
             if (arg1 is string s)
             {
                 criteria = s;
                 isString = true;
-                isEmptyCriteria = criteria == string.Empty || criteria.Trim() == "=";
+                matchesBlankCells = criteria.Trim() == "=" || Evaluate(null, criteria);
             }
             double result = 0d;
             if (range.IsExcelRange)
@@ -94,20 +94,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 }
                 else
                 {
-                    var emptyCells = 0;
+                    if (range.Address == null) return CompileResult.GetErrorResult(eErrorType.Value);
+
                     var cse = new CellStoreEnumerator<ExcelValue>(rangeInfo.Worksheet._values, rangeInfo.Address.ToExcelAddressBase());
-                    int row = range.Address.FromRow;
-                    int col = range.Address.FromCol;
-                    int add = 1;
+                    var existingCells = 0L;
                     foreach (var c in cse)
                     {
-                        if (isEmptyCriteria)
-                        {
-                            emptyCells += CalculateEmptyCells(row, col, cse.Row, cse.Column, cse, add);
-                        }
-
-                        row = cse.Row;
-                        col = cse.Column;
+                        existingCells++;
                         if (isString)
                         {
                             if (Evaluate(cse.Value._value, criteria))
@@ -123,12 +116,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                                 result++;
                             }
                         }
-                        add = 0;
                     }
 
-                    if (isEmptyCriteria) //Check for null values
+                    if (matchesBlankCells)
                     {
-                        result += emptyCells + CalculateEmptyCells(row, col, cse._endRow, cse._endCol, cse, 1);
+                        result += (long)rangeInfo.Size.NumberOfRows * rangeInfo.Size.NumberOfCols - existingCells;
                     }
                 }
             }
@@ -170,26 +162,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 }
             }
             return CreateResult(result, DataType.Integer);
-        }
-
-        private int CalculateEmptyCells(int row, int col, int nextRow, int nextCol, CellStoreEnumerator<ExcelValue> cse, int add)
-        {
-            if(row == nextRow)
-            {
-                if(col < cse._endCol && col < nextCol+1)
-                {
-                    return nextCol - col;
-                }
-                return 0;
-            }
-            else
-            {
-                var rows = nextRow - row-1;
-                var cells = cse._endCol - col + add;               //Add a cell for the first item in a range. 
-                cells += nextCol - cse._startCol;
-                cells += rows * (cse._endCol - cse._startCol + 1);
-                return cells;
-            }
         }
 
         public override ExcelFunctionParametersInfo ParametersInfo => new ExcelFunctionParametersInfo(new Func<int, FunctionParameterInformation>((argumentIndex) =>
