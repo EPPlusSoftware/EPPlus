@@ -40,86 +40,58 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         }
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var arg1 = arguments[0];
-            var arg2 = arguments[1];
-            if (arg2.DataType == DataType.ExcelError)
-            {
-                return CompileResult.GetErrorResult(((ExcelErrorValue)arg2.Value).Type);
-            }
+            var row = GetPosition(arguments, 1, 0, out CompileResult error);
+            if (error != null) return error;
+            var col = GetPosition(arguments, 2, 0, out error);
+            if (error != null) return error;
+            var area = GetPosition(arguments, 3, 1, out error);
+            if (error != null) return error;
 
-            int? row = default;
+            if (row < 0 || col < 0 || area < 1) return CompileResult.GetErrorResult(eErrorType.Value);
+            if (area > 1) return CompileResult.GetErrorResult(eErrorType.Ref);
 
-            if (arg2.Value != null)
+            var arg = arguments[0];
+            var range = arg.IsExcelRangeOrSingleCell ? arg.ValueAsRangeInfo : null;
+            var rows = range == null ? 1 : range.Size.NumberOfRows;
+            var cols = range == null ? 1 : range.Size.NumberOfCols;
+            if (arguments.Count < 3 && cols > 1)
             {
-                row = ArgToInt(arguments, 1, RoundingMethod.Floor);
-            }
-
-            int? col = default;
-            //If column is not supplied and row has a value, argument 2 can be either row or column depending on the orientation of the supplied range.
-            var colGivenButEmpty = false;
-            if(arguments.Count > 2)
-            {
-                var arg3 = arguments[2];
-                if (arg3.DataType == DataType.ExcelError)
+                if (rows == 1)
                 {
-                    return CompileResult.GetErrorResult(((ExcelErrorValue)arg3.Value).Type);
+                    col = row;
+                    row = 0;
                 }
-
-                col = ArgToInt(arguments, 2, RoundingMethod.Floor);
-                colGivenButEmpty = (arguments[2].Value == null);
-            }
-            if (!row.HasValue && !col.HasValue) return CreateResult(eErrorType.Value);
-            if (arg1.IsExcelRangeOrSingleCell)
-            {
-                var ri = arg1.ValueAsRangeInfo;
-                if (row == null && (colGivenButEmpty || col==null)) return CreateAddressResult(ri, arg1.DataType);
-                if (!colGivenButEmpty && !col.HasValue && ri.Size.NumberOfRows > 1 && ri.Size.NumberOfCols > 1)
-                {
-                    return CreateResult(eErrorType.Ref);
-                }
-                else if(colGivenButEmpty && row.HasValue)
-                {
-                    var returnRange = ri.GetOffset(row.Value - 1, 0, row.Value - 1, ri.Size.NumberOfCols - 1);
-                    return CreateAddressResult(returnRange, DataType.ExcelRange);
-                }
-                else if(!row.HasValue && col.HasValue)
-                {
-                    var returnRange = ri.GetOffset(0, col.Value - 1, ri.Size.NumberOfRows - 1, col.Value - 1);
-                    return CreateAddressResult(returnRange, DataType.ExcelRange);
-                }
-                
-                if(ri.Size.NumberOfRows==1 && arguments.Count < 3)
-                {
-                    var t = row;
-                    row = col;
-                    col = t;
-                }
-                if(row==0 || col==0)
-                {
-                    var range = GetResultRange(row.Value, col.Value, ri);
-                    return CreateAddressResult(range, DataType.ExcelRange);
-                }
-                else
-                {
-                    return GetResultSingleCell(row != null ? row.Value : 1, col != null ? col.Value : 1, ri);
-                }
-            }            
-            if (arg1.ValueIsExcelError)
-            {
-                return new CompileResult(arg1.ValueAsExcelErrorValue.Type);
-            }
-            else
-            {
-                if(row>1 || col>1)
+                else if (!range.IsInMemoryRange)
                 {
                     return CompileResult.GetErrorResult(eErrorType.Ref);
                 }
-                else
-                {
-                    return CreateResult(arg1.Value, arg1.DataType);
-                }
             }
+
+            if (row > rows || col > cols) return CompileResult.GetErrorResult(eErrorType.Ref);
+            if (range == null)
+            {
+                return arg.ValueIsExcelError ? CompileResult.GetErrorResult(arg.ValueAsExcelErrorValue.Type) : CreateResult(arg.Value, arg.DataType);
+            }
+
+            if (row == 0 && rows == 1) row = 1;
+            if (col == 0 && cols == 1) col = 1;
+            if (row > 0 && col > 0) return GetResultSingleCell(row, col, range);
+            if (row == 0 && col == 0) return CreateAddressResult(range, DataType.ExcelRange);
+            return CreateAddressResult(GetResultRange(row, col, range), DataType.ExcelRange);
         }
+
+        private int GetPosition(IList<FunctionArgument> arguments, int index, int defaultValue, out CompileResult error)
+        {
+            error = null;
+            if (index >= arguments.Count || arguments[index].Value == null) return defaultValue;
+            if (arguments[index].DataType == DataType.ExcelError)
+            {
+                error = CompileResult.GetErrorResult(arguments[index].ValueAsExcelErrorValue.Type);
+                return defaultValue;
+            }
+            return ArgToInt(arguments, index, RoundingMethod.Floor);
+        }
+
         private static IRangeInfo GetResultRange(int row, int col, IRangeInfo ri)
         {
 
@@ -131,11 +103,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         }
         private CompileResult GetResultSingleCell(int row, int col, IRangeInfo ri)
         {
-            if (row > ri.Address.ToRow - ri.Address.FromRow + 1 ||
-                col > ri.Address.ToCol - ri.Address.FromCol + 1)
-            {
-                return CompileResult.GetErrorResult(eErrorType.Ref);
-            }
             var r = row - 1;
             var c = col - 1;
 
