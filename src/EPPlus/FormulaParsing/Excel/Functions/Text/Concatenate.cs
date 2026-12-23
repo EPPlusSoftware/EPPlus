@@ -16,6 +16,7 @@ using System.Linq;
 using System.Text;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
+using OfficeOpenXml.Utils.TypeConversion;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
 {
@@ -35,18 +36,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             var sb = new StringBuilder();
             foreach (var arg in arguments)
             {
-                var v = arg.ValueFirst;
-                if (v != null)
-                {
-                    if(v is bool b)
-                    {
-                        sb.Append(b.ToString().ToUpper()); //bools should always be uppercase in Excel.
-                    }
-                    else
-                    {
-                        sb.Append(v);
-                    }
-                }
+                sb.Append(ConvertUtil.GetValueText(arg.ValueFirst));
             }
             return CreateResult(sb.ToString(), DataType.String);
         }

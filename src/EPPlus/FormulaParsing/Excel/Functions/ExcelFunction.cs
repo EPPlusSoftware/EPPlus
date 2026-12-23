@@ -313,8 +313,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         /// <returns>Value of the argument as a string.</returns>
         protected string ArgToString(IList<FunctionArgument> arguments, int index)
         {
-            var obj = arguments[index].ValueFirst;
-            return obj != null ? obj.ToString() : null;
+            return Utils.TypeConversion.ConvertUtil.GetValueText(arguments[index].ValueFirst);
         }
 
         /// <summary>

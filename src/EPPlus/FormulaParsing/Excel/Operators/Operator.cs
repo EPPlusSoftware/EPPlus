@@ -310,14 +310,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
 
         private static string CompileResultToString(CompileResult c)
         {
-            if(c != null && c.IsNumeric)
+            if(c != null && c.IsNumeric && c.DataType != DataType.Boolean)
             {
                 if(c.ResultNumeric is double d)
                 {
                     return d.ToString("G15");
                 }
             }
-            return c.ResultValue.ToString();
+            return ConvertUtil.GetValueText(c.ResultValue);
         }
         /// <summary>
         /// Concat
