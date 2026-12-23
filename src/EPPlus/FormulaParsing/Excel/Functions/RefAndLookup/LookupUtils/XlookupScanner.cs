@@ -109,6 +109,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
                 object value = direction == LookupRangeDirection.Vertical ?
                     _lookupRange.GetOffset(actualIx, 0) :
                     _lookupRange.GetOffset(0, actualIx);
+                if (value != null && _lookupValue != null && value is bool != _lookupValue is bool)
+                {
+                    ix += _searchMode == LookupSearchMode.StartingAtFirst ? 1 : -1;
+                    continue;
+                }
                 var cr = _comparer.Compare(_lookupValue, value);
                 if (cr == 0)
                 {
