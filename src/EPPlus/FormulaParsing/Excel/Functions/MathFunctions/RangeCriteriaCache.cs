@@ -31,6 +31,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         private Dictionary<int, List<object>> _flattenedRanges;
         private Dictionary<int, List<int>> _matchIndexes;
         private HashSet<int> _rangesWithFormulas;
+        private Dictionary<string, int> _lastPositions;
 
         private Queue<int> _flattenedRangesOrder;
         private Queue<int> _matchIndexesOrder;
@@ -209,6 +210,41 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         /// <summary>
+        /// Gets the position in the range after which there are no values of the supplied type, or null if not cached.
+        /// Used by the approximate match in the lookup functions.
+        /// </summary>
+        public int? GetLastPosition(FormulaRangeAddress address, int valueType)
+        {
+            if (_lastPositions == null) return null;
+            return _lastPositions.TryGetValue(CreateLastPositionKey(address, valueType), out var position) ? position : (int?)null;
+        }
+
+        /// <summary>
+        /// Stores the position in the range after which there are no values of the supplied type.
+        /// Ranges with formulas are not cached, since their values might change during the calculation.
+        /// </summary>
+        public void SetLastPosition(FormulaRangeAddress address, int valueType, int position)
+        {
+            var maxCapacity = _settings?.MaxMatchIndexes ?? DEFAULT_MAX_MATCH_INDEXES;
+            if (maxCapacity <= 0 || address.HasFormulas(_package)) return;
+
+            if (_lastPositions == null)
+            {
+                _lastPositions = new Dictionary<string, int>();
+            }
+            else if (_lastPositions.Count >= maxCapacity)
+            {
+                _lastPositions.Clear();
+            }
+            _lastPositions[CreateLastPositionKey(address, valueType)] = position;
+        }
+
+        private string CreateLastPositionKey(FormulaRangeAddress address, int valueType)
+        {
+            return CreateRangeKey(address) + "|" + valueType;
+        }
+
+        /// <summary>
         /// Clears all cached data. Should be called after calculation completes.
         /// </summary>
         public void Clear()
@@ -216,6 +252,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             _flattenedRanges?.Clear();
             _matchIndexes?.Clear();
             _rangesWithFormulas?.Clear();
+            _lastPositions?.Clear();
             _flattenedRangesOrder?.Clear();
             _matchIndexesOrder?.Clear();
             _keyToId?.Clear();

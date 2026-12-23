@@ -78,18 +78,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             }
             else
             {
-                //Handle mixed types for rangeLookup here?
-                //if (arguments[0].DataType == DataType.String)
-                //{
-
-                //}
-                //else
-                //{
-
-                //}
-
-                index = LookupBinarySearch.SearchAscFullRange(searchedValue, lookupRange, new LookupComparer(LookupMatchMode.ExactMatchReturnNextSmaller), LookupRangeDirection.Vertical);
-                index = LookupBinarySearch.GetMatchIndex(index, lookupRange, LookupMatchMode.ExactMatchReturnNextSmaller, true);
+                index = LookupBinarySearch.SearchApproximate(searchedValue, lookupRange, true, context, LookupRangeDirection.Vertical);
                 if (index < 0)
                 {
                     return CompileResult.GetErrorResult(eErrorType.NA);

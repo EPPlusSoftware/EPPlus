@@ -36,8 +36,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             }
             var nLookupRows = lookupRange.Size.NumberOfRows;
             var nLookupCols = lookupRange.Size.NumberOfCols;
-            var index = LookupBinarySearch.BinarySearch(searchedValue, lookupRange, true, new LookupComparer(LookupMatchMode.ExactMatchReturnNextSmaller));
-            index = LookupBinarySearch.GetMatchIndex(index, returnVector, LookupMatchMode.ExactMatchReturnNextSmaller, true);
+            var index = LookupBinarySearch.SearchApproximate(searchedValue, lookupRange, true, context);
             if(index < 0)
             {
                 return CompileResult.GetErrorResult(eErrorType.NA);
