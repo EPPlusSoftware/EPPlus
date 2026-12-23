@@ -32,18 +32,17 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         public override int ArgumentMinLength => 1;
+        internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            if(!IgnoreErrors && arguments.Any(x => x.ValueIsExcelError))
-            {
-                return CreateResult(arguments.First(x => x.ValueIsExcelError).ValueAsExcelErrorValue.Type);
-            }
-            ((List<FunctionArgument>)arguments).RemoveAll(x => ShouldIgnore(x, context));
+            //Excel ignores omitted arguments in PRODUCT, but not in the other functions.
+            var values = ArgsToDoubleEnumerable(arguments.Where(x => !x.IsOmitted), context, out ExcelErrorValue error);
+            if (error != null) return CompileResult.GetErrorResult(error.Type);
+            if (values.Count == 0) return CreateResult(0d, DataType.Decimal);
             var result = 1d;
-            var values = ArgsToObjectEnumerable(IgnoreHiddenValues, IgnoreErrors, IgnoreNestedSubtotalsAndAggregates, arguments, context);
-            foreach (var obj in values.Where(x => x != null && IsNumeric(x)))
+            foreach (var value in values)
             {
-                result *= Convert.ToDouble(obj);
+                result *= value;
             }
             return CreateResult(result, DataType.Decimal);
         }

@@ -46,7 +46,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
 
 
-        private double Calculate(FunctionArgument arg, ParsingContext context, out ExcelErrorValue err, bool isInArray = false)
+        private double Calculate(FunctionArgument arg, ParsingContext context, out ExcelErrorValue err)
         {
             err = default;
             var retVal = 0d;
@@ -81,13 +81,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         err = e;
                         return double.NaN;
                     }
-                    if (IsNumericString(arg.Value) && !isInArray)
+                    if (DoubleEnumerableArgParser.TryConvertDirectArgument(arg, out double number, out err))
                     {
-                        var value = ConvertUtil.GetValueDouble(arg.Value);
-                        return Math.Pow(value, 2);
+                        return err == null ? number * number : double.NaN;
                     }
-                    var ignoreBool = isInArray;
-                    retVal += Math.Pow(ConvertUtil.GetValueDouble(arg.Value, ignoreBool), 2);
+                    if (ConvertUtil.IsExcelNumeric(arg.Value))
+                    {
+                        retVal += Math.Pow(ConvertUtil.GetValueDouble(arg.Value), 2);
+                    }
                 }
             }
             return retVal;

@@ -28,17 +28,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         Description = "Returns the number of numerical values in a supplied set of cells or values")]
     internal class Count : HiddenValuesHandlingFunction
     {
-        private enum ItemContext
-        {
-            InRange,
-            SingleArg
-        }
-
         public override int ArgumentMinLength => 1;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var nItems = 0d;
-            Calculate(arguments, ref nItems, context, ItemContext.SingleArg, out eErrorType? error);
+            Calculate(arguments, ref nItems, context, out eErrorType? error);
             if (error.HasValue && IgnoreErrors==false)
             {
                 return CompileResult.GetErrorResult(error.Value);
@@ -49,7 +43,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
         }
 
-        private void Calculate(IList<FunctionArgument> items, ref double nItems, ParsingContext context, ItemContext itemContext, out eErrorType? error)
+        private void Calculate(IList<FunctionArgument> items, ref double nItems, ParsingContext context, out eErrorType? error)
         {
             error = null;
             foreach (var item in items)
@@ -64,7 +58,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                             error = ev.Type;
                             return;
                         }
-                        if (ShouldIgnore(c, context) == false && ShouldCount(c.Value, ItemContext.InRange))
+                        if (ShouldIgnore(c, context) == false && ConvertUtil.IsExcelNumeric(c.Value))
                         {
                             nItems++;
                         }
@@ -76,7 +70,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                     {
                         error = item.ValueAsExcelErrorValue.Type;
                     }
-                    if (ShouldIgnore(item, context) == false && ShouldCount(item.Value, itemContext))
+                    if (ShouldIgnore(item, context) == false && ShouldCount(item))
                     {
                         nItems++;
                     }
@@ -84,17 +78,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
         }
 
-        private bool ShouldCount(object value, ItemContext context)
+        private static bool ShouldCount(FunctionArgument arg)
         {
-            switch (context)
+            if (DoubleEnumerableArgParser.TryConvertDirectArgument(arg, out double number, out ExcelErrorValue error))
             {
-                case ItemContext.SingleArg:
-                    return IsNumeric(value) || IsNumericString(value);
-                case ItemContext.InRange:
-                    return ConvertUtil.IsExcelNumeric(value);
-                default:
-                    throw new ArgumentException("Unknown ItemContext:" + context.ToString());
+                return error == null;
             }
+            return ConvertUtil.IsExcelNumeric(arg.Value);
         }
     }
 }

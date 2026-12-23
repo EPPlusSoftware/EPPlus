@@ -68,34 +68,59 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         /// <returns></returns>
         public virtual IEnumerable<ExcelDoubleCellValue> ConvertArgsIncludingOtherTypes(IEnumerable<FunctionArgument> arguments, bool ignoreHidden)
         {
-            return base.FuncArgsToFlatEnumerable(arguments, (arg, argList) =>
+            return ConvertArgsIncludingOtherTypes(arguments, ignoreHidden, false, out ExcelErrorValue error);
+        }
+
+        /// <summary>
+        /// Convert args including range info, doubles, ints, bools and strings
+        /// </summary>
+        /// <param name="arguments"></param>
+        /// <param name="ignoreHidden"></param>
+        /// <param name="error">The first error in the arguments, or #VALUE! if text supplied directly can not be converted to a number</param>
+        /// <returns></returns>
+        public virtual IEnumerable<ExcelDoubleCellValue> ConvertArgsIncludingOtherTypes(IEnumerable<FunctionArgument> arguments, bool ignoreHidden, out ExcelErrorValue error)
+        {
+            return ConvertArgsIncludingOtherTypes(arguments, ignoreHidden, true, out error);
+        }
+
+        private IEnumerable<ExcelDoubleCellValue> ConvertArgsIncludingOtherTypes(IEnumerable<FunctionArgument> arguments, bool ignoreHidden, bool convertDirectArguments, out ExcelErrorValue error)
+        {
+            ExcelErrorValue firstError = null;
+            var values = base.FuncArgsToFlatEnumerable(arguments, (arg, argList) =>
             {
-                //var cellInfo = arg.Value as EpplusExcelDataProvider.CellInfo;
-                //var value = cellInfo != null ? cellInfo.Value : arg.Value;
-                if (arg.Value is IRangeInfo)
+                if (firstError != null) return;
+                if (arg.Value is IRangeInfo range)
                 {
-                    foreach (var cell in (IRangeInfo)arg.Value)
+                    foreach (var cell in range)
                     {
-                        if((!ignoreHidden && cell.IsHiddenRow) || !cell.IsHiddenRow)
+                        if (ignoreHidden && cell.IsHiddenRow) continue;
+                        if (convertDirectArguments)
                         {
-                            var val = new ExcelDoubleCellValue(cell.ValueDoubleLogical, cell.Row, cell.Column);
-                            argList.Add(val);
+                            if (cell.Value == null) continue;
+                            if (cell.IsExcelError)
+                            {
+                                firstError = ExcelErrorValue.Parse(cell.Value.ToString());
+                                return;
+                            }
                         }
-                        
+                        argList.Add(new ExcelDoubleCellValue(cell.ValueDoubleLogical, cell.Row, cell.Column));
                     }
                 }
-                else
+                else if (convertDirectArguments && DoubleEnumerableArgParser.TryConvertDirectArgument(arg, out double number, out firstError))
                 {
-                    if (arg.Value is double || arg.Value is int || arg.Value is bool)
-                    {
-                        argList.Add(Convert.ToDouble(arg.Value));
-                    }
-                    else if (arg.Value is string)
-                    {
-                        argList.Add(0d);
-                    }
+                    if (firstError == null) argList.Add(number);
+                }
+                else if (arg.Value is double || arg.Value is int || arg.Value is bool)
+                {
+                    argList.Add(Convert.ToDouble(arg.Value));
+                }
+                else if (arg.Value is string)
+                {
+                    argList.Add(0d);
                 }
             });
+            error = firstError;
+            return values;
         }
     }
 }

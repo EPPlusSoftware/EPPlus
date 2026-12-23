@@ -43,7 +43,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override int ArgumentMinLength => 1;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var values = _argConverter.ConvertArgsIncludingOtherTypes(arguments, false);
+            var values = _argConverter.ConvertArgsIncludingOtherTypes(arguments, false, out ExcelErrorValue error);
+            if (error != null) return CompileResult.GetErrorResult(error.Type);
             if (values.Count() < 2) return CompileResult.GetErrorResult(eErrorType.Div0);
             var result = VarMethods.Var(values);
             return CreateResult(result, DataType.Decimal);

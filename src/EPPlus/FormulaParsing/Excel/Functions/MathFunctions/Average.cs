@@ -89,8 +89,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                     error = arg.ValueAsExcelErrorValue.Type;
                     return;
                 }
-                if (arg.Value != null)
-                {                    
+                if (arg.IsOmitted)
+                {
+                    nValues++;
+                }
+                else if (arg.Value != null)
+                {
                     var numericValue = GetDecimalSingleArgument(arg);
                     if (numericValue.HasValue)
                     {

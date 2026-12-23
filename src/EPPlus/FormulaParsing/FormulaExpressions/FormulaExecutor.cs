@@ -290,7 +290,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                         expressions.Add(tokenIx, new StringExpression(t.Value, parsingContext));
                         break;
                     case TokenType.EmptyArgument:
-                        expressions.Add(tokenIx, new EmptyExpression());
+                        expressions.Add(tokenIx, new OmittedArgumentExpression());
                         break;
                     case TokenType.CellAddress:
                     case TokenType.FullColumnAddress:

@@ -631,7 +631,7 @@ namespace EPPlusTest.Excel.Functions
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(1.7078d, System.Math.Round((double)result.Result, 4));
 
-            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, "text");
+            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, InMemoryRange.GetFromArray("text"));
             result = func.Execute(args, _parsingContext);
             Assert.AreEqual(1.7889d, System.Math.Round((double)result.Result, 4));
         }
@@ -644,7 +644,7 @@ namespace EPPlusTest.Excel.Functions
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(1.479d, System.Math.Round((double)result.Result, 4));
 
-            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, "text");
+            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, InMemoryRange.GetFromArray("text"));
             result = func.Execute(args, _parsingContext);
             Assert.AreEqual(1.633d, System.Math.Round((double)result.Result, 4));
         }
@@ -744,9 +744,13 @@ namespace EPPlusTest.Excel.Functions
         public void MaxaShouldCalculateCorrectResultUsingString()
         {
             var func = new Maxa();
-            var args = FunctionsHelper.CreateArgs(-1, "test");
+            var args = FunctionsHelper.CreateArgs(-1, InMemoryRange.GetFromArray("test"));
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(0d, result.Result);
+
+            args = FunctionsHelper.CreateArgs(-1, "test");
+            result = func.Execute(args, _parsingContext);
+            Assert.AreEqual(ErrorValues.ValueError, result.Result);
         }
 
         [TestMethod]
@@ -1072,7 +1076,7 @@ namespace EPPlusTest.Excel.Functions
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(2.9167d, System.Math.Round((double)result.Result, 4));
 
-            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, "text");
+            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, InMemoryRange.GetFromArray("text"));
             result = func.Execute(args, _parsingContext);
             Assert.AreEqual(3.2d, System.Math.Round((double)result.Result, 4));
         }
@@ -1085,7 +1089,7 @@ namespace EPPlusTest.Excel.Functions
             var result = func.Execute(args, _parsingContext);
             Assert.AreEqual(2.1875, System.Math.Round((double)result.Result, 4));
 
-            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, "text");
+            args = FunctionsHelper.CreateArgs(1, 3, 5, 2, true, InMemoryRange.GetFromArray("text"));
             result = func.Execute(args, _parsingContext);
             Assert.AreEqual(2.6667d, System.Math.Round((double)result.Result, 4));
         }
