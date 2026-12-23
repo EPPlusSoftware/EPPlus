@@ -22,6 +22,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         [DataTestMethod]
+        [Timeout(30000)]
         [DataRow("GCD(24,36)", 12)]
         [DataRow("GCD(0,5)", 5)]
         [DataRow("GCD(0,0)", 0)]
@@ -41,6 +42,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         [DataTestMethod]
+        [Timeout(30000)]
         [DataRow("GCD(6000000000,4000000000)", 2000000000d)]
         [DataRow("GCD(9000000000,6000000000)", 3000000000d)]
         [DataRow("LCM(1000000,1000001)", 1000001000000d)]
@@ -51,6 +53,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         [DataTestMethod]
+        [Timeout(30000)]
         [DataRow("GCD(12,-8)")]
         [DataRow("GCD(-8,8)")]
         [DataRow("GCD(-1,5)")]
