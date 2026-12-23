@@ -10,10 +10,7 @@
  *************************************************************************************************
   01/27/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
-using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 
@@ -23,14 +20,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         Category = ExcelFunctionCategory.MathAndTrig,
         EPPlusVersion = "5.1",
         Description = "Returns the Greatest Common Divisor of two or more supplied numbers")]
-    internal class Gcd : ExcelFunction
+    internal class Gcd : GcdLcmFunction
     {
         public override int ArgumentMinLength => 1;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var numbers = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1).Select(x => (int)x);
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            return CreateResult(MathHelper.GreatestCommonDevisor(numbers.ToArray()), DataType.Integer);
+            if (!TryGetNumbers(arguments, context, out long[] numbers, out eErrorType error)) return CompileResult.GetErrorResult(error);
+            return CreateIntegerResult(MathHelper.GreatestCommonDevisor(numbers));
         }
     }
 }
