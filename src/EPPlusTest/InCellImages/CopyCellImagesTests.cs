@@ -1,7 +1,6 @@
 ﻿using EPPlusTest.Properties;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OfficeOpenXml;
-using OfficeOpenXml.Interfaces.Net;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
 using System;
 using System.Collections.Generic;
@@ -13,17 +12,6 @@ namespace EPPlusTest.InCellImages
     [TestClass]
     public class CopyCellImagesTests : TestBase
     {
-        private class TestHttpsService : IHttpsService
-        {
-            public int NumberOfCalls { get; set; }
-
-            public byte[] Download(string url)
-            {
-                NumberOfCalls++;
-                return Resources.Png2ByteArray;
-            }
-        }
-
         [TestMethod]
         public void CopyCellPictureOnSameWorksheet()
         {

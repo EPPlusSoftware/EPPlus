@@ -2,7 +2,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OfficeOpenXml;
 using OfficeOpenXml.CellPictures;
-using OfficeOpenXml.Interfaces.Net;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,16 +12,6 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
     [TestClass]
     public class ImageFunctionTests : TestBase
     {
-        private class TestHttpsService : IHttpsService
-        {
-            public int NumberOfCalls { get; set; }
-
-            public byte[] Download(string url)
-            {
-                NumberOfCalls++;
-                return Resources.Png2ByteArray;
-            }
-        }
         [TestMethod]
         public void ImageTest_Simple()
         {
