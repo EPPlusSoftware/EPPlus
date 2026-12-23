@@ -84,7 +84,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
 
             var args = FunctionsHelper.CreateArgs(6.1, null, null);
             var result = func.Execute(args, _parsingContext);
-            Assert.AreEqual(0d, result.Result);
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Div0), result.Result);
         }
         [TestMethod]
         public void FloorMathFunctionsShouldHandeNullArgs()
