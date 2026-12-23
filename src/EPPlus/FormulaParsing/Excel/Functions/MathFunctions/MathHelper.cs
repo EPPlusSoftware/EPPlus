@@ -185,32 +185,41 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return (angle / 180) * MathObj.PI;
         }
 
-        public static int GreatestCommonDevisor(int[] numbers)
+        /// <summary>
+        /// Integers in this range are represented exactly by a double.
+        /// </summary>
+        internal const long MaxExactInteger = 1L << 53;
+
+        public static long GreatestCommonDevisor(long[] numbers)
         {
             return numbers.Aggregate(GreatestCommonDevisor);
         }
 
-        static int GreatestCommonDevisor(int a, int b)
+        static long GreatestCommonDevisor(long a, long b)
         {
-            while (a != 0 && b != 0)
+            while (b != 0)
             {
-                if (a > b)
-                    a %= b;
-                else
-                    b %= a;
+                var remainder = a % b;
+                a = b;
+                b = remainder;
             }
 
-            return a == 0 ? b : a;
+            return a;
         }
 
-        public static int LeastCommonMultiple(int[] numbers)
+        /// <summary>
+        /// Returns <see cref="MaxExactInteger"/> if the result is equal to or larger than that number.
+        /// </summary>
+        public static long LeastCommonMultiple(long[] numbers)
         {
+            if (numbers.Contains(0)) return 0;
             return numbers.Aggregate(LeastCommonMultiple);
         }
 
-        static int LeastCommonMultiple(int a, int b)
+        static long LeastCommonMultiple(long a, long b)
         {
-            return a * b / GreatestCommonDevisor(a, b);
+            var factor = a / GreatestCommonDevisor(a, b);
+            return factor > MaxExactInteger / b ? MaxExactInteger : factor * b;
         }
 
         public static void AdjustAspectRatio(double width, double height, ref double x1, ref double y1, ref double x2, ref double y2)
