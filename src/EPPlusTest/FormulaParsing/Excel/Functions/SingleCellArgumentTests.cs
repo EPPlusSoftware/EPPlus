@@ -1,0 +1,207 @@
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OfficeOpenXml;
+
+namespace EPPlusTest.FormulaParsing.Excel.Functions
+{
+    [TestClass]
+    public class SingleCellArgumentTests : TestBase
+    {
+        private ExcelPackage _package;
+        private ExcelWorksheet _sheet;
+
+        [TestInitialize]
+        public void Initialize()
+        {
+            _package = new ExcelPackage();
+            _sheet = _package.Workbook.Worksheets.Add("Sheet1");
+            _sheet.Cells["A1"].Value = 5;
+            _sheet.Cells["A2"].Value = 6;
+            _sheet.Cells["A3"].Value = 7;
+            _sheet.Cells["B1"].Value = 10;
+            _sheet.Cells["B2"].Value = 20;
+            _sheet.Cells["B3"].Value = 30;
+            _sheet.Cells["H2"].Value = 1;
+        }
+
+        [TestCleanup]
+        public void Cleanup()
+        {
+            _package.Dispose();
+        }
+
+        private object Calculate(string formula)
+        {
+            _sheet.Cells["H10"].Formula = formula;
+            _sheet.Calculate();
+            return _sheet.Cells["H10"].Value;
+        }
+
+        private void AssertNumber(double expected, string formula)
+        {
+            var result = Calculate(formula);
+            Assert.IsNotInstanceOfType(result, typeof(ExcelErrorValue), $"{formula} returned {result}");
+            Assert.AreEqual(expected, System.Convert.ToDouble(result), 1E-10, formula);
+        }
+
+        private void AssertError(eErrorType expected, string formula)
+        {
+            var result = Calculate(formula);
+            Assert.IsInstanceOfType(result, typeof(ExcelErrorValue), $"{formula} returned {result}");
+            Assert.AreEqual(expected, ((ExcelErrorValue)result).Type, formula);
+        }
+
+        [TestMethod]
+        [DataRow("SUMIF(A1,5,B1)", 10)]
+        [DataRow("SUMIF(A1,6,B1)", 0)]
+        [DataRow("SUMIF(A1,5)", 5)]
+        [DataRow("SUMIF(H1,\"\",B1)", 10)]
+        [DataRow("AVERAGEIF(A1,\">1\",B1)", 10)]
+        [DataRow("AVERAGEIF(A1,5)", 5)]
+        [DataRow("LOOKUP(5,A1)", 5)]
+        [DataRow("LOOKUP(5,A1,B1)", 10)]
+        [DataRow("LOOKUP(9,A1,B1)", 10)]
+        [DataRow("XLOOKUP(5,A1,B1)", 10)]
+        [DataRow("XLOOKUP(6,A1,B1,99)", 99)]
+        [DataRow("XMATCH(5,A1)", 1)]
+        [DataRow("SUM(MMULT(A1:A3,B1))", 180)]
+        [DataRow("MMULT(A1,B1)", 50)]
+        [DataRow("MDETERM(A1)", 5)]
+        [DataRow("MINVERSE(A1)", 0.2)]
+        [DataRow("XNPV(0.1,A1,B1)", 5)]
+        [DataRow("SUM(FREQUENCY(A1,B1))", 1)]
+        [DataRow("SORTBY(A1,B1)", 5)]
+        [DataRow("TAKE(A1,1)", 5)]
+        [DataRow("PROB(A1,H2,5)", 1)]
+        public void SingleCellShouldWork(string formula, double expected)
+        {
+            AssertNumber(expected, formula);
+        }
+
+        [TestMethod]
+        [DataRow("SUMIF(A1,5,B1)")]
+        [DataRow("SUMIF(A1,\"x\",B1)")]
+        [DataRow("AVERAGEIF(A1,5,B1)")]
+        [DataRow("AVERAGEIF(A1,6,B1)")]
+        [DataRow("LOOKUP(5,A1)")]
+        [DataRow("LOOKUP(4,A1,B1)")]
+        [DataRow("XLOOKUP(5,A1,B1)")]
+        [DataRow("XLOOKUP(6,A1,B1)")]
+        [DataRow("XMATCH(5,A1)")]
+        [DataRow("XMATCH(6,A1)")]
+        [DataRow("MMULT(A1,B1)")]
+        [DataRow("MDETERM(A1)")]
+        [DataRow("MINVERSE(A1)")]
+        [DataRow("XNPV(0.1,A1,B1)")]
+        [DataRow("FREQUENCY(A1,B1)")]
+        [DataRow("SORTBY(A1,B1)")]
+        [DataRow("TAKE(A1,1)")]
+        [DataRow("TAKE(A1,-1,1)")]
+        [DataRow("SLOPE(A1,B1)")]
+        [DataRow("STEYX(A1,B1)")]
+        [DataRow("LINEST(A1)")]
+        [DataRow("LINEST(A1,B1)")]
+        [DataRow("LOGEST(A1)")]
+        [DataRow("LOGEST(A1,B1)")]
+        [DataRow("T.TEST(A1,B1,2,3)")]
+        [DataRow("PROB(A1,H2,5)")]
+        public void SingleCellShouldReturnTheSameAsRangeWithOneCell(string formula)
+        {
+            _sheet.Cells["D10"].Formula = formula;
+            _sheet.Cells["H10"].Formula = formula.Replace("A1", "A1:A1").Replace("B1", "B1:B1");
+            _sheet.Calculate();
+            var single = _sheet.Cells["D10"].Value;
+            var range = _sheet.Cells["H10"].Value;
+            Assert.AreEqual(range?.ToString(), single?.ToString(), formula);
+        }
+
+        [TestMethod]
+        [DataRow("LOOKUP(1,1)", 1)]
+        [DataRow("LOOKUP(1,1,3)", 3)]
+        [DataRow("LOOKUP(6,A1:B3,2)", 20)]
+        [DataRow("LOOKUP(6,MMULT(A1:A3,1),B1:B3)", 20)]
+        [DataRow("MMULT(3,4)", 12)]
+        [DataRow("MDETERM(3)", 3)]
+        [DataRow("MINVERSE(4)", 0.25)]
+        [DataRow("XMATCH(3,3)", 1)]
+        [DataRow("XLOOKUP(1,1,3)", 3)]
+        [DataRow("TAKE(1,1,1)", 1)]
+        [DataRow("XNPV(0.02,1,1)", 1)]
+        public void SingleValueShouldWork(string formula, double expected)
+        {
+            AssertNumber(expected, formula);
+        }
+
+        [TestMethod]
+        [DataRow("MMULT(TRUE,1)")]
+        [DataRow("MMULT(\"5\",1)")]
+        [DataRow("MMULT(\"test\",1)")]
+        [DataRow("MDETERM(TRUE)")]
+        [DataRow("MDETERM(\"5\")")]
+        [DataRow("MINVERSE(TRUE)")]
+        [DataRow("MINVERSE(\"5\")")]
+        public void MatrixFunctionsShouldNotConvertLogicalValuesAndText(string formula)
+        {
+            AssertError(eErrorType.Value, formula);
+        }
+
+        [TestMethod]
+        [DataRow("SUMIF(A1:A3,\">5\",B1)", 50)]
+        [DataRow("SUMIF(A1:A3,\">5\",B1:B1)", 50)]
+        [DataRow("SUMIF(A1:A3,\">5\",B1:B2)", 50)]
+        [DataRow("SUMIF(A1:A3,5,B1:B3)", 10)]
+        [DataRow("SUMIF(A1:A2,\">0\",B1:B3)", 30)]
+        [DataRow("SUMIF(A:A,\">5\",B1)", 50)]
+        [DataRow("SUMIF(A1:B1,\">5\",A2)", 20)]
+        [DataRow("AVERAGEIF(A1:A3,\">5\",B1)", 25)]
+        [DataRow("AVERAGEIF(A1:A3,\">5\",B1:B2)", 25)]
+        public void SumRangeShouldGetTheSizeOfTheCriteriaRange(string formula, double expected)
+        {
+            AssertNumber(expected, formula);
+        }
+
+        [TestMethod]
+        [DataRow("SUMIF(A1:A3,\">5\",B1)", 50)]
+        [DataRow("SUMIF(A1:A3,\">5\",B1:B2)", 50)]
+        [DataRow("AVERAGEIF(A1:A3,\">5\",B1)", 25)]
+        [DataRow("SUMIF(A3,\">5\",B3)", 30)]
+        public void SumRangeShouldBeCalculatedFirst(string formula, double expected)
+        {
+            _sheet.Cells["A1"].Formula = formula.Replace("A1", "D1").Replace("A3", "D3");
+            _sheet.Cells["D1"].Value = 5;
+            _sheet.Cells["D2"].Value = 6;
+            _sheet.Cells["D3"].Value = 7;
+            _sheet.Cells["B2"].Formula = "C2*2";
+            _sheet.Cells["B3"].Formula = "C3*3";
+            _sheet.Cells["C2"].Formula = "5+5";
+            _sheet.Cells["C3"].Formula = "5+5";
+            _sheet.Calculate();
+            Assert.AreEqual(expected, _sheet.Cells["A1"].Value);
+        }
+
+        [TestMethod]
+        [DataRow("XLOOKUP(5,A1:A3,B1:B2)")]
+        [DataRow("XLOOKUP(7,A1:A3,B1:B2)")]
+        [DataRow("XLOOKUP(5,A1:A3,2)")]
+        [DataRow("XLOOKUP(5,A1:A3,B1:B4)")]
+        [DataRow("XLOOKUP(5,A1:B1,A2:A3)")]
+        [DataRow("XLOOKUP(5,A1,A2:B3)")]
+        public void XLookupShouldReturnValueErrorForDifferentSizes(string formula)
+        {
+            AssertError(eErrorType.Value, formula);
+        }
+
+        [TestMethod]
+        [DataRow("XLOOKUP(6,A1:A3,B1:B3)", 20)]
+        [DataRow("SUM(XLOOKUP(6,A1:A3,A1:B3))", 26)]
+        [DataRow("SUM(XLOOKUP(10,A1:B1,A1:B3))", 60)]
+        [DataRow("SUM(XLOOKUP(5,A1,B1:B3))", 60)]
+        [DataRow("SUM(XLOOKUP(5,A1,A2:B2))", 26)]
+        [DataRow("XLOOKUP(6,A:A,B:B)", 20)]
+        [DataRow("XLOOKUP(1,(A:A=6)*(B:B=20),B:B)", 20)]
+        [DataRow("XLOOKUP(1,(A1:A3=6)*(B1:B3=20),B1:B3)", 20)]
+        public void XLookupShouldHandleSizes(string formula, double expected)
+        {
+            AssertNumber(expected, formula);
+        }
+    }
+}

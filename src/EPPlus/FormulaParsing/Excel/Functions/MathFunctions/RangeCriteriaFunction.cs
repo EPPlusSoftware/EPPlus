@@ -219,6 +219,34 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return result;
         }
 
+        protected void EnqueueValueRangeAddresses(IList<CompileResult> args, ParsingContext ctx, ref Queue<FormulaRangeAddress> addresses)
+        {
+            var criteriaRange = GetRange(args[0]);
+            var valueRange = GetRange(args[2]);
+            if (criteriaRange == null || valueRange == null) return;
+
+            var matchIndexes = GetMatchIndexes(new RangeOrValue { Range = criteriaRange }, args[1].Result, ctx);
+            EnqueueMatchingAddresses(ResizeValueRange(valueRange, criteriaRange), matchIndexes, ref addresses);
+        }
+
+        private static IRangeInfo GetRange(CompileResult result)
+        {
+            return result.Result as IRangeInfo ?? result.Address?.GetAsRangeInfo();
+        }
+
+        //In Excel, only the top left cell of the value range is used in SUMIF and AVERAGEIF. The size is the same as for the criteria range.
+        protected static IRangeInfo ResizeValueRange(IRangeInfo valueRange, IRangeInfo criteriaRange)
+        {
+            if (valueRange.IsInMemoryRange) return valueRange;
+
+            var address = valueRange.Address;
+            var rows = Math.Min(criteriaRange.Size.NumberOfRows, ExcelPackage.MaxRows - address.FromRow + 1);
+            var cols = Math.Min(criteriaRange.Size.NumberOfCols, ExcelPackage.MaxColumns - address.FromCol + 1);
+            if (rows <= valueRange.Size.NumberOfRows && cols <= valueRange.Size.NumberOfCols) return valueRange;
+
+            return valueRange.GetOffset(0, 0, rows - 1, cols - 1) ?? valueRange;
+        }
+
         protected static Queue<FormulaRangeAddress> EnqueueMatchingAddresses(IRangeInfo valueRange, IEnumerable<int> matchIndexes, ref Queue<FormulaRangeAddress> addresses)
         {
             if (addresses == null)

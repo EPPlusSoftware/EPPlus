@@ -36,8 +36,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
 
-            var array1 = ArgToRangeInfo(arguments, 0);
-            var array2 = ArgToRangeInfo(arguments, 1);
+            var array1 = ArgToArray(arguments, 0);
+            var array2 = ArgToArray(arguments, 1);
+            if (array1 == null || array2 == null) return CompileResult.GetErrorResult(eErrorType.Value);
             var tails = ArgToDecimal(arguments, 2, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var type = ArgToDecimal(arguments, 3, out ExcelErrorValue e2);

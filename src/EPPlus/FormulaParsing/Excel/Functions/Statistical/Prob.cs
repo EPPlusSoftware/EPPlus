@@ -44,7 +44,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             }
             else
             {
-                var a1a = ArgToDecimal(arguments, 1, out ExcelErrorValue e2);
+                var a1a = ArgToDecimal(arguments, 0, out ExcelErrorValue e2);
                 if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
                 xRange = new List<double?> { a1a };
             }

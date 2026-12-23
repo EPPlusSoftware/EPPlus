@@ -10,6 +10,7 @@
  *************************************************************************************************
   01/27/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Ranges;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -454,6 +455,25 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                 return arguments[index].Value as IRangeInfo;
             }
             return null;
+        }
+
+        internal static IRangeInfo ArgToArray(IList<FunctionArgument> arguments, int index)
+        {
+            var arg = arguments[index];
+            var range = arg.ValueAsRangeInfo;
+            if (range != null || arg.Value == null) return range;
+
+            var array = new InMemoryRange(1, 1);
+            array.SetValue(0, 0, arg.Value);
+            return array;
+        }
+
+        internal static IRangeInfo ArgToMatrix(IList<FunctionArgument> arguments, int index)
+        {
+            var arg = arguments[index];
+            //Excel doesn't convert logical values and text supplied directly to the function.
+            if (arg.Address == null && (arg.Value is bool || arg.Value is string)) return null;
+            return ArgToArray(arguments, index);
         }
 
         /// <summary>

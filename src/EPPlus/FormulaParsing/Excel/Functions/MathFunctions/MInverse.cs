@@ -33,7 +33,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var range = ArgToRangeInfo(arguments, 0);
+            var range = ArgToMatrix(arguments, 0);
+            if (range == null) return CompileResult.GetErrorResult(eErrorType.Value);
             var r = range.Address.ToRow - range.Address.FromRow + 1;
             var c = range.Address.ToCol - range.Address.FromCol + 1;
             var returnRange = new InMemoryRange(r, (short)c);
