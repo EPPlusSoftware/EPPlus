@@ -17,6 +17,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using OfficeOpenXml.Utils.TypeConversion;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
 {
@@ -47,7 +48,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                         {
                             return CompileResult.GetErrorResult(eev.Type);
                         }
-                        var val = cell.Value != null ? cell.Value.ToString() : string.Empty;
+                        var val = ConvertUtil.GetValueText(cell.Value) ?? string.Empty;
                         if (ignoreEmpty && string.IsNullOrEmpty(val)) continue;
                         str.Append(val);
                         str.Append(delimiter);
@@ -65,7 +66,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                             {
                                 return CompileResult.GetErrorResult(eev.Type);
                             }
-                            var val = item.Value != null ? item.Value.ToString() : string.Empty;
+                            var val = ConvertUtil.GetValueText(item.Value) ?? string.Empty;
                             if (ignoreEmpty && string.IsNullOrEmpty(val)) continue;
                             str.Append(val);
                             str.Append(delimiter);
@@ -79,7 +80,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                     {
                         return CompileResult.GetErrorResult(eev.Type);
                     }
-                    var val = arg.Value != null ? arg.Value.ToString() : string.Empty;
+                    var val = ConvertUtil.GetValueText(arg.Value) ?? string.Empty;
                     if (ignoreEmpty && string.IsNullOrEmpty(val)) continue;
                     str.Append(val);
                     str.Append(delimiter);

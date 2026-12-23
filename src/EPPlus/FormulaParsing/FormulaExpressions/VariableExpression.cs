@@ -37,7 +37,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 
         private readonly VariableFunctionExpression _variableFunctionExpression;
         private readonly VariableStorageScope _scope;
-        private bool _negate = false;
+        private int _negations = 0;
 
 
         internal override ExpressionType ExpressionType => ExpressionType.Variable;
@@ -102,12 +102,14 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                 }
                
             }
-            return _negate ? Value.Negate() : Value;
+            if (_negations == 0) return Value;
+            var negated = Value.Negate();
+            return _negations == 1 ? negated : negated.Negate();
         }
 
         public override Expression Negate()
         {
-            _negate = !_negate;
+            _negations = _negations == 1 ? 2 : 1;
             return this;
         }
     }

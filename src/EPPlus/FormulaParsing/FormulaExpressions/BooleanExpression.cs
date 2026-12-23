@@ -20,22 +20,14 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
     [DebuggerDisplay("BooleanExpression: {_cachedCompileResult?.Result}")]
     internal class BooleanExpression : Expression
     {
-        private BooleanExpression _negatedExpression;
         internal BooleanExpression(string tokenValue, ParsingContext ctx) : base(ctx)
         {
             var value = bool.Parse(tokenValue);
             _cachedCompileResult = new CompileResult(value, DataType.Boolean);
-            _negatedExpression = new BooleanExpression(ctx, this, !value);
         }
         internal BooleanExpression(CompileResult result, ParsingContext ctx) : base(ctx)
         {
             _cachedCompileResult = result;
-            _negatedExpression = new BooleanExpression(ctx, this, !((bool)result.ResultValue));
-        }
-        private BooleanExpression(ParsingContext ctx, BooleanExpression exp, bool negatedValue) : base(ctx)
-        {
-            _cachedCompileResult = new CompileResult(negatedValue,DataType.Boolean);
-            _negatedExpression = exp;
         }
 
         internal override ExpressionType ExpressionType => ExpressionType.Boolean;
@@ -46,7 +38,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
         }
         public override Expression Negate()
         {
-            return _negatedExpression;
+            return new DecimalExpression(_cachedCompileResult.Negate(), Context);
         }
         internal override ExpressionStatus Status
         {

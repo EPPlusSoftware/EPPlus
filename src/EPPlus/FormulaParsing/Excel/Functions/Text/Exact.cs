@@ -16,6 +16,7 @@ using System.Linq;
 using System.Text;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
+using OfficeOpenXml.Utils.TypeConversion;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
 {
@@ -48,7 +49,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                 return CreateResult(false, DataType.Boolean);
             }
 
-            var result = string.Compare(val1.ToString(), val2.ToString(), StringComparison.Ordinal);
+            var result = string.Compare(ConvertUtil.GetValueText(val1), ConvertUtil.GetValueText(val2), StringComparison.Ordinal);
             return CreateResult(result == 0, DataType.Boolean);
         }
     }
