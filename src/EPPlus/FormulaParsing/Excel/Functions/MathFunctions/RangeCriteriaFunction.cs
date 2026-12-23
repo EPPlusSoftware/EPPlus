@@ -35,9 +35,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             criteria = new List<RangeOrValue>();
             cols = 1;
             rows = 1;
-            for (var ix = startIndex; ix < 30 + startIndex; ix += 2)
+            for (var ix = startIndex; ix < arguments.Count; ix += 2)
             {
-                if (arguments.Count <= ix) break;
                 var arg = arguments[ix];
                 if (arg.IsExcelRange)
                 {
@@ -307,6 +306,38 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return matchIndexes;
         }
 
+        /// <summary>
+        /// The match indexes are relative to the part of the range that is within the dimension of the worksheet.
+        /// That part can start or end at different positions in ranges that are not on the same rows and columns.
+        /// </summary>
+        private static List<int> AlignIndexes(List<int> indexes, IRangeInfo criteriaRange, IRangeInfo valueRange)
+        {
+            if (indexes.Count == 0 || criteriaRange == null || criteriaRange.IsInMemoryRange || valueRange.IsInMemoryRange) return indexes;
+            if (criteriaRange.Size.NumberOfRows != valueRange.Size.NumberOfRows || criteriaRange.Size.NumberOfCols != valueRange.Size.NumberOfCols) return indexes;
+
+            var from = criteriaRange.GetAddressDimensionAdjusted(0);
+            var to = valueRange.GetAddressDimensionAdjusted(0);
+            var rowOffset = from.FromRow - criteriaRange.Address.FromRow - (to.FromRow - valueRange.Address.FromRow);
+            var colOffset = from.FromCol - criteriaRange.Address.FromCol - (to.FromCol - valueRange.Address.FromCol);
+            var fromRows = from.ToRow - from.FromRow + 1;
+            var fromCols = from.ToCol - from.FromCol + 1;
+            var toRows = to.ToRow - to.FromRow + 1;
+            var toCols = to.ToCol - to.FromCol + 1;
+            if (rowOffset == 0 && colOffset == 0 && fromRows == toRows && fromCols == toCols) return indexes;
+
+            var result = new List<int>(indexes.Count);
+            foreach (var index in indexes)
+            {
+                var row = index / fromCols + rowOffset;
+                var col = index % fromCols + colOffset;
+                if (row >= 0 && row < toRows && col >= 0 && col < toCols)
+                {
+                    result.Add(row * toCols + col);
+                }
+            }
+            return result;
+        }
+
         protected void GetFilteredValueRange(
             ParsingContext context, 
             IRangeInfo valueRange, 
@@ -319,6 +350,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             bool convertNumericString = true)
         {
             matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criterias[0], row, col), context, convertNumericString);
+            matchIndexes = AlignIndexes(matchIndexes, argRanges[0].Range, valueRange);
 
             if (argRanges.Count > 1)
             {
@@ -326,7 +358,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 for (var ix = 1; ix < argRanges.Count && hashSet.Count > 0; ix++)
                 {
                     var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criterias[ix], row, col), context, convertNumericString);
-                    hashSet.IntersectWith(indexes);
+                    hashSet.IntersectWith(AlignIndexes(indexes, argRanges[ix].Range, valueRange));
                 }
                 matchIndexes = hashSet.ToList();
             }
