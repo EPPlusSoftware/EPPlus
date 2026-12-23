@@ -235,5 +235,78 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
             Assert.AreEqual(1, _worksheet.Cells["A4"].Value);
             Assert.AreEqual(2, _worksheet.Cells["B4"].Value);
         }
+
+        private object CalculateIndex(string formula)
+        {
+            _worksheet.Cells["A1"].Value = 1;
+            _worksheet.Cells["B1"].Value = 2;
+            _worksheet.Cells["C1"].Value = 3;
+            _worksheet.Cells["A2"].Value = 4;
+            _worksheet.Cells["B2"].Value = 5;
+            _worksheet.Cells["C2"].Value = 6;
+            _worksheet.Cells["A3"].Value = 5;
+            _worksheet.Cells["B3"].Value = 7;
+            _worksheet.Cells["C3"].Value = 9;
+            _worksheet.Cells["H10"].Formula = formula;
+            _worksheet.Calculate();
+            return _worksheet.Cells["H10"].Value;
+        }
+
+        [TestMethod]
+        [DataRow("INDEX(A1:C2,2,3)", 6)]
+        [DataRow("INDEX(A1:C1,2)", 2)]
+        [DataRow("INDEX(A1:A2,2,0)", 4)]
+        [DataRow("INDEX(A1:C2,1,1,1)", 1)]
+        [DataRow("INDEX(42,1,1)", 42)]
+        [DataRow("INDEX(A1,0,0)", 1)]
+        [DataRow("SUM(INDEX(A1:C2,0,2))", 7)]
+        [DataRow("SUM(INDEX(A1:C2,2,0))", 15)]
+        [DataRow("SUM(INDEX(A1:C2,2,))", 15)]
+        [DataRow("SUM(INDEX(A1:C2,,2))", 7)]
+        [DataRow("SUM(INDEX(A1:C2,0,0))", 21)]
+        [DataRow("SUM(INDEX(A1:A2,0))", 5)]
+        [DataRow("SUM(INDEX(A1:C1,0))", 6)]
+        [DataRow("SUM(INDEX(A1:C1,,0))", 6)]
+        [DataRow("SUM(INDEX(A1:C1,G1))", 6)]
+        [DataRow("SUM(INDEX({1,2,3;4,5,6},1))", 6)]
+        [DataRow("SUM(INDEX({1,2;3,4},0,2))", 6)]
+        [DataRow("INDEX({1,2,3},2)", 2)]
+        [DataRow("SUM(A1:INDEX(A1:C2,2,3))", 21)]
+        [DataRow("ROW(INDEX(A1:C2,2,1))", 2)]
+        [DataRow("COLUMN(INDEX(A1:C2,0,3))", 3)]
+        public void ShouldReturnCellRowColumnOrRange(string formula, double expected)
+        {
+            var result = CalculateIndex(formula);
+            Assert.IsNotInstanceOfType(result, typeof(ExcelErrorValue), $"{formula} returned {result}");
+            Assert.AreEqual(expected, System.Convert.ToDouble(result), formula);
+        }
+
+        [TestMethod]
+        [DataRow("INDEX(A1:C2,3,1)", eErrorType.Ref)]
+        [DataRow("INDEX(A1:C2,1,4)", eErrorType.Ref)]
+        [DataRow("SUM(INDEX(A1:C2,3,0))", eErrorType.Ref)]
+        [DataRow("SUM(INDEX(A1:C2,,4))", eErrorType.Ref)]
+        [DataRow("INDEX(A1:C1,4)", eErrorType.Ref)]
+        [DataRow("INDEX(A1:A2,0,2)", eErrorType.Ref)]
+        [DataRow("INDEX(42,2)", eErrorType.Ref)]
+        [DataRow("INDEX(A1:C2,1,1,2)", eErrorType.Ref)]
+        [DataRow("INDEX(A1:C2,-1,1)", eErrorType.Value)]
+        [DataRow("INDEX(A1:C2,1,-1)", eErrorType.Value)]
+        [DataRow("INDEX(A1:C1,-1)", eErrorType.Value)]
+        [DataRow("INDEX(42,-1,1)", eErrorType.Value)]
+        [DataRow("INDEX(A1:C2,1,1,0)", eErrorType.Value)]
+        [DataRow("INDEX(A1:C2,1/0,1)", eErrorType.Div0)]
+        [DataRow("INDEX(A1:C2,1,1,1/0)", eErrorType.Div0)]
+        public void ShouldReturnErrorIfPositionIsInvalid(string formula, eErrorType expected)
+        {
+            Assert.AreEqual(ExcelErrorValue.Create(expected), CalculateIndex(formula), formula);
+        }
+
+        [TestMethod]
+        public void ShouldReturnEntireRowOfArrayIfOnlyRowNo()
+        {
+            Assert.AreEqual(3, CalculateIndex("INDEX({1,2;3,4},2)"));
+            Assert.AreEqual(4, _worksheet.Cells["I10"].Value);
+        }
     }
 }
