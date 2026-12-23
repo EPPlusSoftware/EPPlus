@@ -35,6 +35,7 @@ namespace EPPlusTest.InCellImages
         public void WebImagesShouldBeRemovedWhenOverwritten()
         {
             using var p = new ExcelPackage();
+            p.Settings.ImageFunctionService = new TestHttpsService(Resources.Png3ByteArray);
             var sheet = p.Workbook.Worksheets.Add("Sheet");
             sheet.Cells["A1"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
             sheet.Cells["A2"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
@@ -74,6 +75,7 @@ namespace EPPlusTest.InCellImages
 
             using (var p = new ExcelPackage())
             {
+                p.Settings.ImageFunctionService = new TestHttpsService();
                 var sheet = p.Workbook.Worksheets.Add("Sheet");
                 sheet.Cells["A1"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
                 sheet.Cells["A2"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
@@ -125,6 +127,7 @@ namespace EPPlusTest.InCellImages
         {
             using (var p = OpenPackage("ReacalculateWebImage.xlsx", true))
             {
+                p.Settings.ImageFunctionService = new TestHttpsService();
                 var ws = p.Workbook.Worksheets.Add("Sheet");
                 ws.Cells["A1"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
                 ws.Calculate();
@@ -155,6 +158,7 @@ namespace EPPlusTest.InCellImages
 
             using (var p = new ExcelPackage())
             {
+                p.Settings.ImageFunctionService = new TestHttpsService();
                 var sheet = p.Workbook.Worksheets.Add("Sheet");
                 sheet.Cells["A1"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
                 sheet.Cells["A2"].Formula = "IMAGE(\"https://epplussoftware.com/img/EPPlus-logo-full.png\")";
@@ -170,6 +174,7 @@ namespace EPPlusTest.InCellImages
 
             using (var package = new ExcelPackage(ms))
             {
+                package.Settings.ImageFunctionService = new TestHttpsService();
                 var ws = package.Workbook.Worksheets[0];
 
                 //This causes issues as the NumberOfReferences is doubled while there's actually the same amount left

@@ -190,6 +190,7 @@ namespace EPPlusTest.InCellImages
         public void CellPictureIssue1()
         {
             using var p = OpenTemplatePackage("CpIssue1.xlsx");
+            p.Settings.ImageFunctionService = new TestHttpsService();
             var sheet = p.Workbook.Worksheets.Add("Sheet1");
             sheet.Cells["A1"].Picture.Set(Resources.Png3ByteArray);
             sheet.Cells["B1"].Formula = "A1";
