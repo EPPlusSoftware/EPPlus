@@ -21,19 +21,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var searchedValue = arguments[0].Value ?? 0;     //If Search value is null, we should search for 0 instead
-            var arg2 = arguments[1];
-            if(!arg2.IsExcelRange)
+            var lookupRange = ArgToArray(arguments, 1);
+            if(lookupRange == null)
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
-            var lookupRange = arg2.ValueAsRangeInfo;
-            var returnVector = lookupRange;
-            var separateReturnVector = false;
-            if(arguments.Count > 2 && arguments[2].IsExcelRange)
-            {
-                separateReturnVector = true;
-                returnVector = arguments[2].ValueAsRangeInfo;
-            }
+            var hasResultRange = arguments.Count > 2 && (arguments[2].IsExcelRangeOrSingleCell || lookupRange.GetNCells() == 1);
+            var resultRange = hasResultRange ? ArgToArray(arguments, 2) : null;
+            var separateReturnVector = resultRange != null;
+            var returnVector = resultRange ?? lookupRange;
             var nLookupRows = lookupRange.Size.NumberOfRows;
             var nLookupCols = lookupRange.Size.NumberOfCols;
             var index = LookupBinarySearch.BinarySearch(searchedValue, lookupRange, true, new LookupComparer(LookupMatchMode.ExactMatchReturnNextSmaller));

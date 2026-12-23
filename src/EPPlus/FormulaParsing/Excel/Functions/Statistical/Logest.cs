@@ -38,16 +38,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            if (!arguments[0].IsExcelRange) return CompileResult.GetErrorResult(eErrorType.Value);
+            var rangeY = ArgToArray(arguments, 0);
+            if (rangeY == null) return CompileResult.GetErrorResult(eErrorType.Value);
+            var rangeX = arguments.Count > 1 ? ArgToArray(arguments, 1) : null;
             var constVar = true;
             var stats = false;
             if (arguments.Count() > 2 && arguments[2].DataType != DataType.Empty) constVar = ArgToBool(arguments, 2);
             if (arguments.Count() > 3) stats = ArgToBool(arguments, 3);
 
-            if (arguments.Count() > 1 && arguments[1].IsExcelRange)
+            if (rangeX != null)
             {
-                var rangeX = arguments[1].ValueAsRangeInfo;
-                var rangeY = arguments[0].ValueAsRangeInfo;
                 var linestResult = LinestHelper.ExecuteLinest(rangeX, rangeY, constVar, stats, true, out eErrorType? error);
                 if (error == null)
                 {

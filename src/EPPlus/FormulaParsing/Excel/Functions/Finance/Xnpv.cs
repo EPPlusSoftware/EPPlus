@@ -35,7 +35,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             var arg2 = new List<FunctionArgument> { arguments.ElementAt(1) };
             var values = ArgsToDoubleEnumerable(arg2, context, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            var dates = GetDates(arguments.ElementAt(2));
+            var dates = GetDates(arguments.ElementAt(2), ArgToArray(arguments, 2));
             if (values.Count != dates.Count())
                 return CreateResult(eErrorType.Num);
             var firstDate = dates.First();
@@ -50,7 +50,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             return CreateResult(result, DataType.Decimal);
         }
 
-        private static IEnumerable<DateTime> GetDates(FunctionArgument arg)
+        private static IEnumerable<DateTime> GetDates(FunctionArgument arg, IRangeInfo range)
         {
             var dates = new List<DateTime>();
             if(arg.Value is IEnumerable<FunctionArgument>)
@@ -61,9 +61,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
                     dates.Add(DateTime.FromOADate(num));
                 }
             }
-            else if (arg.Value is IRangeInfo)
+            else if (range != null)
             {
-                foreach (var c in (IRangeInfo)arg.Value)
+                foreach (var c in range)
                 {
                     var num = Convert.ToInt32(c.ValueDouble);
                     dates.Add(DateTime.FromOADate(num));

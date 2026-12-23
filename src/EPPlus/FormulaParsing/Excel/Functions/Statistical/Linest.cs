@@ -37,16 +37,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             //X can have more than one vector corresponding to each y-value
-            if (!arguments[0].IsExcelRange) return CompileResult.GetErrorResult(eErrorType.Value);
+            var argY = ArgToArray(arguments, 0);
+            if (argY == null) return CompileResult.GetErrorResult(eErrorType.Value);
+            var argX = arguments.Count > 1 ? ArgToArray(arguments, 1) : null;
             var constVar = true;
             var stats = false;
             if (arguments.Count() > 2 && arguments[2].DataType != DataType.Empty) constVar = ArgToBool(arguments, 2);
             if (arguments.Count() > 3) stats = ArgToBool(arguments, 3);
 
-            if (arguments.Count() > 1 && arguments[1].IsExcelRange)
+            if (argX != null)
             {
-                var argY = arguments[0].ValueAsRangeInfo;
-                var argX = arguments[1].ValueAsRangeInfo;
                 var linestResult = LinestHelper.ExecuteLinest(argX, argY, constVar, stats, false, out eErrorType? error);
                 if (error == null)
                 {

@@ -31,7 +31,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var range = ArgToRangeInfo(arguments, 0);
+            var range = ArgToArray(arguments, 0);
+            if (range == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
             var nArgs = arguments.Count();
             var nRows = range.Size.NumberOfRows;
             var nCols = range.Size.NumberOfCols;
@@ -40,7 +41,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             var direction = LookupDirection.Vertical;
             for(var x = 1; x < nArgs; x+=2)
             {
-                var byRange = ArgToRangeInfo(arguments, x);
+                var byRange = ArgToArray(arguments, x);
+                if (byRange == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
                 if(x == 1)
                 {
                     if(byRange.Size.NumberOfCols > byRange.Size.NumberOfRows)
