@@ -157,6 +157,79 @@ namespace OfficeOpenXml.Core
             return ret.Length==0?"":ret.Substring(0,ret.Length-1);
         }
 
+        internal static bool TryTranslateReference(string reference, int row, int col, out string a1Address)
+        {
+            a1Address = null;
+            var start = reference.LastIndexOf('!') + 1;
+            var pos = start;
+            if (!TryReadCell(reference, ref pos, row, col, out int? fromRow, out int? fromCol)) return false;
+
+            var toRow = fromRow;
+            var toCol = fromCol;
+            if (pos < reference.Length)
+            {
+                if (reference[pos++] != ':') return false;
+                if (!TryReadCell(reference, ref pos, row, col, out toRow, out toCol) || pos < reference.Length) return false;
+            }
+
+            if (fromRow.HasValue != toRow.HasValue || fromCol.HasValue != toCol.HasValue) return false;
+
+            if (fromRow == OutsideWorksheet || toRow == OutsideWorksheet || fromCol == OutsideWorksheet || toCol == OutsideWorksheet) return true;
+
+            a1Address = reference.Substring(0, start) + ExcelCellBase.GetAddress(
+                Math.Min(fromRow ?? 1, toRow ?? 1),
+                Math.Min(fromCol ?? 1, toCol ?? 1),
+                Math.Max(fromRow ?? ExcelPackage.MaxRows, toRow ?? ExcelPackage.MaxRows),
+                Math.Max(fromCol ?? ExcelPackage.MaxColumns, toCol ?? ExcelPackage.MaxColumns));
+            return true;
+        }
+
+        private const int OutsideWorksheet = 0;
+
+        private static bool TryReadCell(string s, ref int pos, int currentRow, int currentCol, out int? row, out int? col)
+        {
+            col = null;
+            return TryReadPosition(s, ref pos, 'R', currentRow, ExcelPackage.MaxRows, out row) &&
+                   TryReadPosition(s, ref pos, 'C', currentCol, ExcelPackage.MaxColumns, out col) &&
+                   (row.HasValue || col.HasValue);
+        }
+
+        private static bool TryReadPosition(string s, ref int pos, char prefix, int current, int max, out int? position)
+        {
+            position = null;
+            if (pos >= s.Length || char.ToUpperInvariant(s[pos]) != prefix) return true;
+            pos++;
+
+            var isRelative = pos < s.Length && s[pos] == '[';
+            if (isRelative) pos++;
+            var isNegative = isRelative && pos < s.Length && s[pos] == '-';
+            if (isNegative) pos++;
+
+            var firstDigit = pos;
+            var number = 0;
+            while (pos < s.Length && s[pos] >= '0' && s[pos] <= '9')
+            {
+                //Avoids overflow
+                if (number <= max) number = number * 10 + (s[pos] - '0');
+                pos++;
+            }
+            var hasNumber = pos > firstDigit;
+
+            if (isRelative)
+            {
+                if (!hasNumber || pos >= s.Length || s[pos] != ']') return false;
+                pos++;
+                number = current + (isNegative ? -number : number);
+            }
+            else if (!hasNumber)
+            {
+                number = current;
+            }
+
+            position = number >= 1 && number <= max ? number : OutsideWorksheet;
+            return true;
+        }
+
         private static string FromR1C1SingleAddress(string r1C1Address, int row, int col, bool rollIfOverflow)
         {
             R1C1 firstCell = new R1C1();
