@@ -53,6 +53,34 @@ namespace EPPlusTest
         }
 
         #region Numeric Expression Tests
+        [DataTestMethod]
+        [DataRow(-4d, ">-5", true)]
+        [DataRow(-5d, ">-5", false)]
+        [DataRow(-6d, "<-5", true)]
+        [DataRow(-5d, "<-5", false)]
+        [DataRow(-6d, "< -5", true)]
+        [DataRow(0.6, ">.5", true)]
+        [DataRow(0.4, ">.5", false)]
+        [DataRow(-0.4, ">-.5", true)]
+        [DataRow(-0.6, "<-.5", true)]
+        [DataRow(-5d, ">=-5", true)]
+        [DataRow(-5d, "<=-5", true)]
+        [DataRow(-5d, "<>-5", false)]
+        [DataRow(-5d, "=-5", true)]
+        public void EvaluateShouldCompareWithNegativeNumbersAndDecimals(double value, string criteria, bool expected)
+        {
+            var culture = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+            try
+            {
+                Assert.AreEqual(expected, _evaluator.Evaluate(value, criteria));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = culture;
+            }
+        }
+
         [TestMethod]
         public void EvaluateShouldReturnTrueIfOperandsAreEqual()
         {

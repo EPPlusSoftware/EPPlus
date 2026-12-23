@@ -45,6 +45,11 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             if (!string.IsNullOrEmpty(expr))
             {
                 expr = expr.Trim();
+                if (expr.Length > 0 && (expr[0] == '<' || expr[0] == '>'))
+                {
+                    var hasTwoChars = expr.Length > 1 && (expr[1] == '=' || (expr[0] == '<' && expr[1] == '>'));
+                    return expr.Substring(0, hasTwoChars ? 2 : 1);
+                }
                 if (expr.Length > 1 && !char.IsLetterOrDigit(expr[0]) && !char.IsLetterOrDigit(expr[1]))
                 {
                     if (char.IsWhiteSpace(expr[1]))
