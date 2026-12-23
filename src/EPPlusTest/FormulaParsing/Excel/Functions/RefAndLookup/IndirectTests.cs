@@ -108,6 +108,33 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         }
 
         [TestMethod]
+        [DataRow("R[1C1")]
+        [DataRow("R[-]C1")]
+        [DataRow("R-1C1")]
+        [DataRow("R1C1x")]
+        [DataRow("xR1C1")]
+        [DataRow("R1C1:")]
+        [DataRow("R1C1:R2C2:R3C3")]
+        [DataRow("R1C1 ")]
+        [DataRow("5R")]
+        [DataRow("C1R1")]
+        [DataRow("Sheet1!")]
+        public void R1C1_InvalidSyntaxShouldReturnRef(string reference)
+        {
+            AssertError(eErrorType.Ref, $"INDIRECT(\"{reference}\",FALSE)");
+        }
+
+        [TestMethod]
+        [DataRow("ROW(INDIRECT(\"R1048576C1\",FALSE))", ExcelPackage.MaxRows)]
+        [DataRow("COLUMN(INDIRECT(\"R1C16384\",FALSE))", ExcelPackage.MaxColumns)]
+        [DataRow("ROW(INDIRECT(\"R[1048571]C1\",FALSE))", ExcelPackage.MaxRows)]
+        [DataRow("INDIRECT(\"R0002C02\",FALSE)", 20)]
+        public void R1C1_WorksheetLimitsAndLeadingZeros(string formula, double expected)
+        {
+            AssertNumber(expected, formula);
+        }
+
+        [TestMethod]
         public void R1C1_ShouldHandleQuotedSheetName()
         {
             var other = _package.Workbook.Worksheets.Add("My sheet");

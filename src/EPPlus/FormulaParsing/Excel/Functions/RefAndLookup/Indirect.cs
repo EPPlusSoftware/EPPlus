@@ -45,13 +45,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                 {
                     if (R1C1Translator.TryTranslateReference(address, context.CurrentCell.Row, context.CurrentCell.Column, out string a1Address))
                     {
-                        //The address is null if the reference is outside the worksheet.
                         if (a1Address == null) return CompileResult.GetErrorResult(eErrorType.Ref);
                         address = a1Address;
                     }
                     else if (ExcelCellBase.IsValidRangeAddress(address))
                     {
-                        //A1 style is not allowed when R1C1 style is specified. Tables and defined names are handled below.
                         return CompileResult.GetErrorResult(eErrorType.Ref);
                     }
                 }
@@ -89,10 +87,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             return new DynamicArrayCompileResult(result, DataType.ExcelRange, result.Address, CompileResultType.DynamicArray_AlwaysSetCellAsDynamic);
         }
 
-        /// <summary>
-        /// Reads the a1 argument. A blank value is the same as FALSE.
-        /// </summary>
-        /// <returns>False if the value can't be converted to a boolean</returns>
         private static bool TryGetIsA1Style(object value, out bool isA1Style)
         {
             isA1Style = false;
