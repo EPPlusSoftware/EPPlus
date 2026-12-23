@@ -59,6 +59,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         }));
         public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 1;
+        internal override bool ConvertDirectArguments => true;
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {

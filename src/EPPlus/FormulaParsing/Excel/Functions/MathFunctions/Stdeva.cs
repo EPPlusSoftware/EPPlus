@@ -46,7 +46,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override int ArgumentMinLength => 1;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var values = _argConverter.ConvertArgsIncludingOtherTypes(arguments, IgnoreHiddenValues).Select(x => (double)x);
+            var values = _argConverter.ConvertArgsIncludingOtherTypes(arguments, IgnoreHiddenValues, out ExcelErrorValue error).Select(x => (double)x);
+            if (error != null) return CompileResult.GetErrorResult(error.Type);
             return StandardDeviation(values);
         }
 

@@ -76,6 +76,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         /// The data type of the <see cref="Value"/>.
         /// </summary>
         public DataType DataType { get => _result.DataType; }
+        internal bool IsOmitted => ReferenceEquals(_result, CompileResult.OmittedArgument);
         /// <summary>
         /// The address for function parameter 
         /// </summary>

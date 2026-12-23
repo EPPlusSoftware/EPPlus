@@ -27,6 +27,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     internal class Geomean : ExcelFunction
     {
         public override int ArgumentMinLength => 1;
+        internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var numbers = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1);

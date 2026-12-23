@@ -69,6 +69,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         /// Configuration for paramenters that can be an array. See <see cref="ConfigureArrayBehaviour(ArrayBehaviourConfig)"/>
         /// </summary>
         internal ArrayBehaviourConfig ArrayBehaviourConfig => _arrayConfig;
+
+        //True if logical values, text and omitted arguments should be converted to numbers when they are supplied directly and not by reference.
+        internal virtual bool ConvertDirectArguments => false;
         
 
         /// <summary>
@@ -418,7 +421,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         {
             if (arg.DataType == DataType.Boolean)
             {
-                return arg.Address == null ? Utils.TypeConversion.ConvertUtil.GetValueDouble(arg.Value) : default;
+                if (arg.Address != null) return null;
+                return Utils.TypeConversion.ConvertUtil.GetValueDouble(arg.Value);
             }
             else if (arg.DataType == DataType.String || arg.DataType == DataType.Unknown)
             {
@@ -672,7 +676,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
             out ExcelErrorValue error)
         {
             error = null;
-            var options = new DoubleEnumerableParseOptions();
+            var options = new DoubleEnumerableParseOptions { ConvertDirectArguments = ConvertDirectArguments };
             configHandler(options);
             var parser = new DoubleEnumerableArgParser(arguments, context, options);
             var result = parser.GetResult(out error);

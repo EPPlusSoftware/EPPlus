@@ -61,6 +61,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                 else if(arg.Value is IEnumerable<FunctionArgument> fArgs)
                 {
                     Parse(fArgs, options, out error);
+                    if (error != null) return;
                 }
                 else
                 {
@@ -69,7 +70,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                         error = arg.ValueAsExcelErrorValue;
                         return;
                     }
-                    if (ConvertUtil.IsExcelNumeric(arg.Value) && !CellStateHelper.ShouldIgnore(options.IgnoreHiddenCells, options.IgnoreNestedSubtotalAggregate, arg, _context))
+                    if (options.ConvertDirectArguments && TryConvertDirectArgument(arg, out double number, out error))
+                    {
+                        if (error != null) return;
+                        _result.Add(number);
+                    }
+                    else if (ConvertUtil.IsExcelNumeric(arg.Value) && !CellStateHelper.ShouldIgnore(options.IgnoreHiddenCells, options.IgnoreNestedSubtotalAggregate, arg, _context))
                     {
                         var val = new ExcelDoubleCellValue(ConvertUtil.GetValueDouble(arg.Value));
                         _result.Add(val);
@@ -79,32 +85,33 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         }
 
         /// <summary>
-        /// Excel converts text that is supplied directly as an argument (not via a cell reference) to a number.
-        /// If the text can not be converted, #VALUE! is returned. Text in referenced cells is ignored.
+        /// Converts a logical value, text or an omitted argument to a number, if it is supplied directly and not by reference.
         /// </summary>
-        /// <param name="args">The function arguments</param>
-        /// <param name="values">Numeric values of the text arguments that could be converted</param>
-        /// <param name="error">Set to #VALUE! if a text argument can not be converted to a number</param>
-        internal static void ParseTextLiteralArguments(IEnumerable<FunctionArgument> args, List<double> values, out ExcelErrorValue error)
+        /// <param name="arg">The function argument</param>
+        /// <param name="number">The converted value</param>
+        /// <param name="error">Set to #VALUE! if text can not be converted to a number</param>
+        /// <returns>False if the argument is a reference, an array or already a number</returns>
+        internal static bool TryConvertDirectArgument(FunctionArgument arg, out double number, out ExcelErrorValue error)
         {
+            number = 0d;
             error = null;
-            foreach (var arg in args)
+            if (arg.Address != null) return false;
+            var value = arg.Value;
+            if (value == null) return arg.IsOmitted;
+            if (value is bool b)
             {
-                if (arg.Address != null || arg.IsExcelRange || arg.DataType != DataType.String || !(arg.Value is string s)) continue;
-                if (ConvertUtil.TryParseNumericString(s, out double number))
-                {
-                    values.Add(number);
-                }
-                else if (ConvertUtil.TryParseDateString(s, out DateTime date))
-                {
-                    values.Add(date.ToOADate());
-                }
-                else
-                {
-                    error = ExcelErrorValue.Create(eErrorType.Value);
-                    return;
-                }
+                number = b ? 1d : 0d;
+                return true;
             }
+            if (!(value is string s)) return false;
+            if (ConvertUtil.TryParseNumericString(s, out number)) return true;
+            if (ConvertUtil.TryParseDateString(s, out DateTime date))
+            {
+                number = date.ToOADate();
+                return true;
+            }
+            error = ExcelErrorValue.Create(eErrorType.Value);
+            return true;
         }
 
         public IList<double> GetResult(out ExcelErrorValue error)
