@@ -65,6 +65,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             if (cost < 0) return CreateResult(eErrorType.Num);
             if (salvage < 0) return CreateResult(eErrorType.Num);
             if (life <= 0) return CreateResult(eErrorType.Num);
+            if (startPeriod < 0) return CreateResult(eErrorType.Num);
             if (startPeriod > life) return CreateResult(eErrorType.Num);
             if (endPeriod > life) return CreateResult(eErrorType.Num);
             if (startPeriod > endPeriod) return CreateResult(eErrorType.Num);
@@ -81,41 +82,25 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
 
         public static double DepreciationOverPeriod(double cost, double salvage, double life, double period, double factor, bool straightLine)
         {
-            double GetDoubleDecliningBalance(double currentDep, double per)
+            var wholePeriods = Math.Truncate(period);
+            var fractionOfPeriod = period - wholePeriods;
+            var cumulatedDep = 0d;
+            for (var per = 0d; per < wholePeriods; per++)
             {
-                double fractionOfPeriod = period - Math.Truncate(period);
-
-                double doubleDecliningDep = Math.Min(((cost - currentDep) * (factor / life)), (cost - salvage - currentDep));
-                double straightLineDep = (cost - currentDep - salvage) / (life - per);
-
-                bool performSwitch = straightLine && doubleDecliningDep < straightLineDep; 
-                double periodDep = performSwitch ? straightLineDep : doubleDecliningDep;
-                double cumulatedDep = currentDep + periodDep;
-
-                if ((int)period == 0d)
-                    return cumulatedDep * fractionOfPeriod;
-                else if ((int)per == (int)period - 1)
-                {
-                    double doubleDecliningBalanceNextPeriod = 
-                    Math.Min(((cost - cumulatedDep) * (factor / life)), (cost - salvage - cumulatedDep));
-
-                    double straightLineNextPeriod = (cost - cumulatedDep - salvage) / (life - (per + 1d)); 
-                    bool isSlnNextPeriod = straightLine && doubleDecliningBalanceNextPeriod < straightLineNextPeriod;
-
-                    double deprNextPeriod = isSlnNextPeriod ?
-                        (period == life ? 0d : straightLineNextPeriod) :
-                        doubleDecliningBalanceNextPeriod;
-
-                    return cumulatedDep + deprNextPeriod * fractionOfPeriod;
-                }
-                else //Gets accelerated depreciation up until end period.
-                {
-                    return GetDoubleDecliningBalance(cumulatedDep, per + 1d);
-                }
+                cumulatedDep += GetPeriodDepreciation(cost, salvage, life, per, factor, straightLine, cumulatedDep, out _);
             }
 
-            return GetDoubleDecliningBalance(0d, 0d); //starting at 0 depreciation at period 0
+            var nextPeriodDep = GetPeriodDepreciation(cost, salvage, life, wholePeriods, factor, straightLine, cumulatedDep, out bool isStraightLine);
+            if (isStraightLine && wholePeriods > 0 && period == life) return cumulatedDep;
+            return cumulatedDep + nextPeriodDep * fractionOfPeriod;
         }
 
+        private static double GetPeriodDepreciation(double cost, double salvage, double life, double per, double factor, bool straightLine, double cumulatedDep, out bool isStraightLine)
+        {
+            var doubleDecliningDep = Math.Min((cost - cumulatedDep) * (factor / life), cost - salvage - cumulatedDep);
+            var straightLineDep = (cost - cumulatedDep - salvage) / (life - per);
+            isStraightLine = straightLine && doubleDecliningDep < straightLineDep;
+            return isStraightLine ? straightLineDep : doubleDecliningDep;
+        }
     }
 }
