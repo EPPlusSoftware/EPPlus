@@ -221,5 +221,37 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Finance
             }
         }
 
+
+        [DataTestMethod]
+        [DataRow("VDB(35000,7500,36,-10,20,2,1)")]
+        [DataRow("VDB(35000,7500,36,-1,-0.5)")]
+        [DataRow("VDB(35000,7500,36,-0.5,20)")]
+        public void VdbShouldReturnNumErrorIfStartPeriodIsNegative(string formula)
+        {
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), CalculateVdb(formula));
+        }
+
+        [DataTestMethod]
+        [DataRow("VDB(2400,300,100000,0,100000)", 2100d)]
+        [DataRow("VDB(2400,300,100000,0,100000,2,TRUE)", 2075.2018)]
+        [DataRow("VDB(35000,7500,36,10,20,2,1)", 8603.80245372397)]
+        [DataRow("VDB(35000,7500,36,0,20,2,1)", 23841.74274636413)]
+        [DataRow("VDB(35000,7500,36,0,0.5)", 972.222222222222)]
+        [DataRow("VDB(35000,7500,36,0,36)", 27500d)]
+        public void VdbShouldReturnDepreciation(string formula, double expected)
+        {
+            Assert.AreEqual(expected, (double)CalculateVdb(formula), 0.0001);
+        }
+
+        private static object CalculateVdb(string formula)
+        {
+            using (var package = new ExcelPackage())
+            {
+                var sheet = package.Workbook.Worksheets.Add("test");
+                sheet.Cells["A1"].Formula = formula;
+                sheet.Calculate();
+                return sheet.Cells["A1"].Value;
+            }
+        }
     }
 }
