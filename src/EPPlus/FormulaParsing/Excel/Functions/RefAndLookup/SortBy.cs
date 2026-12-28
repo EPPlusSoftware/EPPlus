@@ -43,14 +43,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             {
                 var byRange = ArgToArray(arguments, x);
                 if (byRange == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                if (x == 1 && (byRange.Size.NumberOfCols > byRange.Size.NumberOfRows || (nRows == 1 && nCols > 1)))
+                var isVertical = byRange.Size.NumberOfCols == 1 && byRange.Size.NumberOfRows == nRows;
+                var isHorizontal = byRange.Size.NumberOfRows == 1 && byRange.Size.NumberOfCols == nCols;
+                if (x == 1 && !isVertical)
                 {
                     direction = LookupDirection.Horizontal;
                 }
-                var hasValidSize = direction == LookupDirection.Horizontal
-                    ? byRange.Size.NumberOfRows == 1 && byRange.Size.NumberOfCols == nCols
-                    : byRange.Size.NumberOfCols == 1 && byRange.Size.NumberOfRows == nRows;
-                if (!hasValidSize) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
+                if (direction == LookupDirection.Vertical ? !isVertical : !isHorizontal) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
                 byRanges.Add(byRange);
                 var sortOrder = 1;
                 if(x + 1 < nArgs)

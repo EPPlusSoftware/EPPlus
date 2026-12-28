@@ -180,9 +180,15 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         }
 
         [TestMethod]
-        [DataRow("SORTBY(A1:A3,B1)")]
-        [DataRow("SORTBY(A1:A3,1)")]
-        [DataRow("SORTBY(A1:B1,B2)")]
+        [DataRow("SORTBY(A1:B1,B1,-1)")]
+        [DataRow("SORTBY(A1:A3,B1,-1)")]
+        public void SortByShouldNotSortARowOrColumnBySingleCell(string formula)
+        {
+            AssertNumber(5, formula);
+        }
+
+        [TestMethod]
+        [DataRow("SORTBY(A1:B3,B1)")]
         [DataRow("SORTBY(A1:A3,B1:B2)")]
         [DataRow("SORTBY(A1:A3,B1:B3,1,A1:A2)")]
         [DataRow("SORTBY(A1:A3,A1:B3)")]
