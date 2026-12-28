@@ -62,6 +62,13 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         [DataRow("INDIRECT(\"R[1]C[1]\",FALSE)", "A1", 20)]
         [DataRow("INDIRECT(\"RC[-2]\",FALSE)", "D3", 30)]
         [DataRow("INDIRECT(\"RC2\",FALSE)", "D2", 20)]
+        [DataRow("INDIRECT(\"R[+1]C[]\",FALSE)", "B1", 20)]
+        [DataRow("INDIRECT(\"R[-]C2\",FALSE)", "D2", 20)]
+        [DataRow("COLUMN(INDIRECT(\"RC[-4]\",FALSE))", "D5", 16384)]
+        [DataRow("COLUMN(INDIRECT(\"RC[-16383]\",FALSE))", "D5", 5)]
+        [DataRow("COLUMN(INDIRECT(\"RC[16381]\",FALSE))", "D5", 1)]
+        [DataRow("ROW(INDIRECT(\"R[-5]C1\",FALSE))", "D5", 1048576)]
+        [DataRow("ROW(INDIRECT(\"R[1048575]C1\",FALSE))", "D5", 4)]
         [DataRow("INDIRECT(\"R[-3]C\",FALSE)", "B5", 20)]
         public void R1C1_RelativeReferences(string formula, string cell, double expected)
         {
@@ -85,7 +92,8 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         [DataRow("INDIRECT(\"R0C1\",FALSE)")]
         [DataRow("INDIRECT(\"R1048577C1\",FALSE)")]
         [DataRow("INDIRECT(\"R1C16385\",FALSE)")]
-        [DataRow("INDIRECT(\"RC[-4]\",FALSE)")]
+        [DataRow("INDIRECT(\"RC[-16384]\",FALSE)")]
+        [DataRow("INDIRECT(\"R[1048576]C\",FALSE)")]
         [DataRow("INDIRECT(\"R[2147483647]C[2147483647]\",FALSE)")]
         [DataRow("INDIRECT(\"R99999999999999999999C1\",FALSE)")]
         [DataRow("INDIRECT(\"NoSheet!R1C1\",FALSE)")]
@@ -97,7 +105,6 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
 
         [TestMethod]
         [DataRow("R[1C1")]
-        [DataRow("R[-]C1")]
         [DataRow("R-1C1")]
         [DataRow("R1C1x")]
         [DataRow("R1C1:")]
@@ -169,6 +176,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         {
             AssertError(eErrorType.Value, "INDIRECT(\"R1C1\",\"no\")");
             AssertError(eErrorType.Value, "INDIRECT(\"R1C1\",{FALSE})");
+            AssertError(eErrorType.Value, "INDIRECT(\"B2\",\"1\")");
         }
 
         [TestMethod]

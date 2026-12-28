@@ -203,7 +203,7 @@ namespace OfficeOpenXml.Core
             var isRelative = pos < s.Length && s[pos] == '[';
             if (isRelative) pos++;
             var isNegative = isRelative && pos < s.Length && s[pos] == '-';
-            if (isNegative) pos++;
+            if (isNegative || (isRelative && pos < s.Length && s[pos] == '+')) pos++;
 
             var firstDigit = pos;
             var number = 0;
@@ -217,9 +217,17 @@ namespace OfficeOpenXml.Core
 
             if (isRelative)
             {
-                if (!hasNumber || pos >= s.Length || s[pos] != ']') return false;
+                if (pos >= s.Length || s[pos] != ']') return false;
                 pos++;
-                number = current + (isNegative ? -number : number);
+                if (number < max)
+                {
+                    //Excel continues from the opposite side when a relative reference passes the edge of the worksheet.
+                    number = (current - 1 + (isNegative ? max - number : number)) % max + 1;
+                }
+                else
+                {
+                    number = OutsideWorksheet;
+                }
             }
             else if (!hasNumber)
             {
