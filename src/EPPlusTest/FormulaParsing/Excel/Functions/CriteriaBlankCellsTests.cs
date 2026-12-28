@@ -76,6 +76,44 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         }
 
         [DataTestMethod]
+        [DataRow("SUMIF(Sheet2!A1:A5,\"<>x\",Sheet1!C1:C5)", 30d)]
+        [DataRow("AVERAGEIF(Sheet2!A1:A5,\"<>x\",Sheet1!C1:C5)", 7.5d)]
+        [DataRow("SUMIF(Sheet1!A28:A32,\"<>x\",Sheet1!C1:C5)", 31d)]
+        [DataRow("AVERAGEIF(Sheet1!A28:A32,\"<>x\",Sheet1!C1:C5)", 6.2d)]
+        [DataRow("SUMIF(Sheet1!A28:A32,\"\",Sheet1!C1:C5)", 31d)]
+        [DataRow("SUMIF(Sheet2!A1:B5,\"<>x\",Sheet1!C1:D5)", 3130d)]
+        [DataRow("SUMIF(Sheet1!M1:P5,\"<>x\",Sheet1!B1:E5)", 3193d)]
+        [DataRow("SUMIF(Sheet2!A:A,\"<>x\",Sheet1!C:C)", 30d)]
+        [DataRow("SUMIF(Sheet2!A1:A5,\"<>x\",Sheet1!C1)", 30d)]
+        [DataRow("SUMIF(Sheet2!A1:A5,\"<>x\",Sheet1!C1:C2)", 30d)]
+        [DataRow("AVERAGEIF(Sheet2!A1:A5,\"<>x\",Sheet1!C1)", 7.5d)]
+        [DataRow("SUMIF(Sheet1!A1:B5,\"<>x\",Sheet1!C1:D5)", 3130d)]
+        [DataRow("SUMIF(Sheet1!A1:A5,\"y\",Sheet1!C1:C2)", 8d)]
+        [DataRow("SUMIF(Sheet1!A1:A5,\"<>x\",Sheet1!C1:C5)", 30d)]
+        [DataRow("SUMIF(Sheet2!A1:A5,\"x\",Sheet1!C1:C5)", 1d)]
+        [DataRow("SUMIF(Sheet2!A3:A5,\"<>x\",Sheet1!C3:C5)", 28d)]
+        [DataRow("SUMIF(Sheet2!A1:A5,\"<>\",Sheet1!C1:C5)", 1d)]
+        [DataRow("SUM(SUMIF(Sheet1!A1:A5,{\"x\",\"y\"},Sheet1!C1:C5))", 9d)]
+        [DataRow("SUM(SUMIF(Sheet2!A1:A5,{\"x\",\"<>x\"},Sheet1!C1:C5))", 31d)]
+        [DataRow("SUM(AVERAGEIF(Sheet1!A1:A5,{\"x\",\"y\"},Sheet1!C1:C5))", 9d)]
+        [DataRow("SUMIF(Sheet1!C1:C5,\"<>4\",Sheet1!D1:D5)", 2700d)]
+        public void CellsToSumWithFormulas(string formula, double expected)
+        {
+            for (var row = 1; row <= 5; row++)
+            {
+                _sheet.Cells[row, 3].Formula = $"E{row}*1";
+                _sheet.Cells[row, 4].Formula = $"G{row}*100";
+                _sheet.Cells[row, 5].Formula = $"G{row}*1";
+                _sheet.Cells[row, 7].Value = 1 << (row - 1);
+            }
+            _sheet.Cells["N30"].Value = 1;
+            var sheet = _package.Workbook.Worksheets.Add("Sheet3");
+            sheet.Cells["A1"].Formula = formula;
+            sheet.Calculate();
+            Assert.AreEqual(expected, sheet.Cells["A1"].Value);
+        }
+
+        [DataTestMethod]
         [DataRow("<>x")]
         [DataRow("<>y")]
         [DataRow("=")]
