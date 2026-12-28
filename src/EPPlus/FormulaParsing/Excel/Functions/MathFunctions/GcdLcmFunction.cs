@@ -28,14 +28,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 error = e1.Type;
                 return false;
             }
-            if (values.Any(x => x <= -1d || x > MathHelper.MaxExactInteger)) return false;
+            if (values.Any(x => x < 0d || x > MathHelper.MaxExactInteger)) return false;
             numbers = values.Select(x => (long)x).ToArray();
             return true;
         }
 
         protected CompileResult CreateIntegerResult(long result)
         {
-            if (result >= MathHelper.MaxExactInteger) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (result > MathHelper.MaxExactInteger) return CompileResult.GetErrorResult(eErrorType.Num);
             return result <= int.MaxValue
                 ? CreateResult((int)result, DataType.Integer)
                 : CreateResult((double)result, DataType.Decimal);

@@ -208,7 +208,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         /// <summary>
-        /// Returns <see cref="MaxExactInteger"/> if the result is equal to or larger than that number.
+        /// Returns a number larger than <see cref="MaxExactInteger"/> if the result is larger than that number.
         /// </summary>
         public static long LeastCommonMultiple(long[] numbers)
         {
@@ -219,7 +219,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         static long LeastCommonMultiple(long a, long b)
         {
             var factor = a / GreatestCommonDevisor(a, b);
-            return factor > MaxExactInteger / b ? MaxExactInteger : factor * b;
+            return factor > MaxExactInteger / b ? MaxExactInteger + 1 : factor * b;
         }
 
         public static void AdjustAspectRatio(double width, double height, ref double x1, ref double y1, ref double x2, ref double y2)

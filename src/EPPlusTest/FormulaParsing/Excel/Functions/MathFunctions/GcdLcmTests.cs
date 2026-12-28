@@ -47,6 +47,11 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
         [DataRow("GCD(9000000000,6000000000)", 3000000000d)]
         [DataRow("LCM(1000000,1000001)", 1000001000000d)]
         [DataRow("LCM(2^52,2)", 4503599627370496d)]
+        [DataRow("GCD(2^53)", 9007199254740992d)]
+        [DataRow("GCD(2^53,0)", 9007199254740992d)]
+        [DataRow("LCM(2^53,2)", 9007199254740992d)]
+        [DataRow("LCM(2^52,2^53)", 9007199254740992d)]
+        [DataRow("LCM(2^53,3,0)", 0d)]
         public void CalculatesWithNumbersLargerThanInt(string formula, double expected)
         {
             Assert.AreEqual(expected, Convert.ToDouble(Calculate(formula)));
@@ -58,6 +63,14 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.MathFunctions
         [DataRow("GCD(-8,8)")]
         [DataRow("GCD(-1,5)")]
         [DataRow("GCD(A1:A2)")]
+        [DataRow("GCD(-0.5,12)")]
+        [DataRow("GCD(12,-1E-10)")]
+        [DataRow("LCM(-0.5,12)")]
+        [DataRow("LCM(0,-0.5)")]
+        [DataRow("GCD(2^53+2,2)")]
+        [DataRow("LCM(2^53+2,0)")]
+        [DataRow("LCM(2^53,3)")]
+        [DataRow("LCM(2^52,3,2)")]
         [DataRow("GCD(1000000000000000000)")]
         [DataRow("LCM(-8,8)")]
         [DataRow("LCM(1000000000000000000,2)")]
