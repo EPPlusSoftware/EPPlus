@@ -30,7 +30,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var number = ArgToDecimal(arguments, 0, out ExcelErrorValue error, context.Configuration.PrecisionAndRoundingStrategy);
+            var number = ArgToDecimal(arguments, 0, out ExcelErrorValue error);
             if (error != null) return CompileResult.GetErrorResult(error.Type);
 
             var significance = OmittedSignificance;
@@ -75,13 +75,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
             var result = multiple * significance;
             if (double.IsInfinity(result) || double.IsNaN(result)) return CompileResult.GetErrorResult(eErrorType.Num);
-            return CreateResult(RoundTo15Digits(result), DataType.Decimal);
+            // 71 * 0.1 = 7.1000000000000005 should be 7.1, but multiples of 1/3 must keep all digits.
+            if (RoundTo15Digits(significance) == significance) result = RoundTo15Digits(result);
+            return CreateResult(result == 0d ? 0d : result, DataType.Decimal);
         }
 
         private static double RoundTo15Digits(double value)
         {
-            if (value == 0d) return 0d;
-            if (Math.Abs(value) < 1E15 && Math.Floor(value) == value) return value;
+            if (Math.Floor(value) == value) return value;
             return double.Parse(value.ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
     }
