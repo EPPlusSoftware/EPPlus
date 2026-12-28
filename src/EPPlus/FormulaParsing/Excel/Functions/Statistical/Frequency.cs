@@ -32,14 +32,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var arg1 = arguments[0];
-            var arg2 = arguments[1];
-            if(!arg1.IsExcelRange || !arg2.IsExcelRange)
+            var dataRange = ArgToArray(arguments, 0);
+            var binsRange = ArgToArray(arguments, 1);
+            if(dataRange == null || binsRange == null)
             {
                 return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
             }
-            var dataRange = arg1.ValueAsRangeInfo;
-            var binsRange = arg2.ValueAsRangeInfo;
 
             var dataArray = new List<object>();
             foreach(var cell in dataRange)

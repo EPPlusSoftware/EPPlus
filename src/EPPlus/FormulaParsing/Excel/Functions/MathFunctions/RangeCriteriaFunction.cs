@@ -219,51 +219,77 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return result;
         }
 
-        protected static Queue<FormulaRangeAddress> EnqueueMatchingAddresses(IRangeInfo valueRange, IEnumerable<int> matchIndexes, ref Queue<FormulaRangeAddress> addresses)
+        protected void EnqueueValueRangeAddresses(IList<CompileResult> args, ParsingContext ctx, ref Queue<FormulaRangeAddress> addresses)
+        {
+            var criteriaRange = GetRange(args[0]);
+            var valueRange = GetRange(args[2]);
+            if (criteriaRange == null || valueRange == null) return;
+
+            var matchIndexes = GetMatchIndexes(new RangeOrValue { Range = criteriaRange }, args[1].Result, ctx);
+            EnqueueMatchingAddresses(ResizeValueRange(valueRange, criteriaRange), criteriaRange, matchIndexes, ref addresses);
+        }
+
+        private static IRangeInfo GetRange(CompileResult result)
+        {
+            return result.Result as IRangeInfo ?? result.Address?.GetAsRangeInfo();
+        }
+
+        //In Excel, only the top left cell of the value range is used in SUMIF and AVERAGEIF. The size is the same as for the criteria range.
+        protected static IRangeInfo ResizeValueRange(IRangeInfo valueRange, IRangeInfo criteriaRange)
+        {
+            if (valueRange.IsInMemoryRange) return valueRange;
+
+            var address = valueRange.Address;
+            var rows = Math.Min(criteriaRange.Size.NumberOfRows, ExcelPackage.MaxRows - address.FromRow + 1);
+            var cols = Math.Min(criteriaRange.Size.NumberOfCols, ExcelPackage.MaxColumns - address.FromCol + 1);
+            if (rows <= valueRange.Size.NumberOfRows && cols <= valueRange.Size.NumberOfCols) return valueRange;
+
+            return valueRange.GetOffset(0, 0, rows - 1, cols - 1) ?? valueRange;
+        }
+
+        /// <summary>
+        /// Adds the addresses of the cells in <paramref name="valueRange"/> that have the same position as the matching cells in <paramref name="criteriaRange"/>.
+        /// </summary>
+        protected static Queue<FormulaRangeAddress> EnqueueMatchingAddresses(IRangeInfo valueRange, IRangeInfo criteriaRange, IEnumerable<int> matchIndexes, ref Queue<FormulaRangeAddress> addresses)
         {
             if (addresses == null)
             {
                 addresses = new Queue<FormulaRangeAddress>();
             }
-            var pIx = int.MinValue;
-            var valueAddress = valueRange.GetAddressDimensionAdjusted(0);
-            var extRef = valueAddress.ExternalReferenceIx;
-            var wsIx = valueAddress.WorksheetIx;
-            FormulaRangeAddress currentAddress = null;
-            if (valueAddress.FromCol == valueAddress.ToCol)
+            if (valueRange.IsInMemoryRange) return addresses;
+
+            //The match indexes are relative to the part of the criteria range that is within the dimension of the worksheet.
+            var firstRow = valueRange.Address.FromRow;
+            var firstCol = valueRange.Address.FromCol;
+            var nCols = 1;
+            if (criteriaRange != null)
             {
-                var c = valueAddress.FromCol;
-                foreach (var ix in matchIndexes)
-                {
-                    if (ix == pIx + 1)
-                    {
-                        currentAddress.ToRow++;
-                    }
-                    else
-                    {
-                        var r = valueAddress.FromRow + ix;
-                        currentAddress = new FormulaRangeAddress() { ExternalReferenceIx = extRef, WorksheetIx = wsIx, FromRow = r, ToRow = r, FromCol = c, ToCol = c };
-                        addresses.Enqueue(currentAddress);
-                    }
-                    pIx = ix;
-                }
+                var criteriaAddress = criteriaRange.GetAddressDimensionAdjusted(0);
+                firstRow += criteriaAddress.FromRow - criteriaRange.Address.FromRow;
+                firstCol += criteriaAddress.FromCol - criteriaRange.Address.FromCol;
+                nCols = criteriaAddress.ToCol - criteriaAddress.FromCol + 1;
             }
-            else
+
+            var valueAddress = valueRange.GetAddressDimensionAdjusted(0);
+            FormulaRangeAddress currentAddress = null;
+            foreach (var ix in matchIndexes)
             {
-                var r = valueAddress.FromRow;
-                foreach (var ix in matchIndexes)
+                var row = firstRow + ix / nCols;
+                var col = firstCol + ix % nCols;
+                if (row < valueAddress.FromRow || row > valueAddress.ToRow || col < valueAddress.FromCol || col > valueAddress.ToCol) continue;
+
+                if (currentAddress != null && nCols == 1 && row == currentAddress.ToRow + 1)
                 {
-                    if (ix == pIx + 1)
-                    {
-                        currentAddress.ToCol++;
-                    }
-                    else
-                    {
-                        var c = valueAddress.FromCol + ix;
-                        currentAddress = new FormulaRangeAddress() { ExternalReferenceIx = extRef, WorksheetIx = wsIx, FromRow = r, ToRow = r, FromCol = c, ToCol = c };
-                        addresses.Enqueue(currentAddress);
-                    }
-                    pIx = ix;
+                    currentAddress.ToRow++;
+                }
+                else if (currentAddress != null && row == currentAddress.ToRow && col == currentAddress.ToCol + 1)
+                {
+                    currentAddress.ToCol++;
+                }
+                else
+                {
+                    currentAddress = new FormulaRangeAddress() { ExternalReferenceIx = valueAddress.ExternalReferenceIx, WorksheetIx = valueAddress.WorksheetIx, FromRow = row, ToRow = row, FromCol = col, ToCol = col };
+                    addresses.Enqueue(currentAddress);
                 }
             }
 

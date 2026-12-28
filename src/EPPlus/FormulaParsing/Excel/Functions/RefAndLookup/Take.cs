@@ -18,7 +18,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var firstArg = arguments[0];
+            var r = ArgToArray(arguments, 0);
             int? rowsParam = default;
             int? colsParam = default;
             int rows = 0, cols = 0;
@@ -38,9 +38,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                 }
             }
 
-            if (firstArg.DataType == DataType.ExcelRange)
+            if (r != null)
             {
-                var r = firstArg.Value as IRangeInfo;
                 rows = rowsParam ?? r.Size.NumberOfRows;
                 cols = colsParam ?? r.Size.NumberOfCols;
                 rows = rows > r.Size.NumberOfRows ? r.Size.NumberOfRows : rows;
@@ -88,11 +87,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                     retRange = new RangeInfo(r.Worksheet, fromRow, fromCol, toRow, toCol, context, r.Address.ExternalReferenceIx); //External references must be check how they work.
                     return CreateDynamicArrayResult(retRange, DataType.ExcelRange, address);
                 }
-            }
-            // arg was not a range
-            if (rows != 0 && cols != 0)
-            {
-                return CompileResultFactory.CreateDynamicArray(firstArg.Value);
             }
             return CompileResult.GetDynamicArrayResultError(eErrorType.Calc);
         }

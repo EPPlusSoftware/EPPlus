@@ -60,8 +60,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             var lookupValue = arguments[0].Value ?? 0;     //If Search value is null, we should search for 0 instead
 
             // lookup range
-            if (!arguments[1].IsExcelRange) return CompileResult.GetErrorResult(eErrorType.Value);
-            var lookupRange = arguments[1].ValueAsRangeInfo;
+            var lookupRange = ArgToArray(arguments, 1);
+            if (lookupRange == null) return CompileResult.GetErrorResult(eErrorType.Value);
             var lookupDirection = XlookupUtil.GetLookupDirection(lookupRange);
             if (lookupRange.Size.NumberOfRows > 1 && lookupRange.Size.NumberOfCols > 1) return CreateResult(eErrorType.Value);
 

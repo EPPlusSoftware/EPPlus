@@ -31,8 +31,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var m1 = ArgToRangeInfo(arguments, 0);
-            var m2 = ArgToRangeInfo(arguments, 1);
+            var m1 = ArgToMatrix(arguments, 0);
+            var m2 = ArgToMatrix(arguments, 1);
+            if (m1 == null || m2 == null) return CompileResult.GetErrorResult(eErrorType.Value);
             var r1 = m1.Address.ToRow - m1.Address.FromRow;
             var c1 = m1.Address.ToCol - m1.Address.FromCol;
             var r2 = m2.Address.ToRow - m2.Address.FromRow;
@@ -57,7 +58,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         var e1 = m1.GetValue(x1, y1);
                         var e2 = m2.GetValue(x2, y2);
 
-                        if( !IsNumeric(e1) || !IsNumeric(e2))
+                        if (!IsNumericNotBool(e1) || !IsNumericNotBool(e2))
                         {
                             return CreateResult(ExcelErrorValue.Create(eErrorType.Value), DataType.ExcelError);
                         }
