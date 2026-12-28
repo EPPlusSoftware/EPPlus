@@ -40,11 +40,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         }
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var row = GetPosition(arguments, 1, 0, out CompileResult error);
+            var row = GetPosition(arguments, 1, out CompileResult error);
             if (error != null) return error;
-            var col = GetPosition(arguments, 2, 0, out error);
+            var col = GetPosition(arguments, 2, out error);
             if (error != null) return error;
-            var area = GetPosition(arguments, 3, 1, out error);
+            var area = arguments.Count > 3 ? GetPosition(arguments, 3, out error) : 1;
             if (error != null) return error;
 
             if (row < 0 || col < 0 || area < 1) return CompileResult.GetErrorResult(eErrorType.Value);
@@ -80,14 +80,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             return CreateAddressResult(GetResultRange(row, col, range), DataType.ExcelRange);
         }
 
-        private int GetPosition(IList<FunctionArgument> arguments, int index, int defaultValue, out CompileResult error)
+        private int GetPosition(IList<FunctionArgument> arguments, int index, out CompileResult error)
         {
             error = null;
-            if (index >= arguments.Count || arguments[index].Value == null) return defaultValue;
+            if (index >= arguments.Count || arguments[index].Value == null) return 0;
             if (arguments[index].DataType == DataType.ExcelError)
             {
                 error = CompileResult.GetErrorResult(arguments[index].ValueAsExcelErrorValue.Type);
-                return defaultValue;
+                return 0;
             }
             return ArgToInt(arguments, index, RoundingMethod.Floor);
         }
@@ -108,7 +108,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
 
             if (ri.IsInMemoryRange)
             {
-                return CompileResultFactory.Create(ri.GetValue(r, c));
+                return CompileResultFactory.Create(ri.GetOffset(r, c));
             }
             else
             {

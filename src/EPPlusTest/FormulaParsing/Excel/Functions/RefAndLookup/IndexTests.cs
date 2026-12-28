@@ -247,6 +247,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
             _worksheet.Cells["A3"].Value = 5;
             _worksheet.Cells["B3"].Value = 7;
             _worksheet.Cells["C3"].Value = 9;
+            _worksheet.Cells["E3"].Value = 3;
             _worksheet.Cells["H10"].Formula = formula;
             _worksheet.Calculate();
             return _worksheet.Cells["H10"].Value;
@@ -274,6 +275,18 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         [DataRow("SUM(A1:INDEX(A1:C2,2,3))", 21)]
         [DataRow("ROW(INDEX(A1:C2,2,1))", 2)]
         [DataRow("COLUMN(INDEX(A1:C2,0,3))", 3)]
+        [DataRow("SUM(INDEX(A1:A3,E3:E5))", 7)]
+        [DataRow("SUM(INDEX(A1:C3,E3:E5,1))", 7)]
+        [DataRow("SUM(INDEX({1,2;3,4},{1;2}))", 4)]
+        [DataRow("SUM(IFERROR(INDEX(SORT(A1:C3),{1;2}),0))", 5)]
+        [DataRow("INDEX(A1:C3*1,2,3)", 6)]
+        [DataRow("INDEX(A2:C3*1,2,2)", 7)]
+        [DataRow("INDEX(A1:A3*B1:B3,2)", 20)]
+        [DataRow("INDEX(ABS(A1:C3),2,3)", 6)]
+        [DataRow("INDEX(A1:A3*1,2)", 4)]
+        [DataRow("INDEX(IF(A1:A3>1,A1:A3),2)", 4)]
+        [DataRow("SUM(INDEX(A2:C3*1,2,0))", 21)]
+        [DataRow("SUM(INDEX(A2:C3*1,0,2))", 12)]
         public void ShouldReturnCellRowColumnOrRange(string formula, double expected)
         {
             var result = CalculateIndex(formula);
@@ -295,6 +308,8 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         [DataRow("INDEX(A1:C1,-1)", eErrorType.Value)]
         [DataRow("INDEX(42,-1,1)", eErrorType.Value)]
         [DataRow("INDEX(A1:C2,1,1,0)", eErrorType.Value)]
+        [DataRow("INDEX(A1:C2,1,1,)", eErrorType.Value)]
+        [DataRow("INDEX(A1:C2,1,1,G1)", eErrorType.Value)]
         [DataRow("INDEX(A1:C2,1/0,1)", eErrorType.Div0)]
         [DataRow("INDEX(A1:C2,1,1,1/0)", eErrorType.Div0)]
         public void ShouldReturnErrorIfPositionIsInvalid(string formula, eErrorType expected)
@@ -307,6 +322,14 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         {
             Assert.AreEqual(3, CalculateIndex("INDEX({1,2;3,4},2)"));
             Assert.AreEqual(4, _worksheet.Cells["I10"].Value);
+        }
+
+        [TestMethod]
+        public void ShouldReturnFirstCellForEachRowNoInArray()
+        {
+            Assert.AreEqual(5, CalculateIndex("INDEX(A1:A3,E3:E5)"));
+            Assert.AreEqual(1, _worksheet.Cells["H11"].Value);
+            Assert.AreEqual(1, _worksheet.Cells["H12"].Value);
         }
     }
 }
