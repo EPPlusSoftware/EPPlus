@@ -96,10 +96,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                         if (ignoreHidden && cell.IsHiddenRow) continue;
                         if (convertDirectArguments)
                         {
-                            if (cell.Value == null) continue;
+                            var value = cell.Value;
+                            if (value is double d)
+                            {
+                                argList.Add(new ExcelDoubleCellValue(d, cell.Row, cell.Column));
+                                continue;
+                            }
+                            if (value == null) continue;
                             if (cell.IsExcelError)
                             {
-                                firstError = ExcelErrorValue.Parse(cell.Value.ToString());
+                                firstError = ExcelErrorValue.Parse(value.ToString());
                                 return;
                             }
                         }

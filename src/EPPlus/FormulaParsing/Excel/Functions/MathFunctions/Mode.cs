@@ -34,10 +34,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return FunctionParameterInformation.IgnoreErrorInPreExecute;
         }));
         public override int ArgumentMinLength => 1;
-        internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             if (arguments.Count() > 255) return CompileResult.GetErrorResult(eErrorType.Value);
+            if (arguments.Any(x => x.IsOmitted)) return CompileResult.GetErrorResult(eErrorType.Value);
             var numbers = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var counts = new Dictionary<double, int>();

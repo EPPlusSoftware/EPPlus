@@ -91,7 +91,6 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("PRODUCT(2,\"3\")", 6)]
         [DataRow("SUMSQ(1,\"2\")", 5)]
         [DataRow("KURT(3,{4,5},\"2\",3,4,5,6,4,7)", -0.15179963720841627)]
-        [DataRow("MODE(\"1\",1,2)", 1)]
         [DataRow("MAXA(1,\"2\")", 2)]
         [DataRow("MINA(2,\"1\")", 1)]
         [DataRow("COUNT(1,\"test\")", 1)]
@@ -139,16 +138,50 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("MIN(5,INDIRECT(\"B1\"))", 5)]
         [DataRow("MIN(5,IF(TRUE,B1))", 5)]
         [DataRow("MIN(5,CHOOSE(1,B1))", 5)]
+        [DataRow("MEDIAN(2,CHOOSE(1,E1))", 2)]
+        [DataRow("SUM(2,CHOOSE(1,E1))", 2)]
+        [DataRow("PRODUCT(2,CHOOSE(1,E2))", 2)]
+        [DataRow("PRODUCT(2,IFS(TRUE,E2))", 2)]
+        [DataRow("SUM(IFS(TRUE,A1:A4))", 6)]
+        [DataRow("PRODUCT(2,SWITCH(1,1,E2))", 2)]
+        [DataRow("SUM(MAP(E1:E2,LAMBDA(x,PRODUCT(x,2))))", 4)]
+        [DataRow("SUM(MAP(E1:E2,LAMBDA(x,MEDIAN(x,2))))", 4)]
+        [DataRow("SUM(MAP(E1:E2,LAMBDA(x,SUM(x,2))))", 4)]
+        [DataRow("SUM(BYROW(E1:E2,LAMBDA(x,PRODUCT(x,2))))", 4)]
+        [DataRow("SUM(BYCOL(E2:F2,LAMBDA(x,PRODUCT(x,2))))", 4)]
+        [DataRow("REDUCE(3,E1:E2,LAMBDA(a,b,PRODUCT(a,b)))", 3)]
+        [DataRow("REDUCE(3,E1:E2,_xleta.PRODUCT)", 3)]
+        [DataRow("REDUCE(3,E2,LAMBDA(a,b,PRODUCT(a,b)))", 3)]
+        [DataRow("SUM(SCAN(3,E1:E2,LAMBDA(a,b,PRODUCT(a,b))))", 6)]
+        [DataRow("SUM(SCAN(3,E1:E2,_xleta.PRODUCT))", 6)]
+        [DataRow("LambdaName(E2)", 2)]
+        [DataRow("LAMBDA(x,PRODUCT(x,2))(E2)", 2)]
         [DataRow("MIN(5,XLOOKUP(2,A1:A2,B1:B2))", 5)]
         [DataRow("MIN(5,TextName)", 5)]
         [DataRow("MIN(5,BlankName)", 5)]
         [DataRow("LET(x,B1,MIN(5,x))", 5)]
         public void ReferencesReturnedByFunctionsShouldNotBeHandledAsDirectArguments(string formula, double expected)
         {
+            _sheet.Cells["E1"].Value = true;
+            _sheet.Cells["E2"].Value = "abc";
+            _sheet.Cells["F2"].Value = "abc";
+            _package.Workbook.Names.AddFormula("LambdaName", "LAMBDA(x,PRODUCT(x,2))");
             AssertNumber(expected, formula);
         }
 
         [TestMethod]
+        [DataRow("MODE(1,2,2,TRUE)", 2)]
+        [DataRow("MODE(1,1,\"a\")", 1)]
+        [DataRow("MODE.SNGL(1,2,2,TRUE)", 2)]
+        [DataRow("MODE.MULT(1,1,\"a\")", 1)]
+        public void ModeShouldIgnoreLogicalValuesAndText(string formula, double expected)
+        {
+            AssertNumber(expected, formula);
+        }
+
+        [TestMethod]
+        [DataRow("PRODUCT(2,IFERROR(E2,1))", eErrorType.Value)]
+        [DataRow("MODE(1,1,)", eErrorType.Value)]
         [DataRow("PRODUCT(2,\"a\")", eErrorType.Value)]
         [DataRow("SUMSQ(1,\"test\")", eErrorType.Value)]
         [DataRow("MEDIAN(1,2,\"a\")", eErrorType.Value)]
@@ -166,6 +199,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("AVERAGE(A2,A3)", eErrorType.Div0)]
         public void ShouldReturnError(string formula, eErrorType expected)
         {
+            _sheet.Cells["E2"].Value = "abc";
             Assert.AreEqual(ExcelErrorValue.Create(expected), Calculate(formula), formula);
         }
     }

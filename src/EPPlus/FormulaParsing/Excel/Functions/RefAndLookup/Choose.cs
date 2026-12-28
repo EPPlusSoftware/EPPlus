@@ -66,7 +66,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                 {
                     return CreateAddressResult(ri, DataType.ExcelRange);
                 }
-                return CompileResultFactory.Create(choosedValue);
+                return CompileResultFactory.Create(choosedValue, arguments[index].Address);
             }
         }
         public override bool ReturnsReference => true;

@@ -1723,7 +1723,7 @@ namespace OfficeOpenXml.FormulaParsing
                 if(args.Any())
                 {
                     var cr = args.First().Compile();
-                    lc.SetVariableValue(0, cr.Result, cr.DataType, context);
+                    lc.SetVariableValue(0, cr.Result, cr.DataType, context, cr.Address);
                 }
                 c2 = lc.Execute(context);
                 if(c2.ResultType == CompileResultType.DynamicArray_AlwaysSetCellAsDynamic)

@@ -59,7 +59,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         }));
         public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 1;
-        internal override bool ConvertDirectArguments => true;
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -67,6 +66,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
+            if (arguments.Any(x => x.IsOmitted)) return CompileResult.GetErrorResult(eErrorType.Value);
             var numbers = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var countNumbers = new Dictionary<double, ModeValue>();

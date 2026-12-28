@@ -62,7 +62,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
             }
             else
             {
-                return CompileResultFactory.Create(arg.Value);
+                return CompileResultFactory.Create(arg.Value, arg.Address);
             }
         }
 
