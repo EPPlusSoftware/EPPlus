@@ -168,6 +168,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         public void InvalidA1ArgumentShouldReturnValueError()
         {
             AssertError(eErrorType.Value, "INDIRECT(\"R1C1\",\"no\")");
+            AssertError(eErrorType.Value, "INDIRECT(\"R1C1\",{FALSE})");
         }
 
         [TestMethod]
