@@ -110,9 +110,56 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("MMULT(\"5\",1)")]
         [DataRow("MDETERM(TRUE)")]
         [DataRow("MINVERSE(\"5\")")]
+        [DataRow("MMULT(D1,2)")]
+        [DataRow("MMULT(D1:D1,2)")]
+        [DataRow("MMULT(E1,2)")]
         public void MatrixFunctionsShouldNotConvertLogicalValuesAndText(string formula)
         {
+            _sheet.Cells["D1"].Value = true;
+            _sheet.Cells["E1"].Value = "5";
             AssertError(eErrorType.Value, formula);
+        }
+
+        [TestMethod]
+        [DataRow("LOOKUP(5,A1:A3,E1)", 1)]
+        [DataRow("LOOKUP(6,A1:A3,E1)", 2)]
+        [DataRow("LOOKUP(7,A1:A3,E1)", 3)]
+        [DataRow("LOOKUP(6,A1:A3,B1:B3)", 20)]
+        [DataRow("LOOKUP(10,A1:B1,E1)", 2)]
+        public void LookupShouldExtendSingleResultCellToTheRight(string formula, double expected)
+        {
+            _sheet.Cells["E1"].Value = 1;
+            _sheet.Cells["F1"].Value = 2;
+            _sheet.Cells["G1"].Value = 3;
+            _sheet.Cells["E2"].Value = 100;
+            AssertNumber(expected, formula);
+        }
+
+        [TestMethod]
+        [DataRow("LOOKUP(7,A1:A3,E1)", 300)]
+        [DataRow("SUM(LOOKUP({6,7},A1:A3,E1))", 500)]
+        [DataRow("LOOKUP(7,A1:A3,E1:E3)", 30)]
+        [DataRow("LOOKUP(5,A1:A3,E1)", 10)]
+        public void LookupShouldCalculateTheResultCellFirst(string formula, double expected)
+        {
+            _sheet.Cells["D1"].Formula = formula;
+            _sheet.Cells["E1:E3"].Formula = "ROW()*10";
+            _sheet.Cells["F1"].Formula = "2*100";
+            _sheet.Cells["G1"].Formula = "3*100";
+            _sheet.Cells["H1"].Formula = "D1";
+            _sheet.Cells["D1"].Calculate();
+            Assert.AreEqual(expected, _sheet.Cells["D1"].Value, formula);
+        }
+
+        [TestMethod]
+        [DataRow("XNPV(0.1,A1,\"x\")", eErrorType.Value)]
+        [DataRow("XNPV(0.1,A1:A1,C1:C1)", eErrorType.Value)]
+        [DataRow("XNPV(0.1,A1,-B1)", eErrorType.Num)]
+        [DataRow("XNPV(0.1,A1,3000000)", eErrorType.Num)]
+        public void XnpvShouldReturnErrorForInvalidDates(string formula, eErrorType expected)
+        {
+            _sheet.Cells["C1"].Value = "text";
+            AssertError(expected, formula);
         }
 
         [TestMethod]
@@ -188,7 +235,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         }
 
         [TestMethod]
-        [DataRow("SORTBY(A1:B3,B1)")]
+        [DataRow("SORTBY(A1:C3,B1)")]
         [DataRow("SORTBY(A1:A3,B1:B2)")]
         [DataRow("SORTBY(A1:A3,B1:B3,1,A1:A2)")]
         [DataRow("SORTBY(A1:A3,A1:B3)")]

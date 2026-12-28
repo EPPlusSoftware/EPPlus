@@ -17,6 +17,7 @@ using System.Text;
 using OfficeOpenXml.FormulaParsing;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
+using OfficeOpenXml.Utils.TypeConversion;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
 {
@@ -26,6 +27,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
        Description = "Calculates the net present value for a schedule of cash flows occurring at a series of supplied dates")]
     internal class Xnpv : ExcelFunction
     {
+        private const double MaxDateNumber = 2958466;   //9999-12-31 is 2958465
         public override int ArgumentMinLength => 3;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -35,8 +37,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             var arg2 = new List<FunctionArgument> { arguments.ElementAt(1) };
             var values = ArgsToDoubleEnumerable(arg2, context, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            var dates = GetDates(arguments.ElementAt(2), ArgToArray(arguments, 2));
-            if (values.Count != dates.Count())
+            var dates = GetDates(ArgToArray(arguments, 2), out eErrorType? dateError);
+            if (dateError.HasValue) return CompileResult.GetErrorResult(dateError.Value);
+            if (values.Count != dates.Count)
                 return CreateResult(eErrorType.Num);
             var firstDate = dates.First();
             var result = 0d;
@@ -50,26 +53,40 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             return CreateResult(result, DataType.Decimal);
         }
 
-        private static IEnumerable<DateTime> GetDates(FunctionArgument arg, IRangeInfo range)
+        private static List<DateTime> GetDates(IRangeInfo range, out eErrorType? error)
         {
+            error = null;
             var dates = new List<DateTime>();
-            if(arg.Value is IEnumerable<FunctionArgument>)
+            if (range == null) return dates;
+            foreach (var c in range)
             {
-                var args = ((IEnumerable<FunctionArgument>)arg.Value).Select(x => (int)x.Value);
-                foreach(var num in args)
+                if (!TryGetDateNumber(c.Value, out double number))
                 {
-                    dates.Add(DateTime.FromOADate(num));
+                    error = eErrorType.Value;
+                    return dates;
                 }
-            }
-            else if (range != null)
-            {
-                foreach (var c in range)
+                if (number < 0 || number >= MaxDateNumber)
                 {
-                    var num = Convert.ToInt32(c.ValueDouble);
-                    dates.Add(DateTime.FromOADate(num));
+                    error = eErrorType.Num;
+                    return dates;
                 }
+                dates.Add(DateTime.FromOADate(Convert.ToInt32(number)));
             }
             return dates;
+        }
+
+        private static bool TryGetDateNumber(object value, out double number)
+        {
+            number = 0d;
+            if (value is string s)
+            {
+                if (ConvertUtil.TryParseNumericString(s, out number)) return true;
+                if (!ConvertUtil.TryParseDateString(s, out DateTime date)) return false;
+                number = date.ToOADate();
+                return true;
+            }
+            number = ConvertUtil.GetValueDouble(value);
+            return true;
         }
     }
 }

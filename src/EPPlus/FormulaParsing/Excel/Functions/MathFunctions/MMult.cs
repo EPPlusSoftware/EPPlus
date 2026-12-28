@@ -58,7 +58,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         var e1 = m1.GetValue(x1, y1);
                         var e2 = m2.GetValue(x2, y2);
 
-                        if( !IsNumeric(e1) || !IsNumeric(e2))
+                        if (!IsNumericNotBool(e1) || !IsNumericNotBool(e2))
                         {
                             return CreateResult(ExcelErrorValue.Create(eErrorType.Value), DataType.ExcelError);
                         }

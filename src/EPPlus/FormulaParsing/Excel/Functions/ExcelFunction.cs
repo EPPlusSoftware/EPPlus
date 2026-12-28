@@ -470,9 +470,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
 
         internal static IRangeInfo ArgToMatrix(IList<FunctionArgument> arguments, int index)
         {
-            var arg = arguments[index];
-            //Excel doesn't convert logical values and text supplied directly to the function.
-            if (arg.Address == null && (arg.Value is bool || arg.Value is string)) return null;
+            var value = arguments[index].Value;
+            //Excel doesn't convert logical values and text to numbers in matrices.
+            if (value is bool || value is string) return null;
             return ArgToArray(arguments, index);
         }
 
