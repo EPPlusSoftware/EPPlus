@@ -33,6 +33,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             _searchMode = searchMode;
             _matchMode = matchMode;
             _comparer = new LookupComparer(matchMode);
+            _isNearestMatch = matchMode == LookupMatchMode.ExactMatchReturnNextSmaller || matchMode == LookupMatchMode.ExactMatchReturnNextLarger;
+            _lookupValueType = LookupBinarySearch.GetValueType(lookupValue);
             _direction = LookupRangeDirection.Undefined;
         }
 
@@ -49,6 +51,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             _matchMode = matchMode;
             _direction = direction;
             _comparer = new LookupComparer(matchMode);
+            _isNearestMatch = matchMode == LookupMatchMode.ExactMatchReturnNextSmaller || matchMode == LookupMatchMode.ExactMatchReturnNextLarger;
+            _lookupValueType = LookupBinarySearch.GetValueType(lookupValue);
         }
 
         private readonly object _lookupValue;
@@ -57,6 +61,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
         private readonly LookupMatchMode _matchMode;
         private readonly LookupRangeDirection _direction;
         private readonly IComparer<object> _comparer;
+        private readonly bool _isNearestMatch;
+        private readonly LookupValueType _lookupValueType;
 
         private LookupRangeDirection GetLookupDirection()
         {
@@ -97,6 +103,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             int closestAboveIx = -1;
             object closestBelow = null;
             object closestAbove = null;
+            var closestBelowType = LookupValueType.Blank;
+            var closestAboveType = LookupValueType.Blank;
             // ix is relative to the clamped start (startOffset). The value read and the
             // index returned are offset by startOffset so they stay relative to the
             // range's own FromRow/FromCol, while iteration is limited to the populated
@@ -109,29 +117,36 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
                 object value = direction == LookupRangeDirection.Vertical ?
                     _lookupRange.GetOffset(actualIx, 0) :
                     _lookupRange.GetOffset(0, actualIx);
-                if (value != null && _lookupValue != null && value is bool != _lookupValue is bool)
+                if (!_isNearestMatch && value != null && _lookupValue != null && value is bool != _lookupValue is bool)
                 {
                     ix += _searchMode == LookupSearchMode.StartingAtFirst ? 1 : -1;
                     continue;
                 }
-                var cr = _comparer.Compare(_lookupValue, value);
+                var valueType = _isNearestMatch ? LookupBinarySearch.GetValueType(value) : _lookupValueType;
+                var cr = Compare(_lookupValue, _lookupValueType, value, valueType);
                 if (cr == 0)
                 {
                     return actualIx;
                 }
+                else if (!_isNearestMatch)
+                {
+                    //Only equal values are matched.
+                }
                 else if (cr < 0)
                 {
-                    if (closestAbove == null || _comparer.Compare(closestAbove, value) > 0)
+                    if (closestAboveIx < 0 || Compare(closestAbove, closestAboveType, value, valueType) > 0)
                     {
                         closestAbove = value;
+                        closestAboveType = valueType;
                         closestAboveIx = actualIx;
                     }
                 }
                 else
                 {
-                    if (closestBelow == null || _comparer.Compare(closestBelow, value) < 0)
+                    if (closestBelowIx < 0 || Compare(closestBelow, closestBelowType, value, valueType) < 0)
                     {
                         closestBelow = value;
+                        closestBelowType = valueType;
                         closestBelowIx = actualIx;
                     }
                 }
@@ -146,7 +161,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             }
             if (_matchMode == LookupMatchMode.ExactMatchReturnNextLarger)
             {
-                return closestAboveIx;
+                return closestAboveType == LookupValueType.Blank && _lookupValue != null
+                    ? GetBlankPosition(direction, startOffset, maxItems, closestAboveIx)
+                    : closestAboveIx;
             }
             else if (_matchMode == LookupMatchMode.ExactMatchReturnNextSmaller)
             {
@@ -155,6 +172,24 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             return -1;
         }
 
+        private int Compare(object x, LookupValueType xType, object y, LookupValueType yType)
+        {
+            return xType == yType ? _comparer.Compare(x, y) : (int)xType - (int)yType;
+        }
+
+        //Blank cells are greater than all other values. Cells outside the dimension of the worksheet have not been read.
+        private int GetBlankPosition(LookupRangeDirection direction, int startOffset, int items, int blankInDimension)
+        {
+            var size = direction == LookupRangeDirection.Vertical ? _lookupRange.Size.NumberOfRows : _lookupRange.Size.NumberOfCols;
+            var end = startOffset + items;
+            if (_searchMode == LookupSearchMode.StartingAtFirst)
+            {
+                if (startOffset > 0) return 0;
+                return blankInDimension < 0 && end < size ? end : blankInDimension;
+            }
+            if (end < size) return size - 1;
+            return blankInDimension < 0 ? startOffset - 1 : blankInDimension;
+        }
 
         private int GetMaxItemsRow(IRangeInfo lookupRange, out int startOffset)
         {

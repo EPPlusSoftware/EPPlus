@@ -12,6 +12,8 @@
 *************************************************************************************************/
 
 using OfficeOpenXml.FormulaParsing.Ranges;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
+using OfficeOpenXml.Core.CellStore;
 using OfficeOpenXml.Utils.Compare;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
@@ -152,18 +154,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             return asc ? SearchAsc(lookupValue, lookupRange, comparer, direction) : SearchDesc(lookupValue, lookupRange, comparer);
         }
 
-        private enum LookupValueType
-        {
-            Blank,
-            Number,
-            Text,
-            Logical,
-            Error
-        }
-
         private const int MinSkippedCellsToCache = 64;
 
-        private static LookupValueType GetValueType(object value)
+        internal static LookupValueType GetValueType(object value)
         {
             if (value == null) return LookupValueType.Blank;
             if (value is bool) return LookupValueType.Logical;
@@ -189,38 +182,42 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             var low = 0;
             var match = -1;
 
-            // No cell after this position has the same type as the lookup value.
-            var lastOfType = high;
+            var lastValuePosition = high;
             if (!lookupRange.IsInMemoryRange && TryGetLastValueOffset(lookupRange, direction, out var lastValueOffset) && lastValueOffset < high)
             {
-                lastOfType = lastValueOffset;
+                lastValuePosition = lastValueOffset;
             }
             var cache = lookupRange is RangeInfo && lookupRange.Address.ExternalReferenceIx < 1 ? context.RangeCriteriaCache : null;
+            LookupTypePositions positions = null;
             var isCacheRead = false;
             var skippedCells = 0;
 
             while (low <= high)
             {
                 var mid = low + (high - low) / 2;
+                var end = Math.Min(high, lastValuePosition);
                 var position = mid;
                 object cellValue = null;
-                while (position <= high && position <= lastOfType)
+                while (position <= end)
                 {
                     cellValue = GetCellValue(lookupRange, position, direction);
                     if (GetValueType(cellValue) == type) break;
                     if (!isCacheRead && cache != null)
                     {
                         isCacheRead = true;
-                        lastOfType = Math.Min(lastOfType, cache.GetLastPosition(lookupRange.Address, (int)type) ?? lastOfType);
+                        positions = GetTypePositions(cache, (RangeInfo)lookupRange, type, direction, lastValuePosition, context);
                     }
-                    position++;
-                    skippedCells++;
+                    if (positions != null)
+                    {
+                        position = positions.GetNext(position + 1);
+                    }
+                    else
+                    {
+                        position++;
+                        skippedCells++;
+                    }
                 }
-                if (position > lastOfType && mid <= lastOfType)
-                {
-                    lastOfType = mid - 1;
-                }
-                if (position > high || position > lastOfType)
+                if (position > end)
                 {
                     high = mid - 1;
                     continue;
@@ -229,7 +226,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
                 var result = ComparerUtil.CompareObjects(lookupValue, cellValue);
                 if (result == 0)
                 {
-                    match = GetOutermostEqual(lookupValue, lookupRange, position, ascending ? 1 : -1, ascending ? high : 0, type, direction);
+                    match = ascending
+                        ? GetLastEqual(lookupValue, lookupRange, position, high, type, direction)
+                        : GetFirstEqual(lookupValue, lookupRange, position, type, direction);
                     break;
                 }
                 if (result > 0 == ascending)
@@ -245,20 +244,72 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
 
             if (cache != null && skippedCells >= MinSkippedCellsToCache)
             {
-                cache.SetLastPosition(lookupRange.Address, (int)type, lastOfType);
+                cache.AddSkippedCells(lookupRange.Address, type, direction, skippedCells);
             }
             return match;
         }
 
-        private static int GetOutermostEqual(object lookupValue, IRangeInfo lookupRange, int position, int step, int end, LookupValueType type, LookupRangeDirection direction)
+        /// <summary>
+        /// Returns the positions of the cells of the supplied type, or null if they are not available. The positions are
+        /// not collected until lookups in the range have skipped as many cells as it contains.
+        /// </summary>
+        private static LookupTypePositions GetTypePositions(RangeCriteriaCache cache, RangeInfo range, LookupValueType type, LookupRangeDirection direction, int lastPosition, ParsingContext context)
         {
-            while (position != end)
+            var positions = cache.GetTypePositions(range.Address, type, direction);
+            if (positions == null || positions.HasPositions) return positions;
+            if (positions.SkippedCells <= lastPosition || !HasFinalValues(range, direction, context)) return null;
+
+            positions.Initialize();
+            for (var position = 0; position <= lastPosition; position++)
             {
-                var next = GetCellValue(lookupRange, position + step, direction);
+                if (GetValueType(GetCellValue(range, position, direction)) == type) positions.Add(position);
+            }
+            return positions;
+        }
+
+        /// <summary>
+        /// Returns false if the searched row or column contains formulas whose values can still change during the calculation.
+        /// </summary>
+        private static bool HasFinalValues(RangeInfo range, LookupRangeDirection direction, ParsingContext context)
+        {
+            var ws = range._ws;
+            var address = range.Address;
+            var toRow = direction == LookupRangeDirection.Vertical ? address.ToRow : address.FromRow;
+            var toCol = direction == LookupRangeDirection.Vertical ? address.FromCol : address.ToCol;
+            var chain = context.DependencyChain;
+            var formulas = new CellStoreEnumerator<object>(ws._formulas, address.FromRow, address.FromCol, toRow, toCol);
+            while (formulas.Next())
+            {
+                if (formulas.Value == null) continue;
+                if (chain == null || context.CalcOption == null || context.CalcOption.AllowCircularReferences || chain._recalculateDirtyCellsPosition >= 0) return false;
+                if (!chain.processedCells.Contains(ExcelCellBase.GetCellId(ws.IndexInList, formulas.Row, formulas.Column))) return false;
+            }
+            return true;
+        }
+
+        private static int GetLastEqual(object lookupValue, IRangeInfo lookupRange, int position, int end, LookupValueType type, LookupRangeDirection direction)
+        {
+            while (position < end)
+            {
+                var next = GetCellValue(lookupRange, position + 1, direction);
                 if (GetValueType(next) != type || ComparerUtil.CompareObjects(lookupValue, next) != 0) break;
-                position += step;
+                position++;
             }
             return position;
+        }
+
+        //Unlike the ascending search, Excel continues past cells of other types here.
+        private static int GetFirstEqual(object lookupValue, IRangeInfo lookupRange, int position, LookupValueType type, LookupRangeDirection direction)
+        {
+            var first = position;
+            while (--position >= 0)
+            {
+                var previous = GetCellValue(lookupRange, position, direction);
+                if (GetValueType(previous) != type) continue;
+                if (ComparerUtil.CompareObjects(lookupValue, previous) != 0) break;
+                first = position;
+            }
+            return first;
         }
 
         private static object GetCellValue(IRangeInfo lookupRange, int offset, LookupRangeDirection direction)

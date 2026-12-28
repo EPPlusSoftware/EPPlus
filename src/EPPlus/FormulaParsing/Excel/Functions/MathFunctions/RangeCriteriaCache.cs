@@ -11,6 +11,7 @@
   02/09/2026         EPPlus Software AB       RangeCriteria performance optimization
  *************************************************************************************************/
 using System.Collections.Generic;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils;
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
@@ -31,7 +32,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         private Dictionary<int, List<object>> _flattenedRanges;
         private Dictionary<int, List<int>> _matchIndexes;
         private HashSet<int> _rangesWithFormulas;
-        private Dictionary<string, int> _lastPositions;
+        private Dictionary<string, LookupTypePositions> _typePositions;
 
         private Queue<int> _flattenedRangesOrder;
         private Queue<int> _matchIndexesOrder;
@@ -210,38 +211,36 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         /// <summary>
-        /// Gets the position in the range after which there are no values of the supplied type, or null if not cached.
-        /// Used by the approximate match in the lookup functions.
+        /// Gets the positions of the cells of the supplied type in a lookup range, or null if not cached.
         /// </summary>
-        public int? GetLastPosition(FormulaRangeAddress address, int valueType)
+        public LookupTypePositions GetTypePositions(FormulaRangeAddress address, LookupValueType valueType, LookupRangeDirection direction)
         {
-            if (_lastPositions == null) return null;
-            return _lastPositions.TryGetValue(CreateLastPositionKey(address, valueType), out var position) ? position : (int?)null;
+            if (_typePositions == null) return null;
+            return _typePositions.TryGetValue(CreateTypePositionsKey(address, valueType, direction), out var positions) ? positions : null;
         }
 
         /// <summary>
-        /// Stores the position in the range after which there are no values of the supplied type.
-        /// Ranges with formulas are not cached, since their values might change during the calculation.
+        /// Registers the number of cells a lookup skipped because they were of another type than the lookup value.
         /// </summary>
-        public void SetLastPosition(FormulaRangeAddress address, int valueType, int position)
+        public void AddSkippedCells(FormulaRangeAddress address, LookupValueType valueType, LookupRangeDirection direction, int cells)
         {
             var maxCapacity = _settings?.MaxMatchIndexes ?? DEFAULT_MAX_MATCH_INDEXES;
-            if (maxCapacity <= 0 || address.HasFormulas(_package)) return;
+            if (maxCapacity <= 0) return;
 
-            if (_lastPositions == null)
+            if (_typePositions == null) _typePositions = new Dictionary<string, LookupTypePositions>();
+            var key = CreateTypePositionsKey(address, valueType, direction);
+            if (!_typePositions.TryGetValue(key, out var positions))
             {
-                _lastPositions = new Dictionary<string, int>();
+                if (_typePositions.Count >= maxCapacity) _typePositions.Clear();
+                positions = new LookupTypePositions();
+                _typePositions[key] = positions;
             }
-            else if (_lastPositions.Count >= maxCapacity)
-            {
-                _lastPositions.Clear();
-            }
-            _lastPositions[CreateLastPositionKey(address, valueType)] = position;
+            positions.SkippedCells += cells;
         }
 
-        private string CreateLastPositionKey(FormulaRangeAddress address, int valueType)
+        private string CreateTypePositionsKey(FormulaRangeAddress address, LookupValueType valueType, LookupRangeDirection direction)
         {
-            return CreateRangeKey(address) + "|" + valueType;
+            return CreateRangeKey(address) + "|" + (int)valueType + "|" + (int)direction;
         }
 
         /// <summary>
@@ -252,7 +251,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             _flattenedRanges?.Clear();
             _matchIndexes?.Clear();
             _rangesWithFormulas?.Clear();
-            _lastPositions?.Clear();
+            _typePositions?.Clear();
             _flattenedRangesOrder?.Clear();
             _matchIndexesOrder?.Clear();
             _keyToId?.Clear();
