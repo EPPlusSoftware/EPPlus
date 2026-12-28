@@ -138,6 +138,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("MIN(5,INDIRECT(\"B1\"))", 5)]
         [DataRow("MIN(5,IF(TRUE,B1))", 5)]
         [DataRow("MIN(5,CHOOSE(1,B1))", 5)]
+        [DataRow("MAX(0,CHOOSE(1,E1))", 0)]
         [DataRow("MEDIAN(2,CHOOSE(1,E1))", 2)]
         [DataRow("SUM(2,CHOOSE(1,E1))", 2)]
         [DataRow("PRODUCT(2,CHOOSE(1,E2))", 2)]
