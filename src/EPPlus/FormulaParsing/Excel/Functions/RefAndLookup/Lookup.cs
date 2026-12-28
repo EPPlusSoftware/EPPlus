@@ -29,7 +29,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             if (addresses == null) addresses = new Queue<FormulaRangeAddress>();
             var resultAddress = args[index].Address;
             addresses.Enqueue(resultAddress);
-            if (!resultAddress.IsSingleCell) return;
+            if (!(args[1].Result is IRangeInfo lookupRange)) return;
+            var nResults = Math.Max(resultAddress.ToRow - resultAddress.FromRow, resultAddress.ToCol - resultAddress.FromCol) + 1;
+            if (nResults >= Math.Max(lookupRange.Size.NumberOfRows, lookupRange.Size.NumberOfCols)) return;
 
             var arguments = args.Select(x => new FunctionArgument(x)).ToList();
             var searchedValues = args[0].Result is IRangeInfo range ? range.Select(x => new FunctionArgument(x.Value)).ToList() : new List<FunctionArgument> { arguments[0] };
@@ -70,15 +72,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             var nReturnRows = returnVector.Size.NumberOfRows;
             var nReturnCols = returnVector.Size.NumberOfCols;
             //Excel extends a single result cell to the right, also when the lookup range is vertical.
-            var extendRight = nReturnRows == 1 && nReturnCols == 1 && !returnVector.IsInMemoryRange;
-            if (extendRight && index > 0)
+            var isVertical = nReturnRows >= nReturnCols && nReturnRows > 1;
+            if (separateReturnVector && index >= Math.Max(nReturnRows, nReturnCols))
             {
+                if (returnVector.IsInMemoryRange) return CompileResult.GetErrorResult(eErrorType.NA);
                 var address = returnVector.Address;
-                var col = address.FromCol + index;
-                if (col > ExcelPackage.MaxColumns) return CompileResult.GetErrorResult(eErrorType.Ref);
-                extendedAddress = new FormulaRangeAddress(context, address.WorksheetIx, address.FromRow, col, address.FromRow, col) { ExternalReferenceIx = address.ExternalReferenceIx };
+                var row = address.FromRow + (isVertical ? index : 0);
+                var col = address.FromCol + (isVertical ? 0 : index);
+                if (row <= ExcelPackage.MaxRows && col <= ExcelPackage.MaxColumns)
+                {
+                    extendedAddress = new FormulaRangeAddress(context, address.WorksheetIx, row, col, row, col) { ExternalReferenceIx = address.ExternalReferenceIx };
+                }
             }
-            if(nReturnRows >= nReturnCols && !extendRight)
+            if (isVertical)
             {
                 if(separateReturnVector && nReturnCols > 1)
                 {

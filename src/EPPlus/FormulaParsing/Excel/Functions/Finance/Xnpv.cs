@@ -37,10 +37,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             var arg2 = new List<FunctionArgument> { arguments.ElementAt(1) };
             var values = ArgsToDoubleEnumerable(arg2, context, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            var dates = GetDates(ArgToArray(arguments, 2), out eErrorType? dateError);
-            if (dateError.HasValue) return CompileResult.GetErrorResult(dateError.Value);
-            if (values.Count != dates.Count)
+            var dateRange = ArgToArray(arguments, 2);
+            if (dateRange != null && !TryGetDateNumber(dateRange.GetOffset(0, 0), out _)) return CompileResult.GetErrorResult(eErrorType.Value);
+            var dates = GetDates(dateRange, out eErrorType? dateError);
+            if (values.Count != dates.Count || ArgToArray(arguments, 1)?.GetNCells() != dateRange?.GetNCells())
                 return CreateResult(eErrorType.Num);
+            if (dateError.HasValue) return CompileResult.GetErrorResult(dateError.Value);
             var firstDate = dates.First();
             var result = 0d;
             for(var i = 0; i < values.Count; i++)
@@ -62,13 +64,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             {
                 if (!TryGetDateNumber(c.Value, out double number))
                 {
-                    error = eErrorType.Value;
-                    return dates;
+                    error = error ?? eErrorType.Value;
                 }
-                if (number < 0 || number >= MaxDateNumber)
+                else if (number < 0 || number >= MaxDateNumber)
                 {
-                    error = eErrorType.Num;
-                    return dates;
+                    error = error ?? eErrorType.Num;
+                    number = 0;
                 }
                 dates.Add(DateTime.FromOADate(Convert.ToInt32(number)));
             }
@@ -78,6 +79,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
         private static bool TryGetDateNumber(object value, out double number)
         {
             number = 0d;
+            if (value is bool) return false;
             if (value is string s)
             {
                 if (ConvertUtil.TryParseNumericString(s, out number)) return true;

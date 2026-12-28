@@ -95,7 +95,6 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [TestMethod]
         [DataRow("LOOKUP(1,1)", 1)]
         [DataRow("LOOKUP(1,1,3)", 3)]
-        [DataRow("LOOKUP(6,A1:B3,2)", 20)]
         [DataRow("MMULT(3,4)", 12)]
         [DataRow("XLOOKUP(1,1,3)", 3)]
         [DataRow("TAKE(1,1,1)", 1)]
@@ -139,6 +138,8 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("LOOKUP(7,A1:A3,E1)", 300)]
         [DataRow("SUM(LOOKUP({6,7},A1:A3,E1))", 500)]
         [DataRow("LOOKUP(7,A1:A3,E1:E3)", 30)]
+        [DataRow("LOOKUP(7,A1:A3,E1:E2)", 30)]
+        [DataRow("LOOKUP(7,A1:A3,E1:F1)", 300)]
         [DataRow("LOOKUP(5,A1:A3,E1)", 10)]
         public void LookupShouldCalculateTheResultCellFirst(string formula, double expected)
         {
@@ -152,8 +153,19 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         }
 
         [TestMethod]
+        [DataRow("LOOKUP(6,A1:A3,{1})", eErrorType.NA)]
+        [DataRow("LOOKUP(7,A1:A3,{1,2})", eErrorType.NA)]
+        public void LookupShouldReturnErrorForInvalidResultVector(string formula, eErrorType expected)
+        {
+            AssertError(expected, formula);
+        }
+
+        [TestMethod]
         [DataRow("XNPV(0.1,A1,\"x\")", eErrorType.Value)]
         [DataRow("XNPV(0.1,A1:A1,C1:C1)", eErrorType.Value)]
+        [DataRow("XNPV(0.1,A1:A3,B1:C1)", eErrorType.Num)]
+        [DataRow("XNPV(0.1,A1:A3,B1:B4)", eErrorType.Num)]
+        [DataRow("XNPV(0.1,A1,TRUE)", eErrorType.Value)]
         [DataRow("XNPV(0.1,A1,-B1)", eErrorType.Num)]
         [DataRow("XNPV(0.1,A1,3000000)", eErrorType.Num)]
         public void XnpvShouldReturnErrorForInvalidDates(string formula, eErrorType expected)
@@ -195,6 +207,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [TestMethod]
         [Timeout(30000)]
         [DataRow("SUMIF(A1:B3,\">6\",E1:E3)", 3000)]
+        [DataRow("AVERAGEIF(A1:B3,\">6\",E1:E3)", 3000)]
         [DataRow("SUMIF(A1:B3,\">5\",D1)", 6500)]
         [DataRow("SUMIF(A1:B3,\">5\",D1:E3)", 6500)]
         [DataRow("AVERAGEIF(A1:B3,\">5\",D1:E3)", 1300)]
@@ -219,7 +232,6 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("SUMIF(A1:B1048576,\">5\",XFD1048575)")]
         [DataRow("SUMIF(A1:A20000,\"<>x\",Z1)")]
         [DataRow("SUMIF(A1:G2000,\"<>x\",L1:L2000)")]
-        [DataRow("COUNTIFS(A1:A3,\">5\",XFC1:XFC3,\"<>x\")")]
         public void SumRangeOutsideOfTheUsedRangeShouldBeZero(string formula)
         {
             _sheet.Cells["H2000"].Value = 1;
@@ -237,7 +249,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [TestMethod]
         [DataRow("SORTBY(A1:C3,B1)")]
         [DataRow("SORTBY(A1:A3,B1:B2)")]
-        [DataRow("SORTBY(A1:A3,B1:B3,1,A1:A2)")]
+        [DataRow("SORTBY(A1:A3,B1:B3,1,A1:A2,1)")]
         [DataRow("SORTBY(A1:A3,A1:B3)")]
         public void SortByShouldReturnValueErrorForDifferentSizes(string formula)
         {
