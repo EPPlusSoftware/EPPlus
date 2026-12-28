@@ -40,8 +40,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             IRangeInfo result;
             if (arguments.Count > 1)
             {
-                if (!TryGetIsA1Style(arguments[1].Value, out bool isA1Style)) return CompileResult.GetErrorResult(eErrorType.Value);
-                if (!isA1Style)
+                var isA1Style = ConvertUtil.GetValueBool(arguments[1].Value);
+                if (isA1Style == null) return CompileResult.GetErrorResult(eErrorType.Value);
+                if (!isA1Style.Value)
                 {
                     if (R1C1Translator.TryTranslateReference(address, context.CurrentCell.Row, context.CurrentCell.Column, out string a1Address))
                     {
@@ -85,23 +86,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                 return CompileResult.GetErrorResult(eErrorType.Ref);
             }
             return new DynamicArrayCompileResult(result, DataType.ExcelRange, result.Address, CompileResultType.DynamicArray_AlwaysSetCellAsDynamic);
-        }
-
-        private static bool TryGetIsA1Style(object value, out bool isA1Style)
-        {
-            isA1Style = false;
-            if (value == null) return true;
-            if (value is bool b)
-            {
-                isA1Style = b;
-                return true;
-            }
-            if (value is string s && bool.TryParse(s, out isA1Style)) return true;
-
-            var number = ConvertUtil.GetValueDouble(value, false, true);
-            if (double.IsNaN(number)) return false;
-            isA1Style = number != 0;
-            return true;
         }
 
         public override bool ReturnsReference => true;

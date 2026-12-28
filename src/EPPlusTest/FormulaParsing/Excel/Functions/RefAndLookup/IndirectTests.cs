@@ -50,6 +50,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         [DataRow("INDIRECT(\"R2C2\",FALSE)", 20)]
         [DataRow("INDIRECT(\"r2c2\",0)", 20)]
         [DataRow("INDIRECT(\"R2C2\",)", 20)]
+        [DataRow("INDIRECT(\"R2C2\",{FALSE})", 20)]
         [DataRow("SUM(INDIRECT(\"R3C2:R1C2\",FALSE))", 60)]
         [DataRow("INDIRECT(\"Sheet1!R2C2\",FALSE)", 20)]
         public void R1C1_AbsoluteReferences(string formula, double expected)
