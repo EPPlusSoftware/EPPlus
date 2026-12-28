@@ -70,7 +70,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                     }
                     else
                     {
-                        imr.SetValue(r, c, -d);
+                        imr.SetValue(r, c, 0d - d);
                     }
                 }
             }
