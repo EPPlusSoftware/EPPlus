@@ -37,12 +37,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             var arg2 = new List<FunctionArgument> { arguments.ElementAt(1) };
             var values = ArgsToDoubleEnumerable(arg2, context, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            var valueRange = ArgToArray(arguments, 1);
             var dateRange = ArgToArray(arguments, 2);
-            if (dateRange != null && !TryGetDateNumber(dateRange.GetOffset(0, 0), out _)) return CompileResult.GetErrorResult(eErrorType.Value);
-            var dates = GetDates(dateRange, out eErrorType? dateError);
-            if (values.Count != dates.Count || ArgToArray(arguments, 1)?.GetNCells() != dateRange?.GetNCells())
+            //Excel returns #VALUE! if the first value or date is invalid, otherwise #NUM!.
+            if (!HasNumericFirstCell(valueRange) || !HasNumericFirstCell(dateRange)) return CompileResult.GetErrorResult(eErrorType.Value);
+            if (valueRange?.GetNCells() != dateRange?.GetNCells() || !TryGetDates(dateRange, out List<DateTime> dates) || values.Count != dates.Count)
                 return CreateResult(eErrorType.Num);
-            if (dateError.HasValue) return CompileResult.GetErrorResult(dateError.Value);
             var firstDate = dates.First();
             var result = 0d;
             for(var i = 0; i < values.Count; i++)
@@ -55,28 +55,24 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             return CreateResult(result, DataType.Decimal);
         }
 
-        private static List<DateTime> GetDates(IRangeInfo range, out eErrorType? error)
+        private static bool HasNumericFirstCell(IRangeInfo range)
         {
-            error = null;
-            var dates = new List<DateTime>();
-            if (range == null) return dates;
-            foreach (var c in range)
-            {
-                if (!TryGetDateNumber(c.Value, out double number))
-                {
-                    error = error ?? eErrorType.Value;
-                }
-                else if (number < 0 || number >= MaxDateNumber)
-                {
-                    error = error ?? eErrorType.Num;
-                    number = 0;
-                }
-                dates.Add(DateTime.FromOADate(Convert.ToInt32(number)));
-            }
-            return dates;
+            return range == null || TryGetNumber(range.GetOffset(0, 0), out _);
         }
 
-        private static bool TryGetDateNumber(object value, out double number)
+        private static bool TryGetDates(IRangeInfo range, out List<DateTime> dates)
+        {
+            dates = new List<DateTime>();
+            if (range == null) return true;
+            foreach (var c in range)
+            {
+                if (!TryGetNumber(c.Value, out double number) || number < 0 || number >= MaxDateNumber) return false;
+                dates.Add(DateTime.FromOADate(Convert.ToInt32(number)));
+            }
+            return true;
+        }
+
+        private static bool TryGetNumber(object value, out double number)
         {
             number = 0d;
             if (value is bool) return false;

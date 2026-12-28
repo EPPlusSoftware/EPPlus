@@ -166,6 +166,8 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("XNPV(0.1,A1:A3,B1:C1)", eErrorType.Num)]
         [DataRow("XNPV(0.1,A1:A3,B1:B4)", eErrorType.Num)]
         [DataRow("XNPV(0.1,A1,TRUE)", eErrorType.Value)]
+        [DataRow("XNPV(0.1,C1,B1)", eErrorType.Value)]
+        [DataRow("XNPV(0.1,A1:B1,B1:C1)", eErrorType.Num)]
         [DataRow("XNPV(0.1,A1,-B1)", eErrorType.Num)]
         [DataRow("XNPV(0.1,A1,3000000)", eErrorType.Num)]
         public void XnpvShouldReturnErrorForInvalidDates(string formula, eErrorType expected)
