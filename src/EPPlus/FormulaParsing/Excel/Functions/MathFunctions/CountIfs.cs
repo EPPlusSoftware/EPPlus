@@ -88,7 +88,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 for (var ix = 1; ix < argRanges.Count && hashSet.Count > 0; ix++)
                 {
                     var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context, false);
-                    hashSet.IntersectWith(indexes);
+                    hashSet.IntersectWith(AlignIndexes(indexes, argRanges[ix].Range, argRanges[0].Range));
                 }
                 return (double)hashSet.Count;
             }

@@ -88,6 +88,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             {
                 _flattenedRanges = new Dictionary<int, List<object>>();
                 _flattenedRangesOrder = new Queue<int>();
+            }
+            if (_keyToId == null)
+            {
                 _keyToId = new Dictionary<string, int>();
             }
 
@@ -97,19 +100,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             {
                 id = _nextId++;
                 _keyToId[key] = id;
-
-                // Evict entries until we're under the limit
-                // This handles both: cache full + capacity reduced scenarios
-                while (_flattenedRanges.Count >= maxCapacity)
-                {
-                    var oldestId = _flattenedRangesOrder.Dequeue();
-                    _flattenedRanges.Remove(oldestId);
-                }
-
-                _flattenedRangesOrder.Enqueue(id);
             }
-
-            _flattenedRanges[id] = flattenedRange;
+            Add(_flattenedRanges, _flattenedRangesOrder, id, flattenedRange, maxCapacity);
         }
 
         /// <summary>
@@ -192,20 +184,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             {
                 id = _nextId++;
                 _keyToId[key] = id;
-
-                // Evict entries until we're under the limit
-                // This handles both: cache full + capacity reduced scenarios
-                while (_matchIndexes.Count >= maxCapacity)
-                {
-                    var oldestId = _matchIndexesOrder.Dequeue();
-                    _matchIndexes.Remove(oldestId);
-                    // Note: we keep the key in _keyToId to avoid ID reuse within same calculation
-                }
-
-                _matchIndexesOrder.Enqueue(id);
             }
-
-            _matchIndexes[id] = matchIndexes;
+            Add(_matchIndexes, _matchIndexesOrder, id, matchIndexes, maxCapacity);
         }
 
         /// <summary>
@@ -220,6 +200,20 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             _matchIndexesOrder?.Clear();
             _keyToId?.Clear();
             _nextId = 1;
+        }
+
+        // The key of an evicted entry is kept in _keyToId, so an existing id doesn't mean that the entry is in the cache.
+        private static void Add<T>(Dictionary<int, T> cache, Queue<int> order, int id, T value, int maxCapacity)
+        {
+            if (!cache.ContainsKey(id))
+            {
+                while (cache.Count >= maxCapacity)
+                {
+                    cache.Remove(order.Dequeue());
+                }
+                order.Enqueue(id);
+            }
+            cache[id] = value;
         }
 
         private string CreateRangeKey(FormulaRangeAddress address)

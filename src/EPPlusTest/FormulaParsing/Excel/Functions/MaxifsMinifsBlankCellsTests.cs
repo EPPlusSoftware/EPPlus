@@ -117,5 +117,104 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
             sheet.Calculate();
             Assert.AreEqual(expected, sheet.Cells["D9"].Value);
         }
+
+        [DataTestMethod]
+        [DataRow("SUMIFS(B4:B10,A2:A8,\"x\")", 90d)]
+        [DataRow("AVERAGEIFS(B4:B10,A2:A8,\"x\")", 90d)]
+        [DataRow("SUMIFS(B8:B20,A1:A13,\"x\")", 140d)]
+        [DataRow("MAXIFS(B4:B10,A2:A8,\"x\")", 90d)]
+        [DataRow("MINIFS(B8:B20,A1:A13,\"x\")", 140d)]
+        [DataRow("COUNTIFS(A2:A8,\"y\",G4:G10,\"y\")", 1d)]
+        [DataRow("COUNTIFS(G4:G10,\"y\",A2:A8,\"y\")", 1d)]
+        [DataRow("SUMIF(A2:A8,\"x\",B4:B10)", 90d)]
+        [DataRow("SUMIFS(B4:B10,A2:A8,\"y\",G4:G10,\"x\")", 210d)]
+        [DataRow("SUMIFS(B4:B10,G4:G10,\"x\",A2:A8,\"y\")", 210d)]
+        [DataRow("AVERAGEIFS(B4:B10,A2:A8,\"y\",G4:G10,\"y\")", 80d)]
+        [DataRow("SUMIFS(B4:B10,A2:A8,\"y\",G3:G9,\"x\")", 110d)]
+        [DataRow("SUM(SUMIFS(B5:B14,A5:A14,{\"x\",\"y\"}))", 1050d)]
+        [DataRow("SUM(SUMIFS(B4:B10,A2:A8,{\"x\",\"y\"}))", 380d)]
+        [DataRow("SUM(COUNTIFS(A5:A14,{\"x\",\"y\"},G5:G14,\"x\"))", 6d)]
+        [DataRow("SUM(COUNTIFS(A5:A14,\"y\",G5:G14,{\"x\",\"y\"}))", 7d)]
+        [DataRow("SUMIFS(B5:B14,A5:A14,A6)", 300d)]
+        [DataRow("SUM(SUMIFS(B5:B14,A5:A14,A5:A6))", 1050d)]
+        [DataRow("SUMIFS(L5:M14,B5:C14,\">50\")", 9500d)]
+        [DataRow("SUMIFS(L4:M10,B2:C8,\">50\")", 3400d)]
+        [DataRow("COUNTIFS(L5:M14,\">800\",B5:C14,\">50\")", 6d)]
+        [DataRow("AVERAGEIFS(L5:M14,B5:C14,\"<50\")", 9500d)]
+        [DataRow("MAXIFS(L5:M14,B5:C14,\"<50\")", 14000d)]
+        [DataRow("COUNTIFS(A1:A13,\"x\",B2:B14,\">0\",C3:C15,\"<14\")", 2d)]
+        [DataRow("SUMIF(A5:A14,\"x\",B5:B14)", 300d)]
+        public void CellsWithFormulas(string formula, double expected)
+        {
+            var sheet = _package.Workbook.Worksheets.Add("Sheet2");
+            for (var row = 5; row <= 14; row++)
+            {
+                sheet.Cells[row, 1].Value = row == 6 || row == 9 || row == 12 ? "x" : "y";
+                sheet.Cells[row, 2].Formula = $"C{row}*10";
+                sheet.Cells[row, 3].Formula = $"E{row}+1";
+                sheet.Cells[row, 5].Value = row;
+                sheet.Cells[row, 7].Formula = $"IF(E{row}>8,\"x\",\"y\")";
+                sheet.Cells[row, 12].Formula = $"E{row}*100";
+                sheet.Cells[row, 13].Formula = $"E{row}*1000";
+            }
+            sheet.Cells["H10"].Formula = formula;
+            sheet.Calculate();
+            Assert.AreEqual(expected, sheet.Cells["H10"].Value);
+        }
+
+        [DataTestMethod]
+        [DataRow("MAXIFS")]
+        [DataRow("MINIFS")]
+        [DataRow("SUMIFS")]
+        [DataRow("AVERAGEIFS")]
+        public void MoreValueRangesThanTheCacheCanHold(string function)
+        {
+            _package.Settings.CalculationCacheSettings.MaxFlattenedRanges = 5;
+            var sheet = _package.Workbook.Worksheets.Add("Sheet2");
+            for (var col = 1; col <= 40; col++)
+            {
+                sheet.Cells[1, col].Value = col;
+                sheet.Cells[2, col].Value = "x";
+                var address = ExcelCellBase.GetAddress(1, col);
+                if (col <= 30)
+                {
+                    sheet.Cells[4, col].Formula = $"{function}({address}:{address},$A$2:$A$2,\"x\")";
+                    sheet.Cells[5, col].Formula = $"{function}({address}:{address},$A$2:$A$2,\"x*\")";
+                }
+                else
+                {
+                    sheet.Cells[6, col].Formula = $"{function}({address}:{address},$A$2:$A$2,\"x\")";
+                }
+            }
+            sheet.Calculate();
+            for (var col = 1; col <= 40; col++)
+            {
+                foreach (var row in col <= 30 ? new[] { 4, 5 } : new[] { 6 })
+                {
+                    Assert.AreEqual((double)col, sheet.Cells[row, col].Value, sheet.Cells[row, col].Address);
+                }
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow("MINIFS(B1:B40,A1:A40,\"={0}\")", "MAXIFS(B1:B40,A1:A40,\"={0}\")")]
+        [DataRow("SUMIFS(B1:B40,A1:A40,\"={0}\")", "COUNTIFS(A1:A40,\"={0}\")*{0}")]
+        public void MoreCriteriaThanTheCacheCanHold(string firstFormula, string formula)
+        {
+            _package.Settings.CalculationCacheSettings.MaxMatchIndexes = 5;
+            var sheet = _package.Workbook.Worksheets.Add("Sheet2");
+            for (var row = 1; row <= 40; row++)
+            {
+                sheet.Cells[row, 1].Value = row;
+                sheet.Cells[row, 2].Value = row;
+                if (row <= 30) sheet.Cells[50 + row, 4].Formula = string.Format(firstFormula, row);
+                sheet.Cells[80 + row, 4].Formula = string.Format(formula, row);
+            }
+            sheet.Calculate();
+            for (var row = 1; row <= 40; row++)
+            {
+                Assert.AreEqual((double)row, sheet.Cells[80 + row, 4].Value, sheet.Cells[80 + row, 4].Address);
+            }
+        }
     }
 }
