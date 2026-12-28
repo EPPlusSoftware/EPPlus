@@ -45,18 +45,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             if(index == 2)
             {
-                if (args[0].Result is IRangeInfo criteriaRange && args[2].Result is IRangeInfo valueRange)
-                {
-                    var rv = new RangeOrValue { Range = criteriaRange };                    
-                    var  mi=GetMatchIndexes(rv, args[1].Result, ctx);
-                    addresses = EnqueueMatchingAddresses(valueRange, mi, ref addresses);
-                }
+                EnqueueValueRangeAddresses(args, ctx, ref addresses);
             }
         }
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             _evaluator = new ExpressionEvaluator(context);
-            var argRange = ArgToRangeInfo(arguments, 0);
+            var argRange = arguments[0].ValueAsRangeInfo;
+            var sumRange = arguments.Count > 2 ? arguments[2].ValueAsRangeInfo : null;
+            if (arguments.Count > 2 && sumRange == null) return CompileResult.GetErrorResult(eErrorType.Value);
 
             // Criteria can either be a string or an array of strings
             var criteria = GetCriteria(arguments.ElementAt(1));
@@ -68,7 +65,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 {
                     if (arguments.Count > 2)
                     {
-                        var sumRange = ArgToRangeInfo(arguments, 2);
                         retVal = sumRange.First().ValueDouble;
                     }
                     else
@@ -79,8 +75,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
             else if (arguments.Count > 2)
             {
-                var sumRange = ArgToRangeInfo(arguments, 2);
-                retVal = CalculateWithSumRange(argRange, criteria, sumRange, context);
+                retVal = CalculateWithSumRange(argRange, criteria, ResizeValueRange(sumRange, argRange), context);
             }
             else
             {

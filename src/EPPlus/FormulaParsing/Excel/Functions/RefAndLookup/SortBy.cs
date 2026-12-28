@@ -31,7 +31,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var range = ArgToRangeInfo(arguments, 0);
+            var range = ArgToArray(arguments, 0);
+            if (range == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
             var nArgs = arguments.Count();
             var nRows = range.Size.NumberOfRows;
             var nCols = range.Size.NumberOfCols;
@@ -40,30 +41,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             var direction = LookupDirection.Vertical;
             for(var x = 1; x < nArgs; x+=2)
             {
-                var byRange = ArgToRangeInfo(arguments, x);
-                if(x == 1)
+                var byRange = ArgToArray(arguments, x);
+                if (byRange == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
+                var isVertical = byRange.Size.NumberOfCols == 1 && byRange.Size.NumberOfRows == nRows;
+                var isHorizontal = byRange.Size.NumberOfRows == 1 && byRange.Size.NumberOfCols == nCols;
+                if (x == 1 && !isVertical)
                 {
-                    if(byRange.Size.NumberOfCols > byRange.Size.NumberOfRows)
-                    {
-                        direction = LookupDirection.Horizontal;
-                    }
+                    direction = LookupDirection.Horizontal;
                 }
-                else if(
-                    (direction == LookupDirection.Horizontal && byRange.Size.NumberOfRows > byRange.Size.NumberOfCols) 
-                    ||
-                    (direction == LookupDirection.Vertical && byRange.Size.NumberOfCols > byRange.Size.NumberOfRows))
-                {
-                    // two "by-ranges" goes in different direction (i.e. vertical/horizontal) which is not allowed.
-                    return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                }
-                if (byRange.Size.NumberOfCols != nCols && byRange.Size.NumberOfRows != nRows)
-                {
-                    return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                }
-                if(byRange.Size.NumberOfRows > 1 && byRange.Size.NumberOfCols > 1)
-                {
-                    return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                }
+                if (direction == LookupDirection.Vertical ? !isVertical : !isHorizontal) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
                 byRanges.Add(byRange);
                 var sortOrder = 1;
                 if(x + 1 < nArgs)

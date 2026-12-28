@@ -46,12 +46,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             if (index == 2)
             {
-                if (args[0].Result is IRangeInfo rangeInfo && args[2].Result is IRangeInfo valueRange)
-                {
-                    var rv = new RangeOrValue { Range = rangeInfo };
-                    var mi = GetMatchIndexes(rv, args[1].Result, ctx);
-                    EnqueueMatchingAddresses(valueRange, mi, ref addresses);
-                }
+                EnqueueValueRangeAddresses(args, ctx, ref addresses);
             }
         }
 
@@ -78,7 +73,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             _expressionEvaluator = new ExpressionEvaluator(context);
-            var argRange = ArgToRangeInfo(arguments, 0);
+            var argRange = arguments[0].ValueAsRangeInfo;
+            var lookupRange = arguments.Count > 2 ? arguments[2].ValueAsRangeInfo : null;
+            if (arguments.Count > 2 && lookupRange == null) return CompileResult.GetErrorResult(eErrorType.Value);
             var criteria = GetCriteraFromArg(arguments);
             double returnValue;
             if (argRange == null)
@@ -86,7 +83,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 var val = arguments[0].Value;
                 if (criteria != null && Evaluate(val, criteria))
                 {
-                    var lookupRange = ArgToRangeInfo(arguments, 2);
                     returnValue = arguments.Count > 2
                         ? lookupRange.First().ValueDouble
                         : ConvertUtil.GetValueDouble(val, true);
@@ -98,8 +94,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
             else if (arguments.Count > 2)
             {
-                var lookupRange = ArgToRangeInfo(arguments, 2);
-                returnValue = CalculateWithLookupRange(argRange, criteria, lookupRange, context, out ExcelErrorValue eev);
+                returnValue = CalculateWithLookupRange(argRange, criteria, ResizeValueRange(lookupRange, argRange), context, out ExcelErrorValue eev);
                 if (eev != null)
                 {
                     return GetResultByObject(eev);
