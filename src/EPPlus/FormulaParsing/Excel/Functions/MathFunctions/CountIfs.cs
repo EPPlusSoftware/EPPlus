@@ -45,7 +45,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             if (args[index].Result is IRangeInfo criteriaRange)
             {
                 IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(0, args, ctx, index);
-                EnqueueMatchingAddresses(criteriaRange, matchIndexes, ref addresses);
+                EnqueueMatchingAddresses(criteriaRange, args[0].Result as IRangeInfo, matchIndexes, ref addresses);
             }
         }
         public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)

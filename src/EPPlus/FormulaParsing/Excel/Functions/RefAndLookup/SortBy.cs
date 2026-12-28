@@ -43,29 +43,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             {
                 var byRange = ArgToArray(arguments, x);
                 if (byRange == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                if(x == 1)
+                if (x == 1 && (byRange.Size.NumberOfCols > byRange.Size.NumberOfRows || (nRows == 1 && nCols > 1)))
                 {
-                    if(byRange.Size.NumberOfCols > byRange.Size.NumberOfRows)
-                    {
-                        direction = LookupDirection.Horizontal;
-                    }
+                    direction = LookupDirection.Horizontal;
                 }
-                else if(
-                    (direction == LookupDirection.Horizontal && byRange.Size.NumberOfRows > byRange.Size.NumberOfCols) 
-                    ||
-                    (direction == LookupDirection.Vertical && byRange.Size.NumberOfCols > byRange.Size.NumberOfRows))
-                {
-                    // two "by-ranges" goes in different direction (i.e. vertical/horizontal) which is not allowed.
-                    return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                }
-                if (byRange.Size.NumberOfCols != nCols && byRange.Size.NumberOfRows != nRows)
-                {
-                    return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                }
-                if(byRange.Size.NumberOfRows > 1 && byRange.Size.NumberOfCols > 1)
-                {
-                    return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-                }
+                var hasValidSize = direction == LookupDirection.Horizontal
+                    ? byRange.Size.NumberOfRows == 1 && byRange.Size.NumberOfCols == nCols
+                    : byRange.Size.NumberOfCols == 1 && byRange.Size.NumberOfRows == nRows;
+                if (!hasValidSize) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
                 byRanges.Add(byRange);
                 var sortOrder = 1;
                 if(x + 1 < nArgs)

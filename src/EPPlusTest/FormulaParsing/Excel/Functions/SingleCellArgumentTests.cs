@@ -146,6 +146,52 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         }
 
         [TestMethod]
+        [Timeout(30000)]
+        [DataRow("SUMIF(A1:B3,\">6\",E1:E3)", 3000)]
+        [DataRow("SUMIF(A1:B3,\">5\",D1)", 6500)]
+        [DataRow("SUMIF(A1:B3,\">5\",D1:E3)", 6500)]
+        [DataRow("AVERAGEIF(A1:B3,\">5\",D1:E3)", 1300)]
+        [DataRow("SUMIFS(D1:E3,A1:B3,\">5\")", 6500)]
+        [DataRow("SUMIFS(D1:E3,A1:B3,\">5\",A1:B3,\"<30\")", 3500)]
+        [DataRow("AVERAGEIFS(D1:E3,A1:B3,\">5\")", 1300)]
+        [DataRow("COUNTIFS(A1:B3,\">5\",D1:E3,\">0\")", 5)]
+        public void FormulasInSumRangeWithSeveralColumnsShouldBeCalculatedFirst(string formula, double expected)
+        {
+            _sheet.Cells["H1"].Formula = formula;
+            _sheet.Cells["D1:D3"].Formula = "ROW()*100";
+            _sheet.Cells["E1:E3"].Formula = "ROW()*1000";
+            _sheet.Cells["H1"].Calculate();
+            Assert.AreEqual(expected, _sheet.Cells["H1"].Value, formula);
+        }
+
+        [TestMethod]
+        [Timeout(30000)]
+        [DataRow("SUMIF(A1:A3,\">5\",XFC1)")]
+        [DataRow("SUMIF(A1:A3,\">5\",XFD1)")]
+        [DataRow("SUMIF(A1:A3,\">5\",XFC1:XFC3)")]
+        [DataRow("SUMIF(A1:B1048576,\">5\",XFD1048575)")]
+        [DataRow("SUMIF(A1:A20000,\"<>x\",Z1)")]
+        [DataRow("SUMIF(A1:G2000,\"<>x\",L1:L2000)")]
+        [DataRow("COUNTIFS(A1:A3,\">5\",XFC1:XFC3,\"<>x\")")]
+        public void SumRangeOutsideOfTheUsedRangeShouldBeZero(string formula)
+        {
+            _sheet.Cells["H2000"].Value = 1;
+            AssertNumber(0, formula);
+        }
+
+        [TestMethod]
+        [DataRow("SORTBY(A1:A3,B1)")]
+        [DataRow("SORTBY(A1:A3,1)")]
+        [DataRow("SORTBY(A1:B1,B2)")]
+        [DataRow("SORTBY(A1:A3,B1:B2)")]
+        [DataRow("SORTBY(A1:A3,B1:B3,1,A1:A2)")]
+        [DataRow("SORTBY(A1:A3,A1:B3)")]
+        public void SortByShouldReturnValueErrorForDifferentSizes(string formula)
+        {
+            AssertError(eErrorType.Value, formula);
+        }
+
+        [TestMethod]
         [DataRow("XLOOKUP(5,A1:A3,B1:B2)")]
         [DataRow("XLOOKUP(5,A1:B1,A2:A3)")]
         [DataRow("XLOOKUP(5,A1,A2:B3)")]

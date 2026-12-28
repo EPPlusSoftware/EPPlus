@@ -62,12 +62,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             if (index == 0 && args[0].Result is IRangeInfo valueRange)
             {
                 IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(1, args, ctx);
-                addresses = EnqueueMatchingAddresses(valueRange, matchIndexes, ref addresses);
+                addresses = EnqueueMatchingAddresses(valueRange, args[1].Result as IRangeInfo, matchIndexes, ref addresses);
             }
             else if (args[index].Result is IRangeInfo criteriaRange)
             {
                 IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(1, args, ctx, index);
-                addresses = EnqueueMatchingAddresses(criteriaRange, matchIndexes, ref addresses);
+                addresses = EnqueueMatchingAddresses(criteriaRange, args[1].Result as IRangeInfo, matchIndexes, ref addresses);
             }
         }
 
