@@ -79,7 +79,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
         private double GetCountValue(ParsingContext context, List<RangeOrValue> argRanges, List<RangeOrValue> criteria, int row, int col)
         {
-            var matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criteria[0], row, col), context, false);
+            var matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criteria[0], row, col), context);
 
             // Use HashSet.IntersectWith for multi-criteria (more efficient than LINQ Intersect)
             if (argRanges.Count > 1)
@@ -87,7 +87,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 var hashSet = new HashSet<int>(matchIndexes);
                 for (var ix = 1; ix < argRanges.Count && hashSet.Count > 0; ix++)
                 {
-                    var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context, false);
+                    var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context);
                     hashSet.IntersectWith(AlignIndexes(indexes, argRanges[ix].Range, argRanges[0].Range));
                 }
                 return (double)hashSet.Count;

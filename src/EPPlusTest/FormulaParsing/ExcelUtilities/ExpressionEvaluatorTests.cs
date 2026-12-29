@@ -103,10 +103,10 @@ namespace EPPlusTest
         }
 
         [TestMethod]
-        public void EvaluateShouldEvaluateNumericString()
+        public void EvaluateShouldNotCompareNumericStringWithNumber()
         {
             var result = _evaluator.Evaluate("1", ">0");
-            Assert.IsTrue(result);
+            Assert.IsFalse(result);
         }
 
         [TestMethod]
