@@ -39,7 +39,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             Force,
             Pressure,
             Energy,
-            InformationUnits
+            InformationUnits,
+            Temperature
         }
 
         /// <summary>
@@ -133,7 +134,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             var conversion = _conversions[abbrevation];
             foreach(var prefix in _metricPrefixes)
             {
-                _conversions[prefix.Abbrevation + abbrevation] = new Unit(MathObj.Pow(prefix.Value, power) * conversion.Value, conversion.UnitType);
+                var unit = prefix.Abbrevation + abbrevation;
+                // some units, such as pc (parsec), are spelled as a prefix followed by another unit
+                if (_conversions.ContainsKey(unit)) continue;
+                _conversions[unit] = new Unit(MathObj.Pow(prefix.Value, power) * conversion.Value, conversion.UnitType);
             }
         }
 
@@ -152,27 +156,56 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             InitMetricPrefixList();
             AddMetricPrefix("m");
             AddMetricPrefix("ang");
+            AddMetricPrefix("ly");
+            AddMetricPrefix("parsec");
+            AddMetricPrefix("pc");
+            AddMetricPrefix("sec");
+            AddMetricPrefix("s");
             AddMetricPrefix("g");
+            AddMetricPrefix("u");
             AddMetricPrefix("m/h");
             AddMetricPrefix("m/hr");
             AddMetricPrefix("m/s");
             AddMetricPrefix("m/sec");
-            AddMetricPrefix("m2", 2);
+            AddMetricPrefix("mph");
             AddMetricPrefix("ar");
-            AddMetricPrefix("ang2", 2);
-            AddMetricPrefix("ang3", 3);
-            AddMetricPrefix("ang^3", 3);
             AddMetricPrefix("l");
+            AddMetricPrefix("L");
             AddMetricPrefix("lt");
-            AddMetricPrefix("m3", 3);
-            AddMetricPrefix("m^3", 3);
+            AddMetricPrefix("uk_pt");
             AddMetricPrefix("W");
             AddMetricPrefix("w");
+            AddMetricPrefix("T");
+            AddMetricPrefix("ga");
             AddMetricPrefix("N");
             AddMetricPrefix("dyn");
+            AddMetricPrefix("dy");
+            AddMetricPrefix("pond");
+            AddMetricPrefix("Pa");
+            AddMetricPrefix("p");
+            AddMetricPrefix("atm");
+            AddMetricPrefix("at");
+            AddMetricPrefix("mmHg");
             AddMetricPrefix("J");
-            AddMetricPrefix("Wh");
             AddMetricPrefix("e");
+            AddMetricPrefix("c");
+            AddMetricPrefix("cal");
+            AddMetricPrefix("eV");
+            AddMetricPrefix("ev");
+            AddMetricPrefix("Wh");
+            AddMetricPrefix("wh");
+            AddMetricPrefix("bit");
+            AddMetricPrefix("byte");
+            AddMetricPrefix("K");
+            AddMetricPrefix("kel");
+            AddMetricPrefix("m2", 2);
+            AddMetricPrefix("m^2", 2);
+            AddMetricPrefix("ang2", 2);
+            AddMetricPrefix("ang^2", 2);
+            AddMetricPrefix("m3", 3);
+            AddMetricPrefix("m^3", 3);
+            AddMetricPrefix("ang3", 3);
+            AddMetricPrefix("ang^3", 3);
         }
 
         private static void InitBinaryPrefixes()
@@ -186,6 +219,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         {
             _conversions["m"] = new Unit(Distance.Meter, UnitTypes.Distance);
             _conversions["mi"] = new Unit(Distance.StatueMile, UnitTypes.Distance);
+            _conversions["survey_mi"] = new Unit(Distance.SurveyMile, UnitTypes.Distance);
             _conversions["Nmi"] = new Unit(Distance.Nmi, UnitTypes.Distance);
             _conversions["in"] = new Unit(Distance.Inch, UnitTypes.Distance);
             _conversions["ft"] = new Unit(Distance.Foot, UnitTypes.Distance);
@@ -201,9 +235,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
             _conversions["yr"] = new Unit(Time.Year, UnitTypes.Time);
             _conversions["day"] = new Unit(Time.Day, UnitTypes.Time);
+            _conversions["d"] = new Unit(Time.Day, UnitTypes.Time);
             _conversions["hr"] = new Unit(Time.Hour, UnitTypes.Time);
             _conversions["mn"] = new Unit(Time.Minute, UnitTypes.Time);
+            _conversions["min"] = new Unit(Time.Minute, UnitTypes.Time);
             _conversions["sec"] = new Unit(Time.Second, UnitTypes.Time);
+            _conversions["s"] = new Unit(Time.Second, UnitTypes.Time);
 
             _conversions["g"] = new Unit(WeightAndMass.Gram, UnitTypes.WeightAndMass);
             _conversions["sg"] = new Unit(WeightAndMass.Slug, UnitTypes.WeightAndMass);
@@ -257,6 +294,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             _conversions["yd^2"] = new Unit(Area.SquareYards, UnitTypes.Area);
 
             _conversions["tsp"] = new Unit(Liquid.Teaspoon, UnitTypes.Liquid);
+            _conversions["tspm"] = new Unit(Liquid.MetricTeaspoon, UnitTypes.Liquid);
             _conversions["tbs"] = new Unit(Liquid.Tablespoon, UnitTypes.Liquid);
             _conversions["oz"] = new Unit(Liquid.FluidOunce, UnitTypes.Liquid);
             _conversions["cup"] = new Unit(Liquid.Cup, UnitTypes.Liquid);
@@ -266,7 +304,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             _conversions["qt"] = new Unit(Liquid.Quart, UnitTypes.Liquid);
             _conversions["uk_qt"] = new Unit(Liquid.ImperialQuart, UnitTypes.Liquid);
             _conversions["gal"] = new Unit(Liquid.Gallon, UnitTypes.Liquid);
+            _conversions["uk_gal"] = new Unit(Liquid.ImperialGallon, UnitTypes.Liquid);
             _conversions["l"] = new Unit(Liquid.Liter, UnitTypes.Liquid);
+            _conversions["L"] = new Unit(Liquid.Liter, UnitTypes.Liquid);
             _conversions["lt"] = new Unit(Liquid.Liter, UnitTypes.Liquid);
             _conversions["ang3"] = new Unit(Liquid.CubicAngstrom, UnitTypes.Liquid);
             _conversions["ang^3"] = new Unit(Liquid.CubicAngstrom, UnitTypes.Liquid);
@@ -324,13 +364,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             _conversions["eV"] = new Unit(Energy.ElectronVolt, UnitTypes.Energy);
             _conversions["ev"] = new Unit(Energy.ElectronVolt, UnitTypes.Energy);
             _conversions["HPh"] = new Unit(Energy.HorsePowerHour, UnitTypes.Energy);
+            _conversions["hh"] = new Unit(Energy.HorsePowerHour, UnitTypes.Energy);
             _conversions["Wh"] = new Unit(Energy.WattHour, UnitTypes.Energy);
+            _conversions["wh"] = new Unit(Energy.WattHour, UnitTypes.Energy);
             _conversions["flb"] = new Unit(Energy.FootPound, UnitTypes.Energy);
             _conversions["BTU"] = new Unit(Energy.Btu, UnitTypes.Energy);
             _conversions["btu"] = new Unit(Energy.Btu, UnitTypes.Energy);
 
             _conversions["bit"] = new Unit(InformationUnits.Bit, UnitTypes.InformationUnits);
             _conversions["byte"] = new Unit(InformationUnits.Byte, UnitTypes.InformationUnits);
+
+            _conversions["K"] = new Unit(Temperature.Kelvin, UnitTypes.Temperature);
+            _conversions["kel"] = new Unit(Temperature.Kelvin, UnitTypes.Temperature);
+            _conversions["Rank"] = new Unit(Temperature.Rankine, UnitTypes.Temperature);
 
             InitMetricPrefixes();
             InitBinaryPrefixes();
@@ -345,16 +391,17 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         {
             public const double Meter = 1d;
             public const double StatueMile = 1609.344;
+            public const double SurveyMile = 1609.3472186944373;
             public const double Nmi = 1852d;
             public const double Foot = 0.3048;
             public const double Inch = 0.0254;
             public const double Yard = 0.9144;
             public const double Angstrom = 0.0000000001;
-            public const double Pica = 0.00423333333;
-            public const double Picapt = 0.000352778;
+            public const double Pica = 0.0254 / 6;
+            public const double Picapt = 0.0254 / 72;
             public const double Ell = 1.143;
-            public static double LightYear = 9.46073 * System.Math.Pow(10, 15);
-            public static double Parsec = 3.08567758 * System.Math.Pow(10, 16);
+            public const double LightYear = 9460730472580800d;
+            public const double Parsec = 30856775812815532d;
         }
 
         public class Time
@@ -368,8 +415,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         public class Speed
         {
-            public const double AdmiralKnot = 0.51477333;
-            public const double Knot = 0.514444444;
+            public const double AdmiralKnot = 1853.184 / 3600;
+            public const double Knot = 1852d / 3600;
             public static double MetersPerHour = MetersPerSecond / 3600d;
             public const double MetersPerSecond = 1d;
             public const double MilesPerHour = 0.44704;
@@ -378,66 +425,68 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         public class WeightAndMass
         {
             public const double Gram = 1d;
-            public const double Slug = 14593.90294;
+            public const double Slug = 14593.902937206363;
             public const double PoundMass = 453.59237;
-            public static double U = 1.66054 * System.Math.Pow(10, -24);
-            public const double OunceMass = 28.34952313;
+            public const double U = 1.660538782E-24;
+            public const double OunceMass = 28.349523125;
             public const double Grain = 0.06479891;
             public const double UsHundredweight = 45359.237;
             public const double ImperialHundredweight = 50802.34544;
             public const double Stone = 6350.29318;
             public const double Ton = 907184.74;
-            public const double ImperialTon = 1016046.909;
+            public const double ImperialTon = 1016046.9088;
         }
 
         public class Area
         {
-            public const double InternationalAcre = 4046.856422d;
-            public const double UsServeyAcre = 4046.87261d;
+            public const double InternationalAcre = 4046.8564224d;
+            public const double UsServeyAcre = 4046.8726098742522d;
             public static double SquareAngstrom = MathObj.Pow(10, -20);
             public const double Are = 100d;
             public const double SquareFeet = 0.09290304d;
             public const double Hectare = 10000d;
             public const double SquareInches = 0.00064516d;
-            public static double SquareLightYear = MathObj.Pow(10, 31) * 8.95054;
+            public const double SquareLightYear = 8.95054210748189E+31;
             public const double SquareMeter = 1d;
             public const double Morgen = 2500d;
-            public const double SquareMiles = 2589988.11d;
+            public const double SquareMiles = 2589988.110336d;
             public const double SquareNauticalMiles = 3429904d;
-            public static double SquarePica = MathObj.Pow(10, -7) * 1.24452;
+            public const double SquarePica = 1.2445216049382715E-07;
             public const double SquareYards = 0.83612736d;
         }
 
         public class Liquid
         {
-            public const double Teaspoon = 0.00492892159d;
-            public const double Tablespoon = 0.0147867648d;
-            public const double FluidOunce = 0.0295735296d;
-            public const double Cup = 0.236588237d;
+            public const double Teaspoon = 0.00492892159375d;
+            public const double MetricTeaspoon = 0.005d;
+            public const double Tablespoon = 0.01478676478125d;
+            public const double FluidOunce = 0.0295735295625d;
+            public const double Cup = 0.2365882365d;
             public const double UsPint = 0.473176473d;
             public const double UkPint = 0.56826125d;
             public const double Quart = 0.946352946d;
             public const double ImperialQuart = 1.1365225d;
             public const double Gallon = 3.785411784d;
+            public const double ImperialGallon = 4.54609d;
             public const double Liter = 1d;
             public static double CubicAngstrom = MathObj.Pow(10, -27);
-            public const double UsOilBarrel = 158.9872949d;
-            public const double UsBushel = 35.23907017d;
-            public const double CubicFeet = 28.31684659d;
+            public const double UsOilBarrel = 158.987294928d;
+            public const double UsBushel = 35.23907016688d;
+            public const double CubicFeet = 28.316846592d;
             public const double CubicInch = 0.016387064d;
-            public static readonly double CubicLightYear = MathObj.Pow(10, 50) * 8.46787;
+            public const double CubicLightYear = 8.4678666462371522E+50;
             public const double CubicMeter = 1000d;
-            public static readonly double CubicMile = MathObj.Pow(10, 12) * 4.16818;
-            public const double CubicYard = 764.554858d;
-            public static readonly double CubicNauticalMile = MathObj.Pow(10, 12) * 6.35218;
-            public static readonly double CubicPica = MathObj.Pow(10, -8) * 4.3904;
-            public const double GrossRegistredTon = 2831.684659;
-            public const double MeasurementTon = 1132.673864;
+            public const double CubicMile = 4168181825440.5796d;
+            public const double CubicYard = 764.554857984d;
+            public const double CubicNauticalMile = 6352182208000d;
+            public const double CubicPica = 4.39039566186557E-08;
+            public const double GrossRegistredTon = 2831.6846592;
+            public const double MeasurementTon = 1132.67386368;
         }
 
         public class Power
         {
-            public const double Horsepower = 745.6998716d;
+            public const double Horsepower = 745.69987158227025d;
             public const double Watt = 1d;
             public const double PS = 735.49875d;
         }
@@ -452,7 +501,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         {
             public const double Newton = 1d;
             public const double Dyne = 0.00001d;
-            public const double PoundForce = 4.448221615d;
+            public const double PoundForce = 4.4482216152605005d;
             public const double Pond = 0.00980665d;
         }
 
@@ -461,17 +510,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             public const double Pascal = 1d;
             public const double Atmosphere = 101325d;
             public const double MmOfMercury = 133.322d;
-            public const double Psi = 6894.757293d;
-            public const double Torr = 133.3223684d;
+            public const double Psi = 6894.7572931683617d;
+            public const double Torr = 101325d / 760;
         }
 
         public class Temperature
         {
-            public const double Celcius = 1d;
-            public const double Fahrenheit = 1d;
             public const double Kelvin = 1d;
-            public const double Rankine = 1d;
-            public const double Reaumur = 1d;
+            public const double Rankine = 5d / 9d;
         }
 
         public class Energy
@@ -480,11 +526,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             public const double Erg = 0.0000001d;
             public const double ThermodynamicCalorie = 4.184d;
             public const double ItCalorie = 4.1868d;
-            public static double ElectronVolt = 1.60217662 * MathObj.Pow(10, -19);
-            public static double HorsePowerHour = 2684519.538;
+            public const double ElectronVolt = 1.602176487E-19;
+            public const double HorsePowerHour = 2684519.5376961729;
             public static double WattHour = 3600;
-            public static double FootPound = 1.3558179483314;
-            public static double Btu = 1055.0558526;
+            public const double FootPound = 1.3558179483314003;
+            public const double Btu = 1055.05585262;
         }
 
         public class InformationUnits
@@ -497,38 +543,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         #region Public methods
 
-        public static bool IsValidUnit(string unit)
-        {
-            lock (_syncRoot)
-            {
-                if (!_initialized) Init();
-            }
-            if (!_conversions.ContainsKey(unit) && !TemperatureConverter.IsValidUnit(unit))
-            {
-                return false;
-            }
-            return true;
-        }
-
+        /// <summary>
+        /// Converts a number from one unit to another. Returns <see cref="double.NaN"/> if a unit
+        /// doesn't exist or if the units are not compatible.
+        /// </summary>
         public static double Convert(double number, string fromUnit, string toUnit)
         {
             lock (_syncRoot)
             {
                 if (!_initialized) Init();
             }
-            // special case for temperatures which has to be converted with a function in some cases
-            if (TemperatureConverter.IsTempMapping(fromUnit, toUnit))
+            if (TemperatureConverter.HasOffset(fromUnit) || TemperatureConverter.HasOffset(toUnit))
             {
-                return TemperatureConverter.Conversions[$"{fromUnit}>{toUnit}"](number);
-            }
-
-            if (!IsValidUnit(fromUnit))
-            {
-                throw new ArgumentException("Invalid fromUnit", fromUnit);
-            }
-            if(!IsValidUnit(toUnit))
-            {
-                throw new ArgumentException("Invalid toUnit", toUnit);
+                return ConvertTemperature(number, fromUnit, toUnit);
             }
             if (!_conversions.TryGetValue(fromUnit, out var from)
                 || !_conversions.TryGetValue(toUnit, out var to)
@@ -537,6 +564,35 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
                 return double.NaN;
             }
             return number * (from.Value / to.Value);
+        }
+
+        private static double ConvertTemperature(double number, string fromUnit, string toUnit)
+        {
+            if (TemperatureConverter.IsSameScale(fromUnit, toUnit)) return number;
+
+            double celsius;
+            if (TemperatureConverter.HasOffset(fromUnit))
+            {
+                celsius = TemperatureConverter.ToCelsius(number, fromUnit);
+            }
+            else if (_conversions.TryGetValue(fromUnit, out var from) && from.UnitType == UnitTypes.Temperature)
+            {
+                celsius = TemperatureConverter.KelvinToCelsius(number * from.Value);
+            }
+            else
+            {
+                return double.NaN;
+            }
+
+            if (TemperatureConverter.HasOffset(toUnit))
+            {
+                return TemperatureConverter.FromCelsius(celsius, toUnit);
+            }
+            if (_conversions.TryGetValue(toUnit, out var to) && to.UnitType == UnitTypes.Temperature)
+            {
+                return TemperatureConverter.CelsiusToKelvin(celsius) / to.Value;
+            }
+            return double.NaN;
         }
 
         #endregion

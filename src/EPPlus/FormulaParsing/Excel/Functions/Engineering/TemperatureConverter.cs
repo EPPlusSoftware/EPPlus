@@ -1,107 +1,74 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
+﻿namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 {
+    /// <summary>
+    /// Handles the temperature scales where zero isn't absolute zero. The other scales are part of <see cref="Conversions"/>.
+    /// </summary>
     internal static class TemperatureConverter
     {
-        private static double Cel2Fah(double c)
+        private const double ZeroCelsiusInKelvin = 273.15;
+
+        public static bool HasOffset(string unit)
         {
-            return (c * 9) / 5 + 32;
+            return GetScale(unit) != null;
         }
 
-        private static double Fah2Cel(double f)
+        public static bool IsSameScale(string unit1, string unit2)
         {
-            return (f - 32) * 5 / 9;
+            var scale = GetScale(unit1);
+            return scale != null && scale == GetScale(unit2);
         }
 
-        private static double Cel2Kel(double c)
+        public static double ToCelsius(double number, string unit)
         {
-            return c + 273.15;
-        }
-
-        private static double Kel2Cel(double k)
-        {
-            return k - 273.15;
-        }
-
-        private static double Fah2Kel(double f)
-        {
-            var c = Fah2Cel(f);
-            return Cel2Kel(c);
-        }
-
-        private static double Kel2Fah(double k)
-        {
-            var c = Kel2Cel(k);
-            return Cel2Fah(c);
-        }
-
-        private static double Unchanged(double t)
-        {
-            return t;
-        }
-
-        public static bool IsValidUnit(string candidate)
-        {
-            return new List<string>
+            switch (GetScale(unit))
             {
-                "C",
-                "cel",
-                "F",
-                "fah",
-                "K",
-                "kel"
-            }.Contains(candidate);
+                case "F":
+                    return (number - 32) * 5 / 9;
+                case "Reau":
+                    return number * 5 / 4;
+                default:
+                    return number;
+            }
         }
 
-
-        public static Dictionary<string, Func<double, double>> Conversions = new Dictionary<string, Func<double, double>>
+        public static double FromCelsius(double celsius, string unit)
         {
-            { "C>F", Cel2Fah },
-            { "C>fah", Cel2Fah },
-            { "cel>F", Cel2Fah },
-            { "cel>fah", Cel2Fah },
-            { "F>C", Fah2Cel },
-            { "fah>C", Fah2Cel },
-            { "F>cel", Fah2Cel },
-            { "fah>cel", Fah2Cel },
-            { "C>K", Cel2Kel },
-            { "C>kel", Cel2Kel },
-            { "cel>kel", Cel2Kel },
-            { "cel>K", Cel2Kel },
-            { "F>K", Fah2Kel },
-            { "fah>K", Fah2Kel },
-            { "F>kel", Fah2Kel },
-            { "fah>kel", Fah2Kel },
-            { "K>C", Kel2Cel },
-            { "K>cel", Kel2Cel },
-            { "kel>C", Kel2Cel },
-            { "kel>cel", Kel2Cel },
-            { "K>F", Kel2Fah },
-            { "K>fah", Kel2Fah },
-            { "kel>F", Kel2Fah },
-            { "kel>fah", Kel2Fah },
-            { "C>C", Unchanged },
-            { "C>cel", Unchanged },
-            { "cel>C", Unchanged },
-            { "cel>cel", Unchanged },
-            { "F>F", Unchanged },
-            { "F>fah", Unchanged },
-            { "fah>F", Unchanged },
-            { "fah>fah", Unchanged },
-            { "K>K", Unchanged },
-            { "K>kel", Unchanged },
-            { "kel>K", Unchanged },
-            { "kel>kel", Unchanged }
-        };
+            switch (GetScale(unit))
+            {
+                case "F":
+                    return celsius * 9 / 5 + 32;
+                case "Reau":
+                    return celsius * 4 / 5;
+                default:
+                    return celsius;
+            }
+        }
 
-       
-
-        public static bool IsTempMapping(string from, string to)
+        public static double KelvinToCelsius(double kelvin)
         {
-            return Conversions.ContainsKey($"{from}>{to}");
+            return kelvin - ZeroCelsiusInKelvin;
+        }
+
+        public static double CelsiusToKelvin(double celsius)
+        {
+            return celsius + ZeroCelsiusInKelvin;
+        }
+
+        private static string GetScale(string unit)
+        {
+            switch (unit)
+            {
+                case "C":
+                case "cel":
+                    return "C";
+                case "F":
+                case "fah":
+                    return "F";
+                case "Reau":
+                    return "Reau";
+                default:
+                    return null;
+            }
         }
     }
 }
