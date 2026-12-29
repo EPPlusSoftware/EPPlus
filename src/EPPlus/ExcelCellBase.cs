@@ -1241,12 +1241,21 @@ namespace OfficeOpenXml
                 var f = "";
                 var extRef = "";
                 var adrWs = "";
-                foreach (var t in tokens)
+                for (int i = 0; i < tokens.Count; i++)
                 {
+                    var t = tokens[i];
                     if (t.TokenTypeIsAddress && 
                         string.IsNullOrEmpty(extRef) && 
                         (string.IsNullOrEmpty(adrWs) || adrWs.Equals(modifiedSheet, StringComparison.InvariantCultureIgnoreCase)))
                     {
+                        // The two ends of a range, like A3:B4, are moved together.
+                        if (setFixed == false && IsCellRange(tokens, i) && IsReferencesModifiedWorksheet(currentSheet, modifiedSheet, adrWs))
+                        {
+                            f += ShiftCellRange(t.Value, tokens[i + 2].Value, range, effectedRange, rowIncrement, colIncrement);
+                            i += 2;
+                            continue;
+                        }
+
                         // Each end of a whole row or column reference, like 3:3 or A:A, is a token of its own.
                         var isRowOrColumn = t.TokenTypeIsSet(TokenType.FullRowAddress) || t.TokenTypeIsSet(TokenType.FullColumnAddress);
                         if (isRowOrColumn && IsEntireRowOrColumnShifted(t, effectedRange) == false)
@@ -1369,6 +1378,74 @@ namespace OfficeOpenXml
             return token.TokenTypeIsSet(TokenType.FullRowAddress) ?
                 effectedRange._fromCol <= 1 && effectedRange._toCol >= ExcelPackage.MaxColumns :
                 effectedRange._fromRow <= 1 && effectedRange._toRow >= ExcelPackage.MaxRows;
+        }
+
+        private static bool IsCellRange(IList<Token> tokens, int i)
+        {
+            return i + 2 < tokens.Count &&
+                   tokens[i].TokenTypeIsSet(TokenType.CellAddress) &&
+                   IsRangeOperator(tokens[i + 1]) &&
+                   tokens[i + 2].TokenTypeIsSet(TokenType.CellAddress);
+        }
+
+        /// <summary>
+        /// Moves or resizes a range when cells are inserted or deleted.
+        /// If only a part of the range is shifted, for example A3:Z3 when A1:H1 is inserted, the range is unchanged.
+        /// </summary>
+        private static string ShiftCellRange(string start, string end, ExcelAddressBase range, ExcelAddressBase effectedRange, int rowIncrement, int colIncrement)
+        {
+            var s = new ExcelAddressBase(start);
+            var e = new ExcelAddressBase(end);
+            int fromRow = s._fromRow, toRow = e._fromRow, fromCol = s._fromCol, toCol = e._fromCol;
+
+            bool isShifted, isValid;
+            if (rowIncrement != 0)
+            {
+                isShifted = Math.Min(fromCol, toCol) >= effectedRange._fromCol && Math.Max(fromCol, toCol) <= effectedRange._toCol;
+                isValid = ShiftEnds(ref fromRow, ref toRow, range._fromRow, rowIncrement, ExcelPackage.MaxRows);
+            }
+            else
+            {
+                isShifted = Math.Min(fromRow, toRow) >= effectedRange._fromRow && Math.Max(fromRow, toRow) <= effectedRange._toRow;
+                isValid = ShiftEnds(ref fromCol, ref toCol, range._fromCol, colIncrement, ExcelPackage.MaxColumns);
+            }
+
+            if (isShifted == false)
+            {
+                return start + ":" + end;
+            }
+            if (isValid == false)
+            {
+                return "#REF!";
+            }
+            return GetAddress(fromRow, s._fromRowFixed, fromCol, s._fromColFixed) + ":" + GetAddress(toRow, e._fromRowFixed, toCol, e._fromColFixed);
+        }
+
+        /// <summary>
+        /// Moves the first and last row, or column, of a range. Returns false if the range is deleted or moved outside the worksheet.
+        /// </summary>
+        private static bool ShiftEnds(ref int from, ref int to, int position, int increment, int max)
+        {
+            if (from > to)  // Written in reverse order, like A5:A3
+            {
+                return ShiftEnds(ref to, ref from, position, increment, max);
+            }
+
+            if (increment > 0)
+            {
+                if (from >= position) from += increment;
+                if (to >= position) to += increment;
+                return to <= max;
+            }
+
+            var firstAfter = position - increment;  // The first row or column after the deleted ones
+            if (from >= position && to < firstAfter)
+            {
+                return false;
+            }
+            if (from >= position) from = from >= firstAfter ? from + increment : position;
+            if (to >= position) to = to >= firstAfter ? to + increment : position - 1;
+            return true;
         }
 
         private static bool IsReferencesModifiedWorksheet(string currentSheet, string modifiedSheet, string addressSheet)
