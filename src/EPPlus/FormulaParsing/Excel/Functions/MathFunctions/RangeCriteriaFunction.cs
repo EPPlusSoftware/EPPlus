@@ -225,8 +225,52 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             var valueRange = GetRange(args[2]);
             if (criteriaRange == null || valueRange == null) return;
 
-            var matchIndexes = GetMatchIndexes(new RangeOrValue { Range = criteriaRange }, args[1].Result, ctx);
-            EnqueueMatchingAddresses(ResizeValueRange(valueRange, criteriaRange), criteriaRange, matchIndexes, ref addresses);
+            valueRange = ResizeValueRange(valueRange, criteriaRange);
+            var criteria = args[1].Result is IRangeInfo criteriaInfo ? criteriaInfo.Select(x => x.Value) : new[] { args[1].Result };
+            var matchesBlankCells = false;
+            foreach (var value in criteria)
+            {
+                var matchIndexes = GetMatchIndexes(new RangeOrValue { Range = criteriaRange }, value, ctx);
+                EnqueueMatchingAddresses(valueRange, criteriaRange, matchIndexes, ref addresses);
+                matchesBlankCells |= value != null && Evaluate(null, value, ctx);
+            }
+            if (matchesBlankCells && !criteriaRange.IsInMemoryRange && !valueRange.IsInMemoryRange)
+            {
+                EnqueueAddressesOutsideDimension(valueRange, criteriaRange, addresses);
+            }
+        }
+
+        /// <summary>
+        /// Adds the cells in <paramref name="valueRange"/> where the cell with the same position in <paramref name="criteriaRange"/> is outside the dimension of the worksheet.
+        /// </summary>
+        private static void EnqueueAddressesOutsideDimension(IRangeInfo valueRange, IRangeInfo criteriaRange, Queue<FormulaRangeAddress> addresses)
+        {
+            var inside = criteriaRange.GetAddressDimensionAdjusted(0);
+            var values = valueRange.GetAddressDimensionAdjusted(0);
+            var rowOffset = valueRange.Address.FromRow - criteriaRange.Address.FromRow;
+            var colOffset = valueRange.Address.FromCol - criteriaRange.Address.FromCol;
+            var toRow = Math.Min(values.ToRow, criteriaRange.Address.ToRow + rowOffset);
+            var toCol = Math.Min(values.ToCol, criteriaRange.Address.ToCol + colOffset);
+            if (inside.FromRow > inside.ToRow || inside.FromCol > inside.ToCol)
+            {
+                Enqueue(values.FromRow, values.FromCol, toRow, toCol);
+                return;
+            }
+
+            var firstRow = inside.FromRow + rowOffset;
+            var lastRow = inside.ToRow + rowOffset;
+            Enqueue(values.FromRow, values.FromCol, Math.Min(toRow, firstRow - 1), toCol);
+            Enqueue(Math.Max(values.FromRow, lastRow + 1), values.FromCol, toRow, toCol);
+            firstRow = Math.Max(values.FromRow, firstRow);
+            lastRow = Math.Min(toRow, lastRow);
+            Enqueue(firstRow, values.FromCol, lastRow, Math.Min(toCol, inside.FromCol + colOffset - 1));
+            Enqueue(firstRow, Math.Max(values.FromCol, inside.ToCol + colOffset + 1), lastRow, toCol);
+
+            void Enqueue(int fromRow, int fromCol, int lastRowToAdd, int lastColToAdd)
+            {
+                if (fromRow > lastRowToAdd || fromCol > lastColToAdd) return;
+                addresses.Enqueue(new FormulaRangeAddress() { ExternalReferenceIx = values.ExternalReferenceIx, WorksheetIx = values.WorksheetIx, FromRow = fromRow, FromCol = fromCol, ToRow = lastRowToAdd, ToCol = lastColToAdd });
+            }
         }
 
         private static IRangeInfo GetRange(CompileResult result)
