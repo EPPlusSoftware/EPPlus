@@ -309,14 +309,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
 
         private static string CompileResultToString(CompileResult c)
         {
-            if(c != null && c.IsNumeric)
+            var value = c.ResultValue;
+            if (c.IsNumeric && !(value is bool))
             {
-                if(c.ResultNumeric is double d)
-                {
-                    return d.ToString("G15");
-                }
+                var d = c.ResultNumeric;
+                return d == 0d ? "0" : d.ToString("G15"); //Zero can be negative, which .NET converts to "-0".
             }
-            return c.ResultValue.ToString();
+            return ConvertUtil.GetValueText(value);
         }
         /// <summary>
         /// Concat
