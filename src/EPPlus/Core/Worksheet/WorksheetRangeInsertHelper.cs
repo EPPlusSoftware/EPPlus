@@ -35,6 +35,8 @@ namespace OfficeOpenXml.Core.Worksheet
 {
     internal static class WorksheetRangeInsertHelper
     {
+        private const string FilterDatabaseName = "_xlnm._FilterDatabase";
+
         internal static void InsertRow(ExcelWorksheet ws, int rowFrom, int rows, int copyStylesFromRow)
         {
             // Values below 1 have always meant "copy nothing" in this overload.
@@ -1292,6 +1294,13 @@ namespace OfficeOpenXml.Core.Worksheet
             if (af._toRow + 1 == rowFrom && af._fromRow < sourceRow && af._toRow >= sourceRow)
             {
                 ws.AutoFilter.Address = new ExcelAddressBase(af._fromRow, af._fromCol, rowTo, af._toCol);
+
+                // Excel stores the range of the filter in a hidden name as well, and the two must match.
+                if (ws.Names.ContainsKey(FilterDatabaseName))
+                {
+                    // Set the address directly: SetRange also writes values to the cells, which removes their formulas.
+                    ws.Names[FilterDatabaseName].Address = ExcelCellBase.GetAddress(af._fromRow, af._fromCol, rowTo, af._toCol, true);
+                }
             }
         }
 
