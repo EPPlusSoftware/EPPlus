@@ -105,7 +105,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
         }
 
-        protected bool Evaluate(object obj, object expression, ParsingContext ctx, bool convertNumericString = true)
+        protected bool Evaluate(object obj, object expression, ParsingContext ctx)
         {
             if (expression is ExcelErrorValue e)
             {
@@ -129,12 +129,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             var expressionString = expression == null ? string.Empty : expression.ToString();
             if (candidate.HasValue)
             {
-                return expressionEvaluator.Evaluate(candidate.Value, expressionString, convertNumericString);
+                return expressionEvaluator.Evaluate(candidate.Value, expressionString);
             }
-            return expressionEvaluator.Evaluate(obj, expressionString, convertNumericString);
+            return expressionEvaluator.Evaluate(obj, expressionString);
         }
 
-        protected List<int> GetMatchIndexes(RangeOrValue rangeOrValue, object searched, ParsingContext ctx, bool convertNumericString = true)
+        protected List<int> GetMatchIndexes(RangeOrValue rangeOrValue, object searched, ParsingContext ctx)
         {
             // Try to get from cache if we have a range with address
             if (rangeOrValue.Range != null && rangeOrValue.Range.Address != null && searched != null)
@@ -169,18 +169,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                                 {
                                     foreach (var cell in critRange.Range)
                                     {
-                                        if (Evaluate(candidate, cell.Value, ctx, convertNumericString))
+                                        if (Evaluate(candidate, cell.Value, ctx))
                                         {
                                             result.Add(internalIndex);
                                         }
                                     }
                                 }
-                                else if (critRange.Value != null && Evaluate(candidate, critRange.Value, ctx, convertNumericString))
+                                else if (critRange.Value != null && Evaluate(candidate, critRange.Value, ctx))
                                 {
                                     result.Add(internalIndex);
                                 }
                             }
-                            else if (Evaluate(candidate, searched, ctx, convertNumericString))
+                            else if (Evaluate(candidate, searched, ctx))
                             {
                                 result.Add(internalIndex);
                             }
@@ -190,7 +190,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                     }
                 }
             }
-            else if (searched != null && Evaluate(rangeOrValue.Value, searched, ctx, convertNumericString))
+            else if (searched != null && Evaluate(rangeOrValue.Value, searched, ctx))
             {
                 result.Add(internalIndex);
             }
@@ -328,7 +328,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         /// <summary>
         /// Returns the indexes that match all criteria, relative to the first criteria range.
         /// </summary>
-        protected IEnumerable<int> GetMatchingIndicesFromArguments(int argStartIx, IList<CompileResult> args, ParsingContext ctx, int maxIndex = 31, bool convertNumericStrings = true)
+        protected IEnumerable<int> GetMatchingIndicesFromArguments(int argStartIx, IList<CompileResult> args, ParsingContext ctx, int maxIndex = 31)
         {
             var firstRange = args[argStartIx].Result as IRangeInfo;
             List<int> matchIndexes = null;
@@ -336,7 +336,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             {
                 var range = args[ix].Result as IRangeInfo;
                 var rangeOrValue = range != null ? new RangeOrValue { Range = range } : new RangeOrValue { Value = args[ix].ResultValue };
-                var indexes = GetMatchIndexesForAnyCriteria(rangeOrValue, args[ix + 1], ctx, convertNumericStrings);
+                var indexes = GetMatchIndexesForAnyCriteria(rangeOrValue, args[ix + 1], ctx);
                 indexes = AlignIndexes(indexes, range, firstRange);
                 matchIndexes = matchIndexes == null ? indexes : matchIndexes.Intersect(indexes).ToList();
                 if (matchIndexes.Count == 0) break;
@@ -344,21 +344,21 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return matchIndexes ?? new List<int>();
         }
 
-        private List<int> GetMatchIndexesForAnyCriteria(RangeOrValue rangeOrValue, CompileResult criteria, ParsingContext ctx, bool convertNumericStrings)
+        private List<int> GetMatchIndexesForAnyCriteria(RangeOrValue rangeOrValue, CompileResult criteria, ParsingContext ctx)
         {
             if (!(criteria.Result is IRangeInfo criteriaInfo))
             {
-                return GetMatchIndexes(rangeOrValue, criteria.ResultValue, ctx, convertNumericStrings);
+                return GetMatchIndexes(rangeOrValue, criteria.ResultValue, ctx);
             }
             if (criteriaInfo.GetNCells() == 1)
             {
-                return GetMatchIndexes(rangeOrValue, criteriaInfo.GetOffset(0, 0), ctx, convertNumericStrings);
+                return GetMatchIndexes(rangeOrValue, criteriaInfo.GetOffset(0, 0), ctx);
             }
 
             var indexes = new HashSet<int>();
             foreach (var cell in criteriaInfo)
             {
-                indexes.UnionWith(GetMatchIndexes(rangeOrValue, cell.Value, ctx, convertNumericStrings));
+                indexes.UnionWith(GetMatchIndexes(rangeOrValue, cell.Value, ctx));
             }
             return indexes.OrderBy(x => x).ToList();
         }
@@ -403,10 +403,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             int row,
             int col,
             out List<int> matchIndexes,
-            out List<object> flattenedRange,
-            bool convertNumericString = true)
+            out List<object> flattenedRange)
         {
-            matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criterias[0], row, col), context, convertNumericString);
+            matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criterias[0], row, col), context);
             matchIndexes = AlignIndexes(matchIndexes, argRanges[0].Range, valueRange);
 
             if (argRanges.Count > 1)
@@ -414,7 +413,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 var hashSet = new HashSet<int>(matchIndexes);
                 for (var ix = 1; ix < argRanges.Count && hashSet.Count > 0; ix++)
                 {
-                    var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criterias[ix], row, col), context, convertNumericString);
+                    var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criterias[ix], row, col), context);
                     hashSet.IntersectWith(AlignIndexes(indexes, argRanges[ix].Range, valueRange));
                 }
                 matchIndexes = hashSet.ToList();

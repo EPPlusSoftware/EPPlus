@@ -43,14 +43,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
             if (IsNumericNotBool(obj))
             {                
-                return _expressionEvaluator.Evaluate(ConvertUtil.GetValueDouble(obj), expression, true);
+                return _expressionEvaluator.Evaluate(ConvertUtil.GetValueDouble(obj), expression);
             }
-            return _expressionEvaluator.Evaluate(obj, expression, false);
+            return _expressionEvaluator.Evaluate(obj, expression);
         }
 
         private static bool IsEqual(object value, object criteria)
         {
-            return value is bool == criteria is bool
+            return ConvertUtil.IsNumericOrDate(value, true, true)
+                && value is bool == criteria is bool
                 && ConvertUtil.GetValueDouble(value, false, false, true) == ConvertUtil.GetValueDouble(criteria, false, false, true);
         }
 
@@ -91,7 +92,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                             }
                             else
                             {
-                                if (ConvertUtil.IsNumericOrDate(v, true, true) && IsEqual(v, arg1))
+                                if (IsEqual(v, arg1))
                                 {
                                     result++;
                                 }
@@ -118,7 +119,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         else
                         {
                             var v = cse.Value._value;
-                            if (ConvertUtil.IsNumericOrDate(v, true, true) && IsEqual(v, arg1))
+                            if (IsEqual(v, arg1))
                             {
                                 result++;
                             }
@@ -162,7 +163,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 }
                 else
                 {
-                    if (range.Value != null && IsEqual(range.Value, arg1))
+                    if (IsEqual(range.Value, arg1))
                     {
                         result++;
                     }
