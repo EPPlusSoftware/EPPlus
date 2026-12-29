@@ -29,6 +29,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
         "double declining method or straight line method.")]
     internal class Vdb : ExcelFunction
     {
+        //Each period is calculated in a loop, so a limit is needed to prevent a single formula from running forever.
+        private const double MaxPeriods = 1E+8;
+
         public override int ArgumentMinLength => 5;
         public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
 
@@ -70,6 +73,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             if (endPeriod > life) return CreateResult(eErrorType.Num);
             if (startPeriod > endPeriod) return CreateResult(eErrorType.Num);
             if (factor < 0) return CreateResult(eErrorType.Num);
+            if (endPeriod > MaxPeriods) return CreateResult(eErrorType.Num);
 
             var assetDepreciation = (noSwitch) ? DepreciationOverPeriod(cost, salvage, life, endPeriod, factor, false) -
                                                  DepreciationOverPeriod(cost, salvage, life, startPeriod, factor, false)

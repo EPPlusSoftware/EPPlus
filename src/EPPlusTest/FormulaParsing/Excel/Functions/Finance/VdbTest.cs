@@ -232,8 +232,21 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Finance
         }
 
         [DataTestMethod]
+        [Timeout(30000)]
+        [DataRow("VDB(2400,300,1E+16,0,1E+16)")]
+        [DataRow("VDB(2400,300,1E+16,1E+16,1E+16)")]
+        [DataRow("VDB(2400,300,1E+9,0,1E+9,2,TRUE)")]
+        [DataRow("VDB(2400,300,1E+9,0,100000001)")]
+        public void VdbShouldReturnNumErrorIfThereAreTooManyPeriods(string formula)
+        {
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.Num), CalculateVdb(formula));
+        }
+
+        [DataTestMethod]
         [DataRow("VDB(2400,300,100000,0,100000)", 2100d)]
         [DataRow("VDB(2400,300,100000,0,100000,2,TRUE)", 2075.2018)]
+        [DataRow("VDB(2400,300,1000000,0,1000000)", 2100d)]
+        [DataRow("VDB(2.4E+15,300,1E+16,0,1)", 0.48)]
         [DataRow("VDB(35000,7500,36,10,20,2,1)", 8603.80245372397)]
         [DataRow("VDB(35000,7500,36,0,20,2,1)", 23841.74274636413)]
         [DataRow("VDB(35000,7500,36,0,0.5)", 972.222222222222)]
