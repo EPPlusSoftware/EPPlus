@@ -79,7 +79,7 @@ namespace OfficeOpenXml.Core.Worksheet
 
                 InsertFilterAddress(range, affectedAddress, eShiftTypeInsert.Down);
                 InsertSparkLinesAddress(range, eShiftTypeInsert.Down, affectedAddress);
-                InsertChartSerieAddresses(range, affectedAddress, eShiftTypeInsert.Down);
+                InsertChartSerieAddresses(range, eShiftTypeInsert.Down);
                 InsertDataValidation(range, eShiftTypeInsert.Down, affectedAddress, ws, true);
                 InsertConditionalFormatting(range, eShiftTypeInsert.Down, affectedAddress, ws, true);
 
@@ -120,26 +120,12 @@ namespace OfficeOpenXml.Core.Worksheet
             }
         }
 
-        private static void InsertChartSerieAddresses(ExcelRangeBase range, ExcelAddressBase affectedRange, eShiftTypeInsert shift)
+        private static void InsertChartSerieAddresses(ExcelRangeBase range, eShiftTypeInsert shift)
         {
-            foreach (var drawing in range.Worksheet.Drawings)
+            var isColumn = shift == eShiftTypeInsert.Right;
+            foreach (var serie in WorksheetRangeHelper.GetChartSeries(range.Worksheet.Workbook))
             {
-                if (drawing.DrawingType == eDrawingType.Chart)
-                {
-                    var chartSerie = drawing.As.Chart.Chart.Series;
-
-                    foreach (var serie in chartSerie)
-                    {
-                        if(shift == eShiftTypeInsert.Right)
-                        {
-                            serie.UpdateAddressesInsert(range._fromCol, range.Columns, affectedRange, shift);
-                        }
-                        else if (shift == eShiftTypeInsert.Down)
-                        {
-                            serie.UpdateAddressesInsert(range._fromRow, range.Rows, affectedRange, shift);
-                        }
-                    }
-                }
+                serie.UpdateAddressesInsert(range.Worksheet, isColumn ? range._fromCol : range._fromRow, isColumn ? range.Columns : range.Rows, shift);
             }
         }
         internal static void InsertColumn(ExcelWorksheet ws, int columnFrom, int columns, int copyStylesFromColumn)
@@ -166,7 +152,7 @@ namespace OfficeOpenXml.Core.Worksheet
                 var range = ws.Cells[1, columnFrom, ExcelPackage.MaxRows, columnFrom + columns - 1];
                 var affectedAddress = GetAffectedRange(range, eShiftTypeInsert.Right);
                 InsertFilterAddress(range, affectedAddress, eShiftTypeInsert.Right);
-                InsertChartSerieAddresses(range, affectedAddress, eShiftTypeInsert.Right);
+                InsertChartSerieAddresses(range, eShiftTypeInsert.Right);
                 InsertSparkLinesAddress(range, eShiftTypeInsert.Right, affectedAddress);
                 InsertDataValidation(range, eShiftTypeInsert.Right, affectedAddress, ws, false);
                 InsertConditionalFormatting(range, eShiftTypeInsert.Right, affectedAddress, ws, false);
@@ -1337,7 +1323,7 @@ namespace OfficeOpenXml.Core.Worksheet
             // A chart can be placed on another worksheet than its data, so check all of them.
             foreach (var chartWs in ws.Workbook.Worksheets)
             {
-                foreach (var chart in GetCharts(chartWs.Drawings))
+                foreach (var chart in WorksheetRangeHelper.GetCharts(chartWs.Drawings))
                 {
                     if (chart.IsPivotChart) continue;   // The series of a pivot chart are controlled by the pivot table.
 
@@ -1358,27 +1344,6 @@ namespace OfficeOpenXml.Core.Worksheet
                                 if (bubbleSize != bubbleSerie.BubbleSize) bubbleSerie.BubbleSize = bubbleSize;
                             }
                         }
-                    }
-                }
-            }
-        }
-
-        /// <summary>
-        /// Returns all charts in <paramref name="drawings"/>, including charts inside group shapes.
-        /// </summary>
-        private static IEnumerable<ExcelChart> GetCharts(IEnumerable<ExcelDrawing> drawings)
-        {
-            foreach (var drawing in drawings)
-            {
-                if (drawing is ExcelChart chart)
-                {
-                    yield return chart;
-                }
-                else if (drawing is ExcelGroupShape group)
-                {
-                    foreach (var groupedChart in GetCharts(group.Drawings))
-                    {
-                        yield return groupedChart;
                     }
                 }
             }

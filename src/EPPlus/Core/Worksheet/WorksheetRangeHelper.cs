@@ -11,6 +11,7 @@
   02/03/2020         EPPlus Software AB       Added
  *************************************************************************************************/
  using OfficeOpenXml.Drawing;
+using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.Drawing.Controls;
 using OfficeOpenXml.FormulaParsing;
 using OfficeOpenXml.FormulaParsing.Excel.Functions;
@@ -25,6 +26,48 @@ namespace OfficeOpenXml.Core.Worksheet
 {
     internal static class WorksheetRangeHelper
     {
+        /// <summary>
+        /// Returns the series of all charts in the workbook, including all chart types of combo charts.
+        /// All worksheets are included, as a chart can be placed on another worksheet than its data.
+        /// </summary>
+        internal static IEnumerable<ExcelChartSerie> GetChartSeries(ExcelWorkbook workbook)
+        {
+            foreach (var ws in workbook.Worksheets)
+            {
+                foreach (var chart in GetCharts(ws.Drawings))
+                {
+                    foreach (var chartType in chart.PlotArea.ChartTypes)
+                    {
+                        foreach (var serie in chartType.Series)
+                        {
+                            yield return serie;
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns all charts in <paramref name="drawings"/>, including charts inside group shapes.
+        /// </summary>
+        internal static IEnumerable<ExcelChart> GetCharts(IEnumerable<ExcelDrawing> drawings)
+        {
+            foreach (var drawing in drawings)
+            {
+                if (drawing is ExcelChart chart)
+                {
+                    yield return chart;
+                }
+                else if (drawing is ExcelGroupShape group)
+                {
+                    foreach (var groupedChart in GetCharts(group.Drawings))
+                    {
+                        yield return groupedChart;
+                    }
+                }
+            }
+        }
+
         internal static void FixMergedCells(ExcelWorksheet ws, ExcelRangeBase range, eShiftTypeInsert shift)
         {
             if(shift==eShiftTypeInsert.Down)

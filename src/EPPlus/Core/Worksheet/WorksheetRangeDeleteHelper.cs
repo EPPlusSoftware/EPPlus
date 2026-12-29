@@ -56,7 +56,7 @@ namespace OfficeOpenXml.Core.Worksheet
                 var effectedAddress = GetAffectedRange(range, eShiftTypeDelete.Up);
 
                 DeleteDataValidations(range, eShiftTypeDelete.Up, ws, effectedAddress);
-                DeleteChartSerieAddress(range, eShiftTypeDelete.Up, ws, effectedAddress);
+                DeleteChartSerieAddress(range, eShiftTypeDelete.Up);
                 DeleteConditionalFormatting(range, eShiftTypeDelete.Up, ws, effectedAddress);
                 DeleteFilterAddress(range, effectedAddress, eShiftTypeDelete.Up);
                 DeleteSparkLinesAddress(range, eShiftTypeDelete.Up, effectedAddress);
@@ -131,7 +131,7 @@ namespace OfficeOpenXml.Core.Worksheet
                 var effectedAddress = GetAffectedRange(range, eShiftTypeDelete.Left);
                 DeleteDataValidations(range, eShiftTypeDelete.Left, ws, effectedAddress);
                 DeleteConditionalFormatting(range, eShiftTypeDelete.Left, ws, effectedAddress);
-                DeleteChartSerieAddress(range, eShiftTypeDelete.Left, ws, effectedAddress);
+                DeleteChartSerieAddress(range, eShiftTypeDelete.Left);
                 DeleteFilterAddress(range, effectedAddress, eShiftTypeDelete.Left);
                 DeleteSparkLinesAddress(range, eShiftTypeDelete.Left, effectedAddress);
 
@@ -578,26 +578,12 @@ namespace OfficeOpenXml.Core.Worksheet
             deletedCF.ForEach(cf => ws.ConditionalFormatting.Remove(cf));
         }
 
-        private static void DeleteChartSerieAddress(ExcelRangeBase range, eShiftTypeDelete shift, ExcelWorksheet ws, ExcelAddressBase effectedAddress)
+        private static void DeleteChartSerieAddress(ExcelRangeBase range, eShiftTypeDelete shift)
         {
-            foreach (var drawing in range.Worksheet.Drawings)
+            var isColumn = shift == eShiftTypeDelete.Left;
+            foreach (var serie in WorksheetRangeHelper.GetChartSeries(range.Worksheet.Workbook))
             {
-                if (drawing.DrawingType == eDrawingType.Chart)
-                {
-                    var chartSerie = drawing.As.Chart.Chart.Series;
-
-                    foreach (var serie in chartSerie)
-                    {
-                        if (shift == eShiftTypeDelete.Left)
-                        {
-                            serie.UpdateAddressesDelete(range._fromCol, range.Columns, effectedAddress, shift);
-                        }
-                        else if (shift == eShiftTypeDelete.Up)
-                        {
-                            serie.UpdateAddressesDelete(range._fromRow, range.Rows, effectedAddress, shift);
-                        }
-                    }
-                }
+                serie.UpdateAddressesDelete(range.Worksheet, isColumn ? range._fromCol : range._fromRow, isColumn ? range.Columns : range.Rows, shift);
             }
         }
 

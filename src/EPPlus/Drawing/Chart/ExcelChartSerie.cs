@@ -66,100 +66,85 @@ namespace OfficeOpenXml.Drawing.Chart
         }
 
         /// <summary>
-        /// 
+        /// Moves the addresses of the serie after entire rows or columns have been inserted.
         /// </summary>
-        /// <param name="fromCol"></param>
-        /// <param name="columns"></param>
-        /// <param name="affectedRange"></param>
-        /// <param name="insertType">Wheter Inserting rows or columns</param>
-        internal void UpdateAddressesInsert(int fromCol, int columns, ExcelAddressBase affectedRange, eShiftTypeInsert insertType)
+        /// <param name="changedWs">The worksheet where the rows or columns were inserted. Addresses on other worksheets are not changed.</param>
+        /// <param name="from">The first inserted row or column</param>
+        /// <param name="count">The number of inserted rows or columns</param>
+        /// <param name="shift">Down if rows are inserted, Right if columns are inserted</param>
+        internal void UpdateAddressesInsert(ExcelWorksheet changedWs, int from, int count, eShiftTypeInsert shift)
         {
-            Series = UpdateAddressString(Series, fromCol, columns, affectedRange, insertType);
-            XSeries = UpdateAddressString(XSeries, fromCol, columns, affectedRange, insertType);
+            // Whole columns and rows, like B:B, stay whole.
+            if (shift == eShiftTypeInsert.Right)
+                UpdateAddresses(changedWs, a => a._fromCol <= 1 && a._toCol >= ExcelPackage.MaxColumns ? a : a.AddColumn(from, count, setRefOnMinMax: false));
+            else
+                UpdateAddresses(changedWs, a => a._fromRow <= 1 && a._toRow >= ExcelPackage.MaxRows ? a : a.AddRow(from, count, setRefOnMinMax: false));
+        }
 
-            if(HeaderAddress != null && string.IsNullOrEmpty(HeaderAddress.FullAddress) == false)
+        /// <summary>
+        /// Moves the addresses of the serie after entire rows or columns have been deleted.
+        /// </summary>
+        /// <param name="changedWs">The worksheet where the rows or columns were deleted. Addresses on other worksheets are not changed.</param>
+        /// <param name="from">The first deleted row or column</param>
+        /// <param name="count">The number of deleted rows or columns</param>
+        /// <param name="shift">Up if rows are deleted, Left if columns are deleted</param>
+        internal void UpdateAddressesDelete(ExcelWorksheet changedWs, int from, int count, eShiftTypeDelete shift)
+        {
+            // Whole columns and rows, like B:B, stay whole.
+            if (shift == eShiftTypeDelete.Left)
+                UpdateAddresses(changedWs, a => a.DeleteColumn(from, count, adjustMaxCol: false));
+            else
+                UpdateAddresses(changedWs, a => a.DeleteRow(from, count, adjustMaxRow: false));
+        }
+
+        private protected virtual void UpdateAddresses(ExcelWorksheet changedWs, Func<ExcelAddressBase, ExcelAddressBase> update)
+        {
+            // Only set changed addresses: the setters rewrite the series xml.
+            var series = UpdateAddressString(Series, changedWs, update);
+            if (series != Series) Series = series;
+
+            var xSeries = UpdateAddressString(XSeries, changedWs, update);
+            if (xSeries != XSeries) XSeries = xSeries;
+
+            var header = HeaderAddress;
+            // A defined name is moved with the other names in the workbook.
+            if (header != null && header is ExcelNamedRange == false && string.IsNullOrEmpty(header.FullAddress) == false)
             {
-                var hAddress = UpdateAddressString(HeaderAddress.FullAddress, fromCol, columns, affectedRange, insertType);
-                HeaderAddress = new ExcelAddressBase(hAddress);
+                var headerAddress = UpdateAddressString(header.FullAddress, changedWs, update);
+                if (headerAddress != header.FullAddress) HeaderAddress = new ExcelAddressBase(headerAddress);
             }
         }
 
         /// <summary>
-        /// 
+        /// Applies <paramref name="update"/> to each area of the address that is on <paramref name="changedWs"/>.
+        /// Returns the original string if nothing is changed and an empty string if all areas are deleted.
         /// </summary>
-        /// <param name="fromCol"></param>
-        /// <param name="columns"></param>
-        /// <param name="affectedRange"></param>
-        /// <param name="insertType">Wheter Inserting rows or columns</param>
-        internal void UpdateAddressesDelete(int fromCol, int columns, ExcelAddressBase affectedRange, eShiftTypeDelete insertType)
+        private protected string UpdateAddressString(string address, ExcelWorksheet changedWs, Func<ExcelAddressBase, ExcelAddressBase> update)
         {
-            Series = UpdateAddressStringDelete(Series, fromCol, columns, affectedRange, insertType);
-            XSeries = UpdateAddressStringDelete(XSeries, fromCol, columns, affectedRange, insertType);
+            if (string.IsNullOrEmpty(address)) return address;
+            var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
+            if (ExcelCellBase.IsValidAddress(unwrapped) == false) return address;
 
-            if (HeaderAddress != null && string.IsNullOrEmpty(HeaderAddress.FullAddress) == false)
+            var isChanged = false;
+            var areas = new List<string>();
+            foreach (var area in new ExcelAddressBase(unwrapped).GetAllAddresses())
             {
-                var hAddress = UpdateAddressStringDelete(HeaderAddress.FullAddress, fromCol, columns, affectedRange, insertType);
-                HeaderAddress = new ExcelAddressBase(hAddress);
-            }
-        }
-
-        string UpdateAddressStringDelete(string address, int from, int numToDelete, ExcelAddressBase affectedRange, eShiftTypeDelete insertType)
-        {
-            if (string.IsNullOrEmpty(address) == false)
-            {
-                var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
-                if (ExcelCellBase.IsValidAddress(unwrapped))
+                // An address without a worksheet refers to the worksheet of the chart.
+                var wsName = string.IsNullOrEmpty(area.WorkSheetName) ? _chart.WorkSheet.Name : area.WorkSheetName;
+                var updated = area;
+                if (area.IsExternal == false && wsName.Equals(changedWs.Name, StringComparison.OrdinalIgnoreCase))
                 {
-                    var addressBase = new ExcelAddressBase(unwrapped);
-                    if (address != null && affectedRange.Collide(addressBase) != ExcelAddressBase.eAddressCollision.No)
-                    {
-                        if (insertType == eShiftTypeDelete.Left)
-                        {
-                            addressBase = addressBase.DeleteColumn(from, numToDelete);
-                        }
-                        else if (insertType == eShiftTypeDelete.Up)
-                        {
-                            addressBase = addressBase.DeleteRow(from, numToDelete);
-                        }
-                    }
-
-                    if(addressBase == null)
-                    {
-                        return "";
-                    }
-                    else
-                    {
-                        return ToChartFormula(addressBase);
-                    }
+                    updated = update(area);
+                    if (updated == null || updated.LocalAddress != area.LocalAddress) isChanged = true;
+                    if (updated == null) continue;      // The area is deleted
                 }
+                areas.Add(area.IsExternal ? area.FullAddress : ExcelCellBase.GetFullAddress(wsName, updated.LocalAddress));
             }
-            return address;
-        }
 
-
-        string UpdateAddressString(string address, int from, int numToAdd, ExcelAddressBase affectedRange, eShiftTypeInsert insertType)
-        {
-            if(string.IsNullOrEmpty(address) == false)
-            {
-                var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
-                if (ExcelCellBase.IsValidAddress(unwrapped))
-                {
-                    var addressBase = new ExcelAddressBase(unwrapped);
-                    if (address != null && affectedRange.Collide(addressBase) != ExcelAddressBase.eAddressCollision.No)
-                    {
-                        if(insertType == eShiftTypeInsert.Right)
-                        {
-                            addressBase = addressBase.AddColumn(from, numToAdd);
-                        }
-                        else if (insertType == eShiftTypeInsert.Down)
-                        {
-                            addressBase = addressBase.AddRow(from, numToAdd);
-                        }
-                    }
-                    return ToChartFormula(addressBase);
-                }
-            }
-            return address;
+            if (isChanged == false) return address;
+            if (areas.Count == 0) return "";
+            // A series with more than one area is a union, which Excel writes in parentheses.
+            return areas.Count > 1 ? "(" + string.Join(",", areas) + ")" : areas[0];
         }
 
         /// <summary>

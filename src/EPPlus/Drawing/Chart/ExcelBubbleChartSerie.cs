@@ -117,6 +117,7 @@ namespace OfficeOpenXml.Drawing.Chart
             {
                 if(string.IsNullOrEmpty(value))
                 {
+                    DeleteNode(string.Format("{0}/c:numRef", BUBBLESIZE_TOPPATH));   // Either a range or literals, never both.
                     GenerateLit();
                 }
                 else
@@ -132,6 +133,13 @@ namespace OfficeOpenXml.Drawing.Chart
                     DeleteNode(string.Format("{0}/c:numLit", BUBBLESIZE_TOPPATH));
                 }
             }
+        }
+
+        private protected override void UpdateAddresses(ExcelWorksheet changedWs, Func<ExcelAddressBase, ExcelAddressBase> update)
+        {
+            base.UpdateAddresses(changedWs, update);
+            var bubbleSize = UpdateAddressString(BubbleSize, changedWs, update);
+            if (bubbleSize != BubbleSize) BubbleSize = bubbleSize;
         }
 
         internal void GenerateLit()
