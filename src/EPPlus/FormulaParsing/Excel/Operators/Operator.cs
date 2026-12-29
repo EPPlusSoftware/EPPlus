@@ -36,7 +36,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
         internal const int PrecedenceConcat = 15;
         internal const int PrecedenceComparison = 25;
         internal const int PrecedenceAssign = 50;
-        internal const string IntersectIndicator = "isc";
+        internal const string IntersectIndicator = " ";
         internal const string AssignIndicator = "asg";
 
         private Operator() { }
@@ -418,6 +418,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                     _intersect = new Operator(Operators.Intersect, PrecedenceIntersect,
                                    (l, r, ctx) =>
                                    {
+                                       if (l.DataType == DataType.ExcelError) return l;
+                                       if (r.DataType == DataType.ExcelError) return r;
                                        FormulaRangeAddress la, ra;
                                        if(l.Result is IRangeInfo left)
                                        {
@@ -445,7 +447,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                                            ra = null;
                                        }
 
-                                       if (la!=null && ra!=null)
+                                       if (la != null && ra != null && la.WorksheetIx == ra.WorksheetIx)
                                        {
                                            var iA = la.Intersect(ra);
                                            if (iA == null)

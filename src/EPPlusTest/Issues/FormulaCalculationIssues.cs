@@ -192,7 +192,7 @@ namespace EPPlusTest.Issues
             Assert.AreEqual(9, tokens.Count);
             Assert.AreEqual(TokenType.WhiteSpace, tokens[4].TokenType);
             Assert.AreEqual(TokenType.Operator, tokens[6].TokenType);
-            Assert.AreEqual("isc", tokens[6].Value);
+            Assert.AreEqual(" ", tokens[6].Value);
         }
         [TestMethod]
         public void s637()

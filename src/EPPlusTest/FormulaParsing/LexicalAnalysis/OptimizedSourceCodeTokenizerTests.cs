@@ -525,7 +525,7 @@ namespace EPPlusTest.FormulaParsing.LexicalAnalysis
             Assert.AreEqual(TokenType.WhiteSpace, tokens[2].TokenType);
             Assert.AreEqual(TokenType.WhiteSpace, tokens[6].TokenType);
             Assert.AreEqual(TokenType.WhiteSpace, tokens[8].TokenType);
-            Assert.AreEqual("   ", tokens[8].Value);
+            Assert.AreEqual("  ", tokens[8].Value);
 
             input = "=( A1:B3 )( B2:C3  )  ";
             tokens = tokenizer.Tokenize( input);
