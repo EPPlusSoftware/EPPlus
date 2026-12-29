@@ -2251,6 +2251,19 @@ namespace OfficeOpenXml
             WorksheetRangeInsertHelper.InsertRow(this, rowFrom, rows, copyStylesFromRow);
         }
         /// <summary>
+        /// Inserts new rows into the spreadsheet.  Existing rows below the position are
+        /// shifted down.  All formula are updated to take account of the new row(s).
+        /// The properties chosen in <paramref name="copySettings"/> are copied from <paramref name="copyFromRow"/> to all inserted rows.
+        /// </summary>
+        /// <param name="rowFrom">The position of the new row(s)</param>
+        /// <param name="rows">Number of rows to insert.</param>
+        /// <param name="copyFromRow">The row to copy from, as numbered before the insert. 0 copies nothing.</param>
+        /// <param name="copySettings">What to copy from <paramref name="copyFromRow"/>. Combine values to copy more than one thing.</param>
+        public void InsertRow(int rowFrom, int rows, int copyFromRow, eRowCopySettings copySettings)
+        {
+            WorksheetRangeInsertHelper.InsertRow(this, rowFrom, rows, copyFromRow, copySettings);
+        }
+        /// <summary>
         /// Inserts new columns into the spreadsheet.  Existing columns below the position are 
         /// shifted down.  All formula are updated to take account of the new column(s).
         /// </summary>

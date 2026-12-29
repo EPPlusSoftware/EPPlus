@@ -61,6 +61,58 @@ namespace OfficeOpenXml
         EntireColumn
     }
     /// <summary>
+    /// What to copy from the source row to the new rows when inserting rows with
+    /// <see cref="ExcelWorksheet.InsertRow(int, int, int, eRowCopySettings)"/>.
+    /// The values can be combined.
+    /// </summary>
+    [Flags]
+    public enum eRowCopySettings
+    {
+        /// <summary>
+        /// Nothing is copied from the source row.
+        /// </summary>
+        None = 0,
+        /// <summary>
+        /// Cell styles and the row outline level are copied. This is what
+        /// <see cref="ExcelWorksheet.InsertRow(int, int, int)"/> copies.
+        /// </summary>
+        Styles = 1,
+        /// <summary>
+        /// Data validations that cover cells in the source row are extended to cover the same columns in the new rows.
+        /// Cells in the new rows that already have a data validation are left as they are.
+        /// </summary>
+        DataValidations = 2,
+        /// <summary>
+        /// Conditional formatting rules that cover cells in the source row are extended to cover the same columns in the new rows.
+        /// </summary>
+        ConditionalFormatting = 4,
+        /// <summary>
+        /// Cell formulas in the source row are copied to the new rows. Relative references are adjusted to the new row, like a copy in Excel.
+        /// Array formulas are not copied.
+        /// </summary>
+        Formulas = 8,
+        /// <summary>
+        /// If the source row is inside the worksheet's auto filter and the new rows are inserted directly below the filter, the filter is extended to include them.
+        /// </summary>
+        AutoFilter = 16,
+        /// <summary>
+        /// Sparklines placed in the source row are copied to the new rows, with their data ranges moved to the new row.
+        /// </summary>
+        Sparklines = 32,
+        /// <summary>
+        /// Chart series ranges on this worksheet that include the source row and end on the row directly above the new rows are extended to include them.
+        /// </summary>
+        ChartSeries = 64,
+        /// <summary>
+        /// Everything except <see cref="Styles"/>.
+        /// </summary>
+        AllExceptStyles = DataValidations | ConditionalFormatting | Formulas | AutoFilter | Sparklines | ChartSeries,
+        /// <summary>
+        /// Everything.
+        /// </summary>
+        All = Styles | AllExceptStyles
+    }
+    /// <summary>
     /// Algorithm for password hash
     /// </summary>
     internal enum eProtectedRangeAlgorithm
