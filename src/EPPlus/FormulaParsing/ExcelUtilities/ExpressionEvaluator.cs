@@ -144,6 +144,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
                 return left == null || left.ToString() == string.Empty;
             }
             if (expression == "=" && left == null) return true;
+            if (TryEvaluateLogicalValue(left, expression, out bool isMatch)) return isMatch;
             var operatorCandidate = GetNonAlphanumericStartChars(expression);
             if(!string.IsNullOrEmpty(operatorCandidate))
             {
@@ -218,6 +219,59 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             }
             
             return _wildCardValueMatcher.IsMatch(expression, left, convertNumericString) == 0;
+        }
+
+        /// <summary>
+        /// Handles the cases where the value or the criteria is TRUE or FALSE. A logical value is only equal to, less than or greater than another logical value.
+        /// </summary>
+        private static bool TryEvaluateLogicalValue(object left, string expression, out bool isMatch)
+        {
+            isMatch = false;
+            if (expression == null) return false;
+
+            var first = expression[0];
+            var operatorLength = 0;
+            if (first == '=')
+            {
+                operatorLength = 1;
+            }
+            else if (first == '<' || first == '>')
+            {
+                operatorLength = expression.Length > 1 && (expression[1] == '=' || (first == '<' && expression[1] == '>')) ? 2 : 1;
+            }
+
+            var criteria = IsOperand(expression, operatorLength, "TRUE");
+            var isLogicalCriteria = criteria || IsOperand(expression, operatorLength, "FALSE");
+            var isLogicalValue = left is bool;
+            if (!isLogicalValue && !isLogicalCriteria) return false;
+
+            var isNotEqualTo = operatorLength == 2 && expression[1] == '>';
+            if (!isLogicalValue || !isLogicalCriteria)
+            {
+                isMatch = isNotEqualTo;
+                return true;
+            }
+
+            var value = (bool)left;
+            if (isNotEqualTo)
+            {
+                isMatch = value != criteria;
+            }
+            else if (value == criteria)
+            {
+                isMatch = operatorLength != 1 || first == '=';
+            }
+            else
+            {
+                isMatch = first == (value ? '>' : '<');
+            }
+            return true;
+        }
+
+        private static bool IsOperand(string expression, int operatorLength, string operand)
+        {
+            return expression.Length == operatorLength + operand.Length
+                && string.Compare(expression, operatorLength, operand, 0, operand.Length, StringComparison.OrdinalIgnoreCase) == 0;
         }
 
         private bool TryConvertStringToDouble(string right, out double result)

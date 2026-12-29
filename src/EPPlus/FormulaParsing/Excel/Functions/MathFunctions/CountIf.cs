@@ -41,12 +41,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             {
                 expression = "0";
             }
-            if (IsNumeric(obj))
+            if (IsNumericNotBool(obj))
             {                
                 return _expressionEvaluator.Evaluate(ConvertUtil.GetValueDouble(obj), expression, true);
             }
             return _expressionEvaluator.Evaluate(obj, expression, false);
         }
+
+        private static bool IsEqual(object value, object criteria)
+        {
+            return value is bool == criteria is bool
+                && ConvertUtil.GetValueDouble(value, false, false, true) == ConvertUtil.GetValueDouble(criteria, false, false, true);
+        }
+
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -84,7 +91,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                             }
                             else
                             {
-                                if (ConvertUtil.IsNumericOrDate(v, true, true) && ConvertUtil.GetValueDouble(v, false, false, true) == ConvertUtil.GetValueDouble(arg1, false, false, true))
+                                if (ConvertUtil.IsNumericOrDate(v, true, true) && IsEqual(v, arg1))
                                 {
                                     result++;
                                 }
@@ -111,7 +118,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         else
                         {
                             var v = cse.Value._value;
-                            if (ConvertUtil.IsNumericOrDate(v,true,true) && ConvertUtil.GetValueDouble(v, false, false,true) == ConvertUtil.GetValueDouble(arg1, false,false, true))
+                            if (ConvertUtil.IsNumericOrDate(v, true, true) && IsEqual(v, arg1))
                             {
                                 result++;
                             }
@@ -137,7 +144,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                     }
                     else
                     {
-                        if (ConvertUtil.GetValueDouble(arg.Value, false, false, true) == ConvertUtil.GetValueDouble(arg1, false, false, true))
+                        if (IsEqual(arg.Value, arg1))
                         {
                             result++;
                         }
@@ -155,7 +162,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 }
                 else
                 {
-                    if (range.Value != null && ConvertUtil.GetValueDouble(range.Value, false, false, true) == ConvertUtil.GetValueDouble(arg1, false, false, true))
+                    if (range.Value != null && IsEqual(range.Value, arg1))
                     {
                         result++;
                     }
