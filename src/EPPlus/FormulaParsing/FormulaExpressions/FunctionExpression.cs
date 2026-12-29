@@ -159,7 +159,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                         }
                         return new CompileResult(ExcelErrorValue.Create(eErrorType.Value), DataType.ExcelError);
                     }
-                    return new CompileResult(result.ResultNumeric * _negate, result.DataType);
+                    return new CompileResult(_negate < 0 ? 0d - result.ResultNumeric : result.ResultNumeric, result.DataType);
                 }
                 return result;
             }

@@ -128,7 +128,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 
             else if (IsNumeric || IsNumericString)
             {
-                return new CompileResult(ResultNumeric * -1, DataType.Decimal);
+                return new CompileResult(0d - ResultNumeric, DataType.Decimal);
             }
             else if (DataType != DataType.ExcelError)
             {
