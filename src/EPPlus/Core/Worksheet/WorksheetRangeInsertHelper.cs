@@ -1093,7 +1093,7 @@ namespace OfficeOpenXml.Core.Worksheet
             if (ws._formulas == null) return;
 
             // Collect first: the cell store must not change while it is enumerated.
-            var formulas = new List<KeyValuePair<int, string>>();
+            var formulas = new List<KeyValuePair<int, IList<Token>>>();
             using (var cse = new CellStoreEnumerator<object>(ws._formulas, sourceRow, 1, sourceRow, ExcelPackage.MaxColumns))
             {
                 while (cse.Next())
@@ -1101,10 +1101,10 @@ namespace OfficeOpenXml.Core.Worksheet
                     if (cse.Value == null) continue;
                     // Shared formulas also have the ArrayFormula cell flag, so check the formula type instead.
                     if (cse.Value is int sfIndex && ws._sharedFormulas[sfIndex].FormulaType == FormulaType.Array) continue;
-                    var r1c1 = ws.GetFormulaR1C1(sourceRow, cse.Column);
-                    if (string.IsNullOrEmpty(r1c1) == false)
+                    var formula = ws.GetFormula(sourceRow, cse.Column);
+                    if (string.IsNullOrEmpty(formula) == false)
                     {
-                        formulas.Add(new KeyValuePair<int, string>(cse.Column, r1c1));
+                        formulas.Add(new KeyValuePair<int, IList<Token>>(cse.Column, SourceCodeTokenizer.Default.Tokenize(formula)));
                     }
                 }
             }
@@ -1113,9 +1113,72 @@ namespace OfficeOpenXml.Core.Worksheet
             {
                 for (var row = rowFrom; row <= rowTo; row++)
                 {
-                    ws.SetFormula(row, f.Key, R1C1Translator.FromR1C1Formula(f.Value, row, f.Key));
+                    ws.SetFormula(row, f.Key, GetFormulaForInsertedRow(f.Value, ws.Name, rowFrom, rowTo, sourceRow, row));
                 }
             }
+        }
+
+        /// <summary>
+        /// Translates a formula from the source row to one of the inserted rows, like Insert Copied Cells in Excel.
+        /// The formula has already been shifted by the insert, so the offset of a relative reference is calculated from the
+        /// positions before the insert. Absolute references keep their shifted row.
+        /// </summary>
+        private static string GetFormulaForInsertedRow(IList<Token> tokens, string wsName, int rowFrom, int rowTo, int sourceRow, int newRow)
+        {
+            var rows = rowTo - rowFrom + 1;
+            var sourceRowBeforeInsert = sourceRow > rowTo ? sourceRow - rows : sourceRow;
+
+            var sb = new StringBuilder();
+            var isShiftedSheet = true;  // False if the current reference is to another worksheet or workbook, which the insert has not shifted.
+            var isExternal = false;
+            foreach (var token in tokens)
+            {
+                if (token.Value != ":" && (token.TokenTypeIsSet(TokenType.Operator) || token.TokenTypeIsSet(TokenType.Comma)))
+                {
+                    // A new reference starts. The sheet applies to both ends of a range: in Sheet2!A1:B2 the second address has no sheet token.
+                    isShiftedSheet = true;
+                    isExternal = false;
+                }
+                else if (token.TokenTypeIsSet(TokenType.ExternalReference))
+                {
+                    isExternal = true;
+                    isShiftedSheet = false;
+                }
+                else if (token.TokenTypeIsSet(TokenType.WorksheetNameContent))
+                {
+                    isShiftedSheet = isExternal == false && token.Value.Replace("''", "'").Equals(wsName, StringComparison.OrdinalIgnoreCase);
+                }
+
+                if (token.TokenTypeIsSet(TokenType.CellAddress) || token.TokenTypeIsSet(TokenType.FullRowAddress))
+                {
+                    sb.Append(TranslateRow(token.Value, isShiftedSheet, rowTo, rows, newRow - sourceRowBeforeInsert));
+                }
+                else if (token.TokenTypeIsSet(TokenType.Operator) && token.Value == FormulaParsing.Excel.Operators.Operator.IntersectIndicator)
+                {
+                    sb.Append(' ');
+                }
+                else
+                {
+                    sb.Append(token.Value);
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Moves the row of a single cell (A1, $A1) or full row (1) reference. Absolute rows are returned unchanged.
+        /// </summary>
+        private static string TranslateRow(string address, bool isShiftedSheet, int rowTo, int rows, int offset)
+        {
+            var ix = address.Length;
+            while (ix > 0 && address[ix - 1] >= '0' && address[ix - 1] <= '9') ix--;
+            if (ix == address.Length || (ix > 0 && address[ix - 1] == '$')) return address;
+
+            var row = int.Parse(address.Substring(ix), CultureInfo.InvariantCulture);
+            if (isShiftedSheet && row > rowTo) row -= rows;     // Back to the row before the insert
+
+            row += offset;
+            return row < 1 || row > ExcelPackage.MaxRows ? "#REF!" : address.Substring(0, ix) + row.ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -1174,6 +1237,20 @@ namespace OfficeOpenXml.Core.Worksheet
         private static void CopyDataValidationsFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
         {
             var dvs = ws.DataValidations;
+            // Validations ending directly above the insert have been extended to the new rows, but the range dictionary only shifts.
+            // Add the new rows to it, so they are not seen as free below. Merge leaves rows that are already covered as they are.
+            foreach (ExcelDataValidation dv in dvs)
+            {
+                if (dv.Address == null) continue;
+                foreach (var a in dv.Address.GetAllAddresses())
+                {
+                    if (a._fromRow <= rowFrom && a._toRow >= rowTo)
+                    {
+                        dvs._validationsRD.Merge(rowFrom, a._fromCol, rowTo, a._toCol, dv);
+                    }
+                }
+            }
+
             // ToList: changing an address must not affect the enumeration.
             foreach (ExcelDataValidation dv in dvs.ToList())
             {
