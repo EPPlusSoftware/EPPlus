@@ -39,9 +39,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
             var valueRange = ArgToArray(arguments, 1);
             var dateRange = ArgToArray(arguments, 2);
-            //Excel returns #VALUE! if the first value or date is invalid, otherwise #NUM!.
-            if (!HasNumericFirstCell(valueRange) || !HasNumericFirstCell(dateRange)) return CompileResult.GetErrorResult(eErrorType.Value);
-            if (valueRange?.GetNCells() != dateRange?.GetNCells() || !TryGetDates(dateRange, out List<DateTime> dates) || values.Count != dates.Count)
+            var hasSameSize = valueRange?.GetNCells() == dateRange?.GetNCells();
+            //Excel returns #VALUE! if the first value or date is invalid, otherwise #NUM!. Different sizes are checked first, except for a single value.
+            if (IsFirstCellInvalid(valueRange, hasSameSize) || IsFirstCellInvalid(dateRange, hasSameSize)) return CompileResult.GetErrorResult(eErrorType.Value);
+            if (!hasSameSize || !TryGetDates(dateRange, out List<DateTime> dates) || values.Count != dates.Count)
                 return CreateResult(eErrorType.Num);
             var firstDate = dates.First();
             var result = 0d;
@@ -55,9 +56,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
             return CreateResult(result, DataType.Decimal);
         }
 
-        private static bool HasNumericFirstCell(IRangeInfo range)
+        private static bool IsFirstCellInvalid(IRangeInfo range, bool hasSameSize)
         {
-            return range == null || TryGetNumber(range.GetOffset(0, 0), out _);
+            return range != null && (hasSameSize || range.GetNCells() == 1) && !TryGetNumber(range.GetOffset(0, 0), out _);
         }
 
         private static bool TryGetDates(IRangeInfo range, out List<DateTime> dates)
