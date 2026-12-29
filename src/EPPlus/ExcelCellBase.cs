@@ -1390,7 +1390,8 @@ namespace OfficeOpenXml
 
         /// <summary>
         /// Moves or resizes a range when cells are inserted or deleted.
-        /// If only a part of the range is shifted, for example A3:Z3 when A1:H1 is inserted, the range is unchanged.
+        /// If only a part of the range is shifted, for example A3:Z3 when A1:H1 is inserted, the range is unchanged,
+        /// unless one side of it is deleted. A3:Z3 becomes I3:Z3 when A3:H3 is deleted.
         /// </summary>
         private static string ShiftCellRange(string start, string end, ExcelAddressBase range, ExcelAddressBase effectedRange, int rowIncrement, int colIncrement)
         {
@@ -1412,13 +1413,41 @@ namespace OfficeOpenXml
 
             if (isShifted == false)
             {
-                return start + ":" + end;
+                fromRow = s._fromRow; toRow = e._fromRow; fromCol = s._fromCol; toCol = e._fromCol;
+                if (rowIncrement < 0 && Math.Min(fromRow, toRow) >= range._fromRow && Math.Max(fromRow, toRow) <= range._toRow)
+                {
+                    RemoveDeletedSide(ref fromCol, ref toCol, range._fromCol, range._toCol);
+                }
+                else if (colIncrement < 0 && Math.Min(fromCol, toCol) >= range._fromCol && Math.Max(fromCol, toCol) <= range._toCol)
+                {
+                    RemoveDeletedSide(ref fromRow, ref toRow, range._fromRow, range._toRow);
+                }
+                isValid = true;
             }
             if (isValid == false)
             {
                 return "#REF!";
             }
             return GetAddress(fromRow, s._fromRowFixed, fromCol, s._fromColFixed) + ":" + GetAddress(toRow, e._fromRowFixed, toCol, e._fromColFixed);
+        }
+
+        /// <summary>
+        /// Removes the deleted rows, or columns, from the start or the end of a range. A gap in the middle does not change the range.
+        /// </summary>
+        private static void RemoveDeletedSide(ref int from, ref int to, int deletedFrom, int deletedTo)
+        {
+            if (from > to)  // Written in reverse order, like C3:A3
+            {
+                RemoveDeletedSide(ref to, ref from, deletedFrom, deletedTo);
+            }
+            else if (deletedFrom <= from && deletedTo >= from)
+            {
+                from = deletedTo + 1;
+            }
+            else if (deletedFrom <= to && deletedTo >= to)
+            {
+                to = deletedFrom - 1;
+            }
         }
 
         /// <summary>
