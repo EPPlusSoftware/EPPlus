@@ -33,6 +33,14 @@ namespace OfficeOpenXml.Utils.TypeConversion
             public static NumberStyles Number = NumberStyles.Float | NumberStyles.AllowThousands;
             public static DateTimeStyles DateTime = DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeLocal;
         }
+        /// <summary>
+        /// Converts a value to text. Logical values are converted to TRUE or FALSE, as in Excel.
+        /// </summary>
+        internal static string GetValueText(object value)
+        {
+            if (value is bool b) return b ? "TRUE" : "FALSE";
+            return value?.ToString();
+        }
         internal static bool IsNumericOrDate(object candidate)
         {
             if (candidate == null) return false;

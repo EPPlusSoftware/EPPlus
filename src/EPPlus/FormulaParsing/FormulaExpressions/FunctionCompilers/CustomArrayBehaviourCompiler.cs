@@ -189,7 +189,9 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                     if (!isError)
                     {
                         var result = Function.ExecuteInternal(argList, context);
-                        resultRange.SetValue(row, col, result.Result);
+                        //A cell in the result can only hold one value, so the first cell is used if the function returns a range.
+                        var value = result.Result is IRangeInfo ri ? ri.GetOffset(0, 0) : result.Result;
+                        resultRange.SetValue(row, col, value);
                     }
                 }
             }

@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using OfficeOpenXml.Utils.TypeConversion;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
 {
@@ -50,7 +51,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                         {
                             return CompileResult.GetErrorResult(eev.Type);
                         }
-                        sb.Append(cell.Value);
+                        sb.Append(ConvertUtil.GetValueText(cell.Value));
                     }
                 }
                 else
@@ -62,7 +63,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                         {
                             return CompileResult.GetErrorResult(eev.Type);
                         }
-                        sb.Append(v);
+                        sb.Append(ConvertUtil.GetValueText(v));
                     }
                 }
             }
