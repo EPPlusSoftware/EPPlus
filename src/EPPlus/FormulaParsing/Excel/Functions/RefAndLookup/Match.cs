@@ -44,15 +44,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                 if (matchType > 1 || matchType < -1) return CreateResult(eErrorType.Value);
             }
             int index;
-            if(matchType == 1)
+            if(matchType != 0)
             {
-                index = LookupBinarySearch.BinarySearch(searchedValue, lookupRange, true, new LookupComparer(LookupMatchMode.ExactMatchReturnNextSmaller));
-                index = LookupBinarySearch.GetMatchIndex(index, lookupRange, LookupMatchMode.ExactMatchReturnNextSmaller, true);
-            }
-            else if(matchType == -1)
-            {
-                index = LookupBinarySearch.BinarySearch(searchedValue, lookupRange, false, new LookupComparer(LookupMatchMode.ExactMatchReturnNextLarger));
-                index = LookupBinarySearch.GetMatchIndex(index, lookupRange, LookupMatchMode.ExactMatchReturnNextLarger, false);
+                index = LookupBinarySearch.SearchApproximate(searchedValue, lookupRange, matchType == 1, context);
             }
             else
             {
@@ -64,8 +58,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             {
                 return CompileResult.GetErrorResult(eErrorType.NA);
             }
-            var max = LookupBinarySearch.GetMaxIndex(lookupRange);
-            return CreateResult(index >= max ? index : index + 1, DataType.Integer);
+            return CreateResult(index + 1, DataType.Integer);
         }
 		/// <summary>
 		/// If the function is allowed in a pivot table calculated field

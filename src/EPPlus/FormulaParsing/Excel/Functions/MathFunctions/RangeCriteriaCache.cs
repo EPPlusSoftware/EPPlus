@@ -11,6 +11,7 @@
   02/09/2026         EPPlus Software AB       RangeCriteria performance optimization
  *************************************************************************************************/
 using System.Collections.Generic;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils;
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
@@ -31,6 +32,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         private Dictionary<int, List<object>> _flattenedRanges;
         private Dictionary<int, List<int>> _matchIndexes;
         private HashSet<int> _rangesWithFormulas;
+        private Dictionary<string, LookupTypePositions> _typePositions;
 
         private Queue<int> _flattenedRangesOrder;
         private Queue<int> _matchIndexesOrder;
@@ -189,6 +191,39 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
 
         /// <summary>
+        /// Gets the positions of the cells of the supplied type in a lookup range, or null if not cached.
+        /// </summary>
+        public LookupTypePositions GetTypePositions(FormulaRangeAddress address, LookupValueType valueType, LookupRangeDirection direction)
+        {
+            if (_typePositions == null) return null;
+            return _typePositions.TryGetValue(CreateTypePositionsKey(address, valueType, direction), out var positions) ? positions : null;
+        }
+
+        /// <summary>
+        /// Registers the number of cells a lookup skipped because they were of another type than the lookup value.
+        /// </summary>
+        public void AddSkippedCells(FormulaRangeAddress address, LookupValueType valueType, LookupRangeDirection direction, int cells)
+        {
+            var maxCapacity = _settings?.MaxMatchIndexes ?? DEFAULT_MAX_MATCH_INDEXES;
+            if (maxCapacity <= 0) return;
+
+            if (_typePositions == null) _typePositions = new Dictionary<string, LookupTypePositions>();
+            var key = CreateTypePositionsKey(address, valueType, direction);
+            if (!_typePositions.TryGetValue(key, out var positions))
+            {
+                if (_typePositions.Count >= maxCapacity) _typePositions.Clear();
+                positions = new LookupTypePositions();
+                _typePositions[key] = positions;
+            }
+            positions.SkippedCells += cells;
+        }
+
+        private string CreateTypePositionsKey(FormulaRangeAddress address, LookupValueType valueType, LookupRangeDirection direction)
+        {
+            return CreateRangeKey(address) + "|" + (int)valueType + "|" + (int)direction;
+        }
+
+        /// <summary>
         /// Clears all cached data. Should be called after calculation completes.
         /// </summary>
         public void Clear()
@@ -196,6 +231,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             _flattenedRanges?.Clear();
             _matchIndexes?.Clear();
             _rangesWithFormulas?.Clear();
+            _typePositions?.Clear();
             _flattenedRangesOrder?.Clear();
             _matchIndexesOrder?.Clear();
             _keyToId?.Clear();

@@ -74,8 +74,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             }
             else
             {
-                index = LookupBinarySearch.SearchAscFullRange(searchedValue, lookupRange, new LookupComparer(LookupMatchMode.ExactMatchReturnNextSmaller), LookupRangeDirection.Horizontal);
-                index = LookupBinarySearch.GetMatchIndex(index, lookupRange, LookupMatchMode.ExactMatchReturnNextSmaller, true);
+                index = LookupBinarySearch.SearchApproximate(searchedValue, lookupRange, true, context, LookupRangeDirection.Horizontal);
                 if (index < 0)
                 {
                     return CreateResult(eErrorType.NA);
