@@ -1089,7 +1089,9 @@ namespace OfficeOpenXml.Core.Worksheet
                 {
                     if (cse.Value == null) continue;
                     // Shared formulas also have the ArrayFormula cell flag, so check the formula type instead.
-                    if (cse.Value is int sfIndex && ws._sharedFormulas[sfIndex].FormulaType == FormulaType.Array) continue;
+                    // Calculate stores formulas that need array evaluation, like SUM(A3:B3*2), as dynamic arrays. Those are copied.
+                    if (cse.Value is int sfIndex && ws._sharedFormulas[sfIndex].FormulaType == FormulaType.Array &&
+                        IsDynamicArrayStart(ws, sourceRow, cse.Column) == false) continue;
                     var formula = ws.GetFormula(sourceRow, cse.Column);
                     if (string.IsNullOrEmpty(formula) == false)
                     {
@@ -1100,11 +1102,38 @@ namespace OfficeOpenXml.Core.Worksheet
 
             foreach (var f in formulas)
             {
+                var isDynamicArray = IsDynamicArrayStart(ws, sourceRow, f.Key);
+                var canBeDynamicArray = ws._flags.GetFlagValue(sourceRow, f.Key, CellFlags.CanBeDynamicArray);
                 for (var row = rowFrom; row <= rowTo; row++)
                 {
-                    ws.SetFormula(row, f.Key, GetFormulaForInsertedRow(f.Value, ws.Name, rowFrom, rowTo, sourceRow, row));
+                    var formula = GetFormulaForInsertedRow(f.Value, ws.Name, rowFrom, rowTo, sourceRow, row);
+                    if (isDynamicArray)
+                    {
+                        // Only the first cell is set. The output range is determined when the formula is calculated, by EPPlus or Excel.
+                        ws.Cells[row, f.Key].CreateArrayFormula(formula, true);
+                    }
+                    else
+                    {
+                        ws.SetFormula(row, f.Key, formula);
+                        // SetFormula allows dynamic arrays. Keep implicit intersection if the source uses it.
+                        ws._flags.SetFlagValue(row, f.Key, canBeDynamicArray, CellFlags.CanBeDynamicArray);
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns true if the cell is the first cell of a dynamic array formula. False for the other cells in its output range
+        /// and for legacy array formulas (Ctrl+Shift+Enter).
+        /// </summary>
+        private static bool IsDynamicArrayStart(ExcelWorksheet ws, int row, int col)
+        {
+            if (ws._formulas.GetValue(row, col) is int ix && ws._sharedFormulas[ix].FormulaType == FormulaType.Array)
+            {
+                var f = ws._sharedFormulas[ix];
+                return f.StartRow == row && f.StartCol == col && ws.Workbook.Metadata.IsFormulaDynamic(ws._metadataStore.GetValue(row, col).cm);
+            }
+            return false;
         }
 
         /// <summary>
@@ -1172,15 +1201,17 @@ namespace OfficeOpenXml.Core.Worksheet
 
         /// <summary>
         /// Returns the parts of <paramref name="address"/> that intersect the source row, as column spans,
-        /// leaving out the parts that already cover all the new rows.
+        /// leaving out the parts where <paramref name="address"/> already covers all the new rows.
         /// </summary>
         private static List<ExcelAddressBase> GetColumnSpansToCopy(ExcelAddressBase address, int rowFrom, int rowTo, int sourceRow)
         {
             var spans = new List<ExcelAddressBase>();
-            foreach (var a in address.GetAllAddresses())
+            var areas = address.GetAllAddresses();
+            foreach (var a in areas)
             {
                 if (a._fromRow > sourceRow || a._toRow < sourceRow) continue;          // Not on the source row
-                if (a._fromRow <= rowFrom && a._toRow >= rowTo) continue;              // Already covers the new rows
+                // Already covers the new rows. This can be another area, as one ending directly above the insert is extended by it.
+                if (areas.Any(c => c._fromRow <= rowFrom && c._toRow >= rowTo && c._fromCol <= a._fromCol && c._toCol >= a._toCol)) continue;
                 spans.Add(new ExcelAddressBase(rowFrom, a._fromCol, rowTo, a._toCol));
             }
             return spans;
@@ -1190,10 +1221,12 @@ namespace OfficeOpenXml.Core.Worksheet
         /// Adds <paramref name="newParts"/> to <paramref name="address"/>. A part directly below or above an existing part
         /// with the same columns is merged into it, so A2:A4 plus A5:A6 gives A2:A6 rather than A2:A4,A5:A6.
         /// The existing parts keep their order, so the top-left cell that relative formulas are anchored to does not change.
+        /// If the rule has a formula and the new parts are above all existing parts, the topmost part is placed first, see <see cref="TryMoveRuleFormula"/>.
         /// </summary>
-        private static string AddAddressParts(ExcelAddressBase address, List<ExcelAddressBase> newParts)
+        private static string AddAddressParts(ExcelAddressBase address, List<ExcelAddressBase> newParts, bool hasFormula)
         {
             var parts = new List<ExcelAddressBase>(address.GetAllAddresses());
+            var topRow = GetTopRow(address);
             foreach (var np in newParts)
             {
                 var merged = false;
@@ -1207,9 +1240,9 @@ namespace OfficeOpenXml.Core.Worksheet
                         merged = true;
                         break;
                     }
-                    if (np._toRow + 1 == p._fromRow && i > 0)
+                    if (np._toRow + 1 == p._fromRow && (i > 0 || np._fromRow < topRow))
                     {
-                        // Extending the first part upwards would move the anchor cell of relative formulas, so only do it for later parts.
+                        // Extending the first part upwards moves the anchor cell of relative formulas, so only do it if the formula is moved as well.
                         parts[i] = new ExcelAddressBase(np._fromRow, p._fromCol, p._toRow, p._toCol);
                         merged = true;
                         break;
@@ -1220,7 +1253,31 @@ namespace OfficeOpenXml.Core.Worksheet
                     parts.Add(np);
                 }
             }
+            if (hasFormula && newParts[0]._fromRow < topRow)
+            {
+                parts = parts.OrderBy(x => x._fromRow).ThenBy(x => x._fromCol).ToList();
+            }
             return string.Join(",", parts.Select(x => x.Address));
+        }
+
+        private static int GetTopRow(ExcelAddressBase address)
+        {
+            return address.GetAllAddresses().Min(x => x._fromRow);
+        }
+
+        /// <summary>
+        /// Excel reads the relative references of a rule from its topmost row, so if the new rows are above it the formula is moved there.
+        /// Returns false if a reference would end up outside the worksheet.
+        /// </summary>
+        private static bool TryMoveRuleFormula(ExcelWorksheet ws, ExcelAddressBase address, string formula, int rowFrom, out string movedFormula)
+        {
+            movedFormula = formula;
+            var topRow = GetTopRow(address);
+            if (string.IsNullOrEmpty(formula) || rowFrom >= topRow) return true;
+
+            // With MaxRows as the last inserted row no reference is moved back to before the insert, so all relative rows move by rowFrom - topRow.
+            movedFormula = GetFormulaForInsertedRow(SourceCodeTokenizer.Default.Tokenize(formula), ws.Name, 1, ExcelPackage.MaxRows, topRow, rowFrom);
+            return movedFormula.Contains("#REF!") == false || formula.Contains("#REF!");
         }
 
         private static void CopyDataValidationsFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
@@ -1264,13 +1321,20 @@ namespace OfficeOpenXml.Core.Worksheet
                 }
                 if (newParts.Count == 0) continue;
 
+                dvs.GetFormulas(dv, out IExcelDataValidationFormula formula, out IExcelDataValidationFormula formula2);
+                if (TryMoveRuleFormula(ws, dv.Address, formula?.ExcelFormula, rowFrom, out var movedFormula) == false ||
+                    TryMoveRuleFormula(ws, dv.Address, formula2?.ExcelFormula, rowFrom, out var movedFormula2) == false) continue;
+
                 foreach (var p in newParts)
                 {
                     dvs._validationsRD.Add(p._fromRow, p._fromCol, p._toRow, p._toCol, dv);
                 }
-                var newAddress = new ExcelAddressBase(AddAddressParts(dv.Address, newParts));
+                var newAddress = new ExcelAddressBase(AddAddressParts(dv.Address, newParts, string.IsNullOrEmpty(formula?.ExcelFormula) == false || string.IsNullOrEmpty(formula2?.ExcelFormula) == false));
                 dvs.dvQuadTree.UpdateAddress(dv.Address, newAddress, dv);
                 dv.SetAddress(newAddress.Address);
+                // Only set changed formulas. A validation with a value or a list of values has no formula.
+                if (formula?.ExcelFormula != movedFormula) formula.ExcelFormula = movedFormula;
+                if (formula2?.ExcelFormula != movedFormula2) formula2.ExcelFormula = movedFormula2;
             }
         }
 
@@ -1282,7 +1346,18 @@ namespace OfficeOpenXml.Core.Worksheet
                 if (cfr.Address == null) continue;
                 var spans = GetColumnSpansToCopy(cfr.Address, rowFrom, rowTo, sourceRow);
                 if (spans.Count == 0) continue;
-                cfr.Address = new ExcelAddress(AddAddressParts(cfr.Address, spans));
+
+                var formula = cfr.Formula;
+                var formula2 = cfr.Formula2;
+                if (TryMoveRuleFormula(ws, cfr.Address, formula, rowFrom, out var movedFormula) == false ||
+                    TryMoveRuleFormula(ws, cfr.Address, formula2, rowFrom, out var movedFormula2) == false) continue;
+
+                // The field, as the Formula property of text rules is null if they compare with a fixed text.
+                cfr.Address = new ExcelAddress(AddAddressParts(cfr.Address, spans, string.IsNullOrEmpty(cfr._formula) == false));
+                // Some rules create their formula from the address. Leave those that were updated when the address was set.
+                if (cfr.Formula == formula && formula != movedFormula) cfr.Formula = movedFormula;
+                if (cfr.Formula2 == formula2 && formula2 != movedFormula2) cfr.Formula2 = movedFormula2;
+                cfr.Tokens = null;      // Cached from the previous formula
             }
         }
 

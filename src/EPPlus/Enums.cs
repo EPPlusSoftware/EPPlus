@@ -88,7 +88,9 @@ namespace OfficeOpenXml
         ConditionalFormatting = 4,
         /// <summary>
         /// Cell formulas in the source row are copied to the new rows. Relative references are adjusted to the new row, like a copy in Excel.
-        /// Array formulas are not copied.
+        /// Dynamic array formulas are copied from their first cell and formulas using implicit intersection keep using it.
+        /// Legacy array formulas (Ctrl+Shift+Enter) are not copied.
+        /// Calculate after copying dynamic array formulas, to get their values and output ranges.
         /// </summary>
         Formulas = 8,
         /// <summary>
