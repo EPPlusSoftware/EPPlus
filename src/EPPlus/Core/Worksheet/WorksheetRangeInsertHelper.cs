@@ -37,7 +37,8 @@ namespace OfficeOpenXml.Core.Worksheet
     {
         internal static void InsertRow(ExcelWorksheet ws, int rowFrom, int rows, int copyStylesFromRow)
         {
-            InsertRow(ws, rowFrom, rows, copyStylesFromRow, eRowCopySettings.Styles);
+            // Values below 1 have always meant "copy nothing" in this overload.
+            InsertRow(ws, rowFrom, rows, Math.Max(copyStylesFromRow, 0), eRowCopySettings.Styles);
         }
 
         internal static void InsertRow(ExcelWorksheet ws, int rowFrom, int rows, int copyFromRow, eRowCopySettings copySettings)
@@ -1333,21 +1334,57 @@ namespace OfficeOpenXml.Core.Worksheet
 
         private static void ExtendChartSeriesFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
         {
-            foreach (var drawing in ws.Drawings)
+            // A chart can be placed on another worksheet than its data, so check all of them.
+            foreach (var chartWs in ws.Workbook.Worksheets)
             {
-                if (drawing.DrawingType != eDrawingType.Chart) continue;
-                foreach (var serie in drawing.As.Chart.Chart.Series)
+                foreach (var chart in GetCharts(chartWs.Drawings))
                 {
-                    // Only set changed addresses: the setters rewrite the series xml.
-                    var series = ExtendSerieAddress(ws, serie, serie.Series, rowFrom, rowTo, sourceRow);
-                    if (series != serie.Series) serie.Series = series;
-                    var xSeries = ExtendSerieAddress(ws, serie, serie.XSeries, rowFrom, rowTo, sourceRow);
-                    if (xSeries != serie.XSeries) serie.XSeries = xSeries;
+                    if (chart.IsPivotChart) continue;   // The series of a pivot chart are controlled by the pivot table.
+
+                    // A combo chart has one set of series per chart type.
+                    foreach (var chartType in chart.PlotArea.ChartTypes)
+                    {
+                        foreach (var serie in chartType.Series)
+                        {
+                            // Only set changed addresses: the setters rewrite the series xml.
+                            var series = ExtendSerieAddress(ws, chartWs, serie, serie.Series, rowFrom, rowTo, sourceRow);
+                            if (series != serie.Series) serie.Series = series;
+                            var xSeries = ExtendSerieAddress(ws, chartWs, serie, serie.XSeries, rowFrom, rowTo, sourceRow);
+                            if (xSeries != serie.XSeries) serie.XSeries = xSeries;
+
+                            if (serie is ExcelBubbleChartSerie bubbleSerie)
+                            {
+                                var bubbleSize = ExtendSerieAddress(ws, chartWs, serie, bubbleSerie.BubbleSize, rowFrom, rowTo, sourceRow);
+                                if (bubbleSize != bubbleSerie.BubbleSize) bubbleSerie.BubbleSize = bubbleSize;
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        private static string ExtendSerieAddress(ExcelWorksheet ws, ExcelChartSerie serie, string address, int rowFrom, int rowTo, int sourceRow)
+        /// <summary>
+        /// Returns all charts in <paramref name="drawings"/>, including charts inside group shapes.
+        /// </summary>
+        private static IEnumerable<ExcelChart> GetCharts(IEnumerable<ExcelDrawing> drawings)
+        {
+            foreach (var drawing in drawings)
+            {
+                if (drawing is ExcelChart chart)
+                {
+                    yield return chart;
+                }
+                else if (drawing is ExcelGroupShape group)
+                {
+                    foreach (var groupedChart in GetCharts(group.Drawings))
+                    {
+                        yield return groupedChart;
+                    }
+                }
+            }
+        }
+
+        private static string ExtendSerieAddress(ExcelWorksheet ws, ExcelWorksheet chartWs, ExcelChartSerie serie, string address, int rowFrom, int rowTo, int sourceRow)
         {
             if (string.IsNullOrEmpty(address)) return address;
             var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
@@ -1355,7 +1392,10 @@ namespace OfficeOpenXml.Core.Worksheet
 
             var a = new ExcelAddressBase(unwrapped);
             if (a.Addresses != null && a.Addresses.Count > 1) return address;
-            if (string.IsNullOrEmpty(a.WorkSheetName) == false && a.WorkSheetName.Equals(ws.Name, StringComparison.OrdinalIgnoreCase) == false) return address;
+            if (a.IsExternal) return address;
+            // An address without a worksheet refers to the worksheet of the chart.
+            var wsName = string.IsNullOrEmpty(a.WorkSheetName) ? chartWs.Name : a.WorkSheetName;
+            if (wsName.Equals(ws.Name, StringComparison.OrdinalIgnoreCase) == false) return address;
 
             // Only extend vertical series (one column) that contain the source row and end directly above the new rows.
             if (a._fromCol != a._toCol) return address;

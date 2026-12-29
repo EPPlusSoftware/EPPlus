@@ -101,6 +101,7 @@ namespace OfficeOpenXml
         Sparklines = 32,
         /// <summary>
         /// Chart series ranges on this worksheet that include the source row and end on the row directly above the new rows are extended to include them.
+        /// This includes charts placed on other worksheets, but not pivot charts.
         /// </summary>
         ChartSeries = 64,
         /// <summary>
