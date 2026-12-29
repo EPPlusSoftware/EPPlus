@@ -947,6 +947,7 @@ namespace OfficeOpenXml.FormulaParsing
                     if (ir.Count > 0)
                     {
                         depChain._parsingContext.RangeCriteriaCache.Clear();
+                        depChain.expressionCache.Clear();
                         foreach (var r in ir.Select(x => x.Value).Distinct())
                         {
                             ExcelAddressBase.SplitCellId(r, out int sheet, out int row, out int col);
