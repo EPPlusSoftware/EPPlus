@@ -98,7 +98,14 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                         }
                         operatorStack.Push(token);
                         break;
-
+                    case TokenType.Percent:
+                        while (operatorStack.Count > 0 && operatorStack.Peek().TokenType == TokenType.Operator &&
+                            operators[operatorStack.Peek().Value].Precedence < Operator.PrecedencePercent)
+                        {
+                            rpnTokens.Add(operatorStack.Pop());
+                        }
+                        rpnTokens.Add(token);
+                        break;
                     case TokenType.Function:
                         rpnTokens.Add(new Token(token.Value,TokenType.StartFunctionArguments));
                         operatorStack.Push(token);
