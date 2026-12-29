@@ -134,21 +134,28 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return expressionEvaluator.Evaluate(obj, expressionString, convertNumericString);
         }
 
-        protected List<int> GetMatchIndexes(RangeOrValue rangeOrValue, object searched, ParsingContext ctx, bool convertNumericString = true)
+        protected CriteriaMatches GetMatchIndexes(RangeOrValue rangeOrValue, object searched, ParsingContext ctx, bool convertNumericString = true)
         {
+            var area = new UsedArea(rangeOrValue.Range);
+
             // Try to get from cache if we have a range with address
             if (rangeOrValue.Range != null && rangeOrValue.Range.Address != null && searched != null)
             {
                 var cached = ctx.RangeCriteriaCache?.GetMatchIndexes(rangeOrValue.Range.Address, searched);
-                if (cached != null)
+                // The used area can grow during the calculation, when a dynamic array spills.
+                if (cached is CriteriaMatches matches && matches.Area.IsSame(area))
                 {
-                    return cached;
+                    return matches;
                 }
             }
 
-            var result = new List<int>();
+            var result = new CriteriaMatches(area, MatchesBlankCells(searched, ctx));
             var internalIndex = 0;
 
+            if (area.IsEmpty)
+            {
+                return result;
+            }
             if (rangeOrValue.Range != null)
             {
                 var rangeInfo = rangeOrValue.Range;
@@ -205,6 +212,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return result;
         }
 
+        protected bool MatchesBlankCells(object criteria, ParsingContext ctx)
+        {
+            return criteria != null && !(criteria is RangeOrValue) && Evaluate(null, criteria, ctx);
+        }
+
         protected void EnqueueValueRangeAddresses(IList<CompileResult> args, ParsingContext ctx, ref Queue<FormulaRangeAddress> addresses)
         {
             var criteriaRange = GetRange(args[0]);
@@ -218,7 +230,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             {
                 var matchIndexes = GetMatchIndexes(new RangeOrValue { Range = criteriaRange }, value, ctx);
                 EnqueueMatchingAddresses(valueRange, criteriaRange, matchIndexes, ref addresses);
-                matchesBlankCells |= value != null && Evaluate(null, value, ctx);
+                matchesBlankCells |= matchIndexes.MatchesBlankCells;
             }
             if (matchesBlankCells && !criteriaRange.IsInMemoryRange && !valueRange.IsInMemoryRange)
             {
@@ -326,25 +338,64 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return addresses;
         }
         /// <summary>
-        /// Returns the indexes that match all criteria, relative to the first criteria range.
+        /// Returns the indexes in the used area of <paramref name="range"/> that match all criteria.
         /// </summary>
-        protected IEnumerable<int> GetMatchingIndicesFromArguments(int argStartIx, IList<CompileResult> args, ParsingContext ctx, int maxIndex = 31, bool convertNumericStrings = true)
+        protected IEnumerable<int> GetMatchingIndicesFromArguments(IRangeInfo range, int argStartIx, IList<CompileResult> args, ParsingContext ctx, int maxIndex = 31, bool convertNumericStrings = true)
         {
-            var firstRange = args[argStartIx].Result as IRangeInfo;
-            List<int> matchIndexes = null;
-            for (var ix = argStartIx; ix < maxIndex && ix + 1 < args.Count; ix += 2)
+            var count = (Math.Min(maxIndex, args.Count - 1) - argStartIx + 1) / 2;
+            if (count <= 0 || range.IsInMemoryRange) return new List<int>();
+
+            var matchesBlankCells = new bool[count];
+            for (var ix = 0; ix < count && count > 1; ix++)
             {
-                var range = args[ix].Result as IRangeInfo;
-                var rangeOrValue = range != null ? new RangeOrValue { Range = range } : new RangeOrValue { Value = args[ix].ResultValue };
-                var indexes = GetMatchIndexesForAnyCriteria(rangeOrValue, args[ix + 1], ctx, convertNumericStrings);
-                indexes = AlignIndexes(indexes, range, firstRange);
-                matchIndexes = matchIndexes == null ? indexes : matchIndexes.Intersect(indexes).ToList();
-                if (matchIndexes.Count == 0) break;
+                matchesBlankCells[ix] = MatchesBlankCells(args[argStartIx + ix * 2 + 1], ctx);
             }
-            return matchIndexes ?? new List<int>();
+            return GetIndexesMatchingAll(new UsedArea(range), matchesBlankCells, ix =>
+            {
+                var arg = args[argStartIx + ix * 2];
+                var rangeOrValue = arg.Result is IRangeInfo criteriaRange ? new RangeOrValue { Range = criteriaRange } : new RangeOrValue { Value = arg.ResultValue };
+                return GetMatchIndexesForAnyCriteria(rangeOrValue, args[argStartIx + ix * 2 + 1], ctx, convertNumericStrings);
+            });
         }
 
-        private List<int> GetMatchIndexesForAnyCriteria(RangeOrValue rangeOrValue, CompileResult criteria, ParsingContext ctx, bool convertNumericStrings)
+        /// <summary>
+        /// Returns the indexes in the <paramref name="target"/> area where all criteria match.
+        /// The criteria that match blank cells are evaluated last, as they normally match most of the cells.
+        /// </summary>
+        protected static List<int> GetIndexesMatchingAll(UsedArea target, bool[] matchesBlankCells, Func<int, CriteriaMatches> getMatches)
+        {
+            if (matchesBlankCells.Length == 1) return getMatches(0).GetIndexes(target);
+
+            List<int> result = null;
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var ix = 0; ix < matchesBlankCells.Length; ix++)
+                {
+                    if (matchesBlankCells[ix] != (pass == 1)) continue;
+                    var matches = getMatches(ix);
+                    result = result == null ? matches.GetIndexes(target) : matches.Filter(result, target);
+                    if (result.Count == 0) return result;
+                }
+            }
+            return result;
+        }
+
+        protected bool[] GetMatchesBlankCells(List<RangeOrValue> criteria, int row, int col, ParsingContext ctx)
+        {
+            var result = new bool[criteria.Count];
+            for (var ix = 0; ix < result.Length && result.Length > 1; ix++)
+            {
+                result[ix] = MatchesBlankCells(GetCriteriaValue(criteria[ix], row, col), ctx);
+            }
+            return result;
+        }
+
+        private bool MatchesBlankCells(CompileResult criteria, ParsingContext ctx)
+        {
+            return criteria.Result is IRangeInfo range ? range.Any(x => MatchesBlankCells(x.Value, ctx)) : MatchesBlankCells(criteria.ResultValue, ctx);
+        }
+
+        private CriteriaMatches GetMatchIndexesForAnyCriteria(RangeOrValue rangeOrValue, CompileResult criteria, ParsingContext ctx, bool convertNumericStrings)
         {
             if (!(criteria.Result is IRangeInfo criteriaInfo))
             {
@@ -356,42 +407,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
 
             var indexes = new HashSet<int>();
+            var matchesBlankCells = false;
             foreach (var cell in criteriaInfo)
             {
-                indexes.UnionWith(GetMatchIndexes(rangeOrValue, cell.Value, ctx, convertNumericStrings));
+                var matches = GetMatchIndexes(rangeOrValue, cell.Value, ctx, convertNumericStrings);
+                matchesBlankCells |= matches.MatchesBlankCells;
+                indexes.UnionWith(matches);
             }
-            return indexes.OrderBy(x => x).ToList();
-        }
-
-        /// <summary>
-        /// The match indexes are relative to the part of the range that is within the dimension of the worksheet.
-        /// That part can start or end at different positions in ranges that are not on the same rows and columns.
-        /// </summary>
-        protected static List<int> AlignIndexes(List<int> indexes, IRangeInfo criteriaRange, IRangeInfo valueRange)
-        {
-            if (indexes.Count == 0 || criteriaRange == null || valueRange == null || ReferenceEquals(criteriaRange, valueRange) || criteriaRange.IsInMemoryRange || valueRange.IsInMemoryRange) return indexes;
-            if (criteriaRange.Size.NumberOfRows != valueRange.Size.NumberOfRows || criteriaRange.Size.NumberOfCols != valueRange.Size.NumberOfCols) return indexes;
-
-            var from = criteriaRange.GetAddressDimensionAdjusted(0);
-            var to = valueRange.GetAddressDimensionAdjusted(0);
-            var rowOffset = from.FromRow - criteriaRange.Address.FromRow - (to.FromRow - valueRange.Address.FromRow);
-            var colOffset = from.FromCol - criteriaRange.Address.FromCol - (to.FromCol - valueRange.Address.FromCol);
-            var fromRows = from.ToRow - from.FromRow + 1;
-            var fromCols = from.ToCol - from.FromCol + 1;
-            var toRows = to.ToRow - to.FromRow + 1;
-            var toCols = to.ToCol - to.FromCol + 1;
-            if (rowOffset == 0 && colOffset == 0 && fromRows == toRows && fromCols == toCols) return indexes;
-
-            var result = new List<int>(indexes.Count);
-            foreach (var index in indexes)
-            {
-                var row = index / fromCols + rowOffset;
-                var col = index % fromCols + colOffset;
-                if (row >= 0 && row < toRows && col >= 0 && col < toCols)
-                {
-                    result.Add(row * toCols + col);
-                }
-            }
+            var result = new CriteriaMatches(new UsedArea(rangeOrValue.Range), matchesBlankCells);
+            result.AddRange(indexes.OrderBy(x => x));
             return result;
         }
 
@@ -406,18 +430,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             out List<object> flattenedRange,
             bool convertNumericString = true)
         {
-            matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criterias[0], row, col), context, convertNumericString);
-            matchIndexes = AlignIndexes(matchIndexes, argRanges[0].Range, valueRange);
-
-            if (argRanges.Count > 1)
+            var valueArea = new UsedArea(valueRange);
+            matchIndexes = GetIndexesMatchingAll(valueArea, GetMatchesBlankCells(criterias, row, col, context),
+                ix => GetMatchIndexes(argRanges[ix], GetCriteriaValue(criterias[ix], row, col), context, convertNumericString));
+            if (matchIndexes.Count == 0)
             {
-                var hashSet = new HashSet<int>(matchIndexes);
-                for (var ix = 1; ix < argRanges.Count && hashSet.Count > 0; ix++)
-                {
-                    var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criterias[ix], row, col), context, convertNumericString);
-                    hashSet.IntersectWith(AlignIndexes(indexes, argRanges[ix].Range, valueRange));
-                }
-                matchIndexes = hashSet.ToList();
+                flattenedRange = null;
+                return;
             }
 
             // Try to get flattened range from cache only if it doesn't have formulas
@@ -425,7 +444,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             if (valueAddress != null && !valueAddress.HasFormulas(context.Package))
             {
                 flattenedRange = context.RangeCriteriaCache?.GetFlattenedRange(valueAddress);
-                if (flattenedRange == null)
+                if (flattenedRange == null || flattenedRange.Count != valueArea.NumberOfCells)
                 {
                     // Not in cache, flatten and cache it
                     flattenedRange = RangeFlattener.FlattenRangeObject(valueRange);
