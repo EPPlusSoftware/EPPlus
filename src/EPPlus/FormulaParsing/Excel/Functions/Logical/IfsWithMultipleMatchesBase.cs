@@ -1,66 +1,66 @@
-﻿using OfficeOpenXml.FormulaParsing.ExcelUtilities;
+﻿using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
-using System;
+using OfficeOpenXml.FormulaParsing.Ranges;
+using OfficeOpenXml.Utils.TypeConversion;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
-using System.Text;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
 {
     /// <summary>
-    /// Ifs with multiple matches
+    /// Base class for MAXIFS and MINIFS
     /// </summary>
-    internal abstract class IfsWithMultipleMatchesBase : ExcelFunction
+    internal abstract class IfsWithMultipleMatchesBase : RangeCriteriaFunction
     {
-        /// <summary>
-        /// Get matches
-        /// </summary>
-        /// <param name="functionName"></param>
-        /// <param name="arguments"></param>
-        /// <param name="ctx"></param>
-        /// <param name="errorResult"></param>
-        /// <returns></returns>
-        protected IEnumerable<double> GetMatches(string functionName, IList<FunctionArgument> arguments, ParsingContext ctx, out CompileResult errorResult)
+        protected abstract double Select(double value1, double value2);
+
+        public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            //ValidateArguments(arguments, 3);
-            var expressionEvaluator = new ExpressionEvaluator(ctx);
-            errorResult = null;
-            var maxRange = arguments[0].ValueAsRangeInfo;
-            var maxArgs = arguments.Count < (126 * 2 + 1) ? arguments.Count : 126 * 2 + 1;
-            var matches = new List<double>();
-            var rangeSizeEvaluated = false;
-            for (var valueIx = 0; valueIx < maxRange.Count(); valueIx++)
+            var valueRange = arguments[0].ValueAsRangeInfo;
+            if (valueRange == null) return CompileResult.GetErrorResult(eErrorType.Value);
+            for (var ix = 1; ix < arguments.Count; ix += 2)
             {
-                var isMatch = true;
-                for (var criteriaIx = 1; criteriaIx < maxArgs; criteriaIx += 2)
+                var criteriaRange = arguments[ix].ValueAsRangeInfo;
+                if (criteriaRange == null ||
+                    criteriaRange.Size.NumberOfRows != valueRange.Size.NumberOfRows ||
+                    criteriaRange.Size.NumberOfCols != valueRange.Size.NumberOfCols)
                 {
-
-                    var criteriaRange = arguments[criteriaIx].ValueAsRangeInfo;
-                    if (!rangeSizeEvaluated)
-                    {
-                        if (criteriaRange.Count() < maxRange.Count())
-                        {
-                            errorResult = CreateResult(eErrorType.Value);
-                            return Enumerable.Empty<double>();
-                        }
-                    }
-                    var matchCriteria = arguments[criteriaIx + 1].Value;
-
-                    var candidate = criteriaRange.ElementAt(valueIx).Value;
-                    if (!expressionEvaluator.Evaluate(candidate, Convert.ToString(matchCriteria, CultureInfo.InvariantCulture)))
-                    {
-                        isMatch = false;
-                        break;
-                    }
-                }
-                rangeSizeEvaluated = true;
-                if (isMatch)
-                {
-                    matches.Add(maxRange.ElementAt(valueIx).ValueDouble);
+                    return CompileResult.GetErrorResult(eErrorType.Value);
                 }
             }
-            return matches;
+
+            GetArguments(context, arguments, out List<RangeOrValue> argRanges, out List<RangeOrValue> criteria, out int cols, out int rows, 1);
+            if (cols == 1 && rows == 1)
+            {
+                var result = GetValue(context, valueRange, argRanges, criteria, 0, 0);
+                return result is ExcelErrorValue error ? CompileResult.GetErrorResult(error.Type) : CreateResult(result, DataType.Decimal);
+            }
+
+            var resultRange = new InMemoryRange(rows, (short)cols);
+            for (var row = 0; row < rows; row++)
+            {
+                for (var col = 0; col < cols; col++)
+                {
+                    resultRange.SetValue(row, col, GetValue(context, valueRange, argRanges, criteria, row, col));
+                }
+            }
+            return CreateDynamicArrayResult(resultRange, DataType.ExcelRange);
+        }
+
+        private object GetValue(ParsingContext context, IRangeInfo valueRange, List<RangeOrValue> argRanges, List<RangeOrValue> criteria, int row, int col)
+        {
+            GetFilteredValueRange(context, valueRange, argRanges, criteria, row, col, out List<int> matchIndexes, out List<object> values);
+            double? result = null;
+            foreach (var index in matchIndexes)
+            {
+                var value = values[index];
+                if (value is ExcelErrorValue) return value;
+                if (ConvertUtil.IsExcelNumeric(value))
+                {
+                    var number = ConvertUtil.GetValueDouble(value);
+                    result = result.HasValue ? Select(result.Value, number) : number;
+                }
+            }
+            return result ?? 0d;
         }
     }
 }

@@ -11,12 +11,7 @@
   07/08/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
-using OfficeOpenXml.FormulaParsing.ExcelUtilities;
-using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
 {
@@ -31,13 +26,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
 
         public override string NamespacePrefix => "_xlfn.";
 
-        public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
+        protected override double Select(double value1, double value2)
         {
-            var matches = GetMatches("MAXIFS", arguments, context, out CompileResult errorResult);
-            if (errorResult != null)
-                return errorResult;
-            if (matches.Count() == 0) return CompileResult.ZeroDecimal;
-            return CreateResult(matches.Max(), DataType.Decimal);
+            return Math.Max(value1, value2);
         }
 		/// <summary>
 		/// If the function is allowed in a pivot table calculated field
