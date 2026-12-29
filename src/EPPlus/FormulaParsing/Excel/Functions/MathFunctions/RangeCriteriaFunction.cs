@@ -113,25 +113,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 return obj.Equals(e);
             }
 
-            if (obj is bool b1)
-            {
-                if (expression is bool b2)
-                {
-                    return b1 == b2;
-                }
-                else if (expression != null && bool.TryParse(expression.ToString(), out bool b3))
-                {
-                    return b1 == b3;
-                }
-                return false;
-            }
-
             var expressionEvaluator = ctx.ExpressionEvaluator;
             double? candidate = default(double?);
-            if (IsNumeric(obj))
+            if (IsNumericNotBool(obj))
             {
                 candidate = ConvertUtil.GetValueDouble(obj);
-                if (IsNumeric(expression))
+                if (IsNumericNotBool(expression))
                 {
                     var dblE = ConvertUtil.GetValueDouble(expression);
                     var compResult = candidate.Value.CompareTo(dblE);

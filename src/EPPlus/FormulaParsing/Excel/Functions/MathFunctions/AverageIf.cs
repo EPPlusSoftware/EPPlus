@@ -53,7 +53,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         private bool Evaluate(object obj, string expression)
         {
             double? candidate = default(double?);
-            if (IsNumeric(obj))
+            if (IsNumericNotBool(obj))
             {
                 candidate = ConvertUtil.GetValueDouble(obj);
             }
