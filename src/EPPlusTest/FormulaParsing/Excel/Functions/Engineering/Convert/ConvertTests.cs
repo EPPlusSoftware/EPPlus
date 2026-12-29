@@ -613,6 +613,99 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering.Convert
             Assert.AreEqual(256d, result, "2Gbit was not 256 Mbyte");
         }
 
+        [DataTestMethod]
+        [DataRow(1d, "lbm", "g", 453.59237d)]
+        [DataRow(1d, "g", "grain", 15.4323583529414d)]
+        [DataRow(1d, "ozm", "g", 28.349523125d)]
+        [DataRow(1d, "stone", "kg", 6.35029318d)]
+        [DataRow(5d, "kg", "lbm", 11.0231131092439d)]
+        [DataRow(1d, "mph", "m/s", 0.44704d)]
+        [DataRow(100d, "km/h", "mph", 62.1371192237334d)]
+        [DataRow(1d, "l", "ml", 1000d)]
+        [DataRow(1d, "lt", "dalt", 0.1d)]
+        [DataRow(1d, "ml", "tsp", 0.202884136211058d)]
+        [DataRow(1d, "m3", "kl", 1d)]
+        [DataRow(1d, "dm3", "l", 1d)]
+        [DataRow(1d, "cm^3", "ml", 1d)]
+        [DataRow(1d, "har", "ar", 100d)]
+        [DataRow(1d, "har", "ha", 1d)]
+        [DataRow(1d, "km2", "har", 100d)]
+        [DataRow(300d, "K", "cel", 26.85d)]
+        [DataRow(300d, "kel", "C", 26.85d)]
+        [DataRow(300d, "kel", "cel", 26.85d)]
+        [DataRow(25d, "C", "cel", 25d)]
+        [DataRow(25d, "F", "F", 25d)]
+        [DataRow(25d, "kel", "K", 25d)]
+        [DataRow(1d, "survey_mi", "m", 1609.34721869444d)]
+        [DataRow(1d, "d", "min", 1440d)]
+        [DataRow(1d, "s", "msec", 1000d)]
+        [DataRow(1d, "uk_gal", "L", 4.54609d)]
+        [DataRow(1d, "tspm", "ml", 5d)]
+        [DataRow(1d, "hh", "wh", 745.69987158227d)]
+        [DataRow(1d, "kPa", "Pa", 1000d)]
+        [DataRow(1d, "kcal", "kJ", 4.1868d)]
+        [DataRow(1d, "MeV", "J", 1.602176487E-13d)]
+        [DataRow(1d, "km^2", "ha", 100d)]
+        [DataRow(1d, "kbyte", "bit", 8000d)]
+        [DataRow(1d, "kibyte", "bit", 8192d)]
+        [DataRow(1d, "pc", "m", 3.08567758128155E+16d)]
+        [DataRow(1d, "ly", "m", 9460730472580800.0d)]
+        [DataRow(72d, "Pica", "in", 1d)]
+        [DataRow(25d, "C", "Rank", 536.67d)]
+        [DataRow(25d, "Rank", "K", 13.8888888888889d)]
+        [DataRow(25d, "Reau", "F", 88.25d)]
+        [DataRow(1d, "mK", "K", 0.001d)]
+        public void ConvertShouldReturnSameResultAsExcel(double number, string fromUnit, string toUnit, double expected)
+        {
+            _worksheet.Cells["A1"].Value = number;
+            _worksheet.Cells["A2"].Formula = $"CONVERT(A1,\"{fromUnit}\",\"{toUnit}\")";
+            _worksheet.Cells["A2"].Calculate();
+            Assert.AreEqual(expected, (double)_worksheet.Cells["A2"].Value, System.Math.Abs(expected) * 1E-9);
+        }
+
+        [DataTestMethod]
+        [DataRow("m", "sec")]
+        [DataRow("g", "l")]
+        [DataRow("C", "m")]
+        [DataRow("m", "C")]
+        [DataRow("xyz", "m")]
+        [DataRow("", "m")]
+        [DataRow("kft", "m")]
+        [DataRow("kC", "K")]
+        public void ConvertShouldReturnNaWhenUnitsAreNotCompatible(string fromUnit, string toUnit)
+        {
+            _worksheet.Cells["A2"].Formula = $"CONVERT(1,\"{fromUnit}\",\"{toUnit}\")";
+            _worksheet.Cells["A2"].Calculate();
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.NA), _worksheet.Cells["A2"].Value);
+        }
+
+        [DataTestMethod]
+        [DataRow("CONVERT(TRUE,\"m\",\"ft\")", eErrorType.Value)]
+        [DataRow("CONVERT(B1,\"m\",\"ft\")", eErrorType.Value)]
+        [DataRow("CONVERT(1,\"m\",TRUE)", eErrorType.Value)]
+        [DataRow("CONVERT(1,B2,\"m\")", eErrorType.NA)]
+        [DataRow("CONVERT(1E+300,\"Ym\",\"ym\")", eErrorType.Num)]
+        public void ConvertShouldReturnErrorForInvalidArguments(string formula, eErrorType expected)
+        {
+            _worksheet.Cells["B1"].Value = true;
+            _worksheet.Cells["A2"].Formula = formula;
+            _worksheet.Cells["A2"].Calculate();
+            Assert.AreEqual(ExcelErrorValue.Create(expected), _worksheet.Cells["A2"].Value);
+        }
+
+        [TestMethod]
+        public void ConvertShouldReturnOneResultForEachValueInAnArray()
+        {
+            _worksheet.Cells["A2"].Formula = "CONVERT({1,2},\"m\",\"cm\")";
+            _worksheet.Cells["A3"].Formula = "CONVERT(1,{\"m\",\"km\",\"xx\"},\"cm\")";
+            _worksheet.Calculate();
+            Assert.AreEqual(100d, (double)_worksheet.Cells["A2"].Value, 1E-9);
+            Assert.AreEqual(200d, (double)_worksheet.Cells["B2"].Value, 1E-9);
+            Assert.AreEqual(100d, (double)_worksheet.Cells["A3"].Value, 1E-9);
+            Assert.AreEqual(100000d, (double)_worksheet.Cells["B3"].Value, 1E-6);
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.NA), _worksheet.Cells["C3"].Value);
+        }
+
         [TestMethod]
         public void BitAndTests()
         {
