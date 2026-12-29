@@ -12,12 +12,14 @@
  *************************************************************************************************/
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime;
 using OfficeOpenXml.FormulaParsing.Excel.Operators;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using OfficeOpenXml.Utils;
+using OfficeOpenXml.Utils.TypeConversion;
 
 namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
 {
@@ -26,6 +28,11 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         private readonly WildCardValueMatcher2 _wildCardValueMatcher;
         private readonly ParsingContext _parsingContext;
         private readonly TimeStringParserV2 _timeStringParser = new TimeStringParserV2();
+        private string _criteria;
+        private CultureInfo _criteriaCulture;
+        private int _operatorLength;
+        private bool _criteriaIsNumber;
+        private double _criteriaNumber;
 
         public ExpressionEvaluator(ParsingContext ctx)
             : this(new WildCardValueMatcher2(), ctx)
@@ -78,27 +85,30 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             return (bool)result.Result;
         }
 
-        public bool TryConvertToDouble(object op, out double d, bool convertNumericString)
+        private static bool TryConvertToDouble(object value, bool convertText, out double number)
         {
-            if (op is double || op is int || op is decimal)
+            if (value is double d)
             {
-                d = Convert.ToDouble(op);
+                number = d;
                 return true;
             }
-            else if (op is DateTime)
+            if (value is string s)
             {
-                d = ((DateTime) op).ToOADate();
+                number = 0d;
+                return convertText && TryParseNumber(s, out number);
+            }
+            if (ConvertUtil.IsExcelNumeric(value))
+            {
+                number = ConvertUtil.GetValueDouble(value);
                 return true;
             }
-            else if (op != null && convertNumericString)
-            {
-                if (double.TryParse(op.ToString(), out d))
-                {
-                    return true;
-                }
-            }
-            d = 0;
+            number = 0d;
             return false;
+        }
+
+        private static bool TryParseNumber(string text, out double number)
+        {
+            return double.TryParse(text, out number) && !double.IsNaN(number) && !double.IsInfinity(number);
         }
 
         /// <summary>
@@ -127,24 +137,14 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         /// <returns></returns>
         public bool Evaluate(object left, string expression)
         {
-            return Evaluate(left, expression, true);
-        }
-
-        /// <summary>
-        /// Returns true if the supplied expression evaluates to true
-        /// </summary>
-        /// <param name="left">The object to evaluate</param>
-        /// <param name="expression">The expressions to evaluate the object against</param>
-        /// <param name="convertNumericString">If true and <paramref name="left"/> is a numeric string it will be converted to a number</param>
-        /// <returns></returns>
-        public bool Evaluate(object left, string expression, bool convertNumericString)
-        {
             if (expression == string.Empty)
             {
                 return left == null || left.ToString() == string.Empty;
             }
             if (expression == "=" && left == null) return true;
-            if (TryEvaluateLogicalValue(left, expression, out bool isMatch)) return isMatch;
+            ParseCriteria(expression);
+            if (TryEvaluateLogicalValue(left, expression, _operatorLength, out bool isMatch)) return isMatch;
+            if (_criteriaIsNumber) return EvaluateNumber(left, expression, _operatorLength, _criteriaNumber);
             var operatorCandidate = GetNonAlphanumericStartChars(expression);
             if(!string.IsNullOrEmpty(operatorCandidate))
             {
@@ -170,8 +170,9 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
                         }
                         double leftNum, rightNum;
                         DateTime date;
-                        bool leftIsNumeric = TryConvertToDouble(left, out leftNum, convertNumericString);
                         bool rightIsNumeric = TryConvertStringToDouble(right, out rightNum);
+                        bool convertText = rightIsNumeric && (op.Operator == Operators.Equals || op.Operator == Operators.Minus);
+                        bool leftIsNumeric = TryConvertToDouble(left, convertText, out leftNum);
                         bool rightIsDate = DateTime.TryParse(right, out date);
                         if (rightIsNumeric && op.Operator == Operators.Minus)
                         {
@@ -218,28 +219,18 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
                 }
             }
             
-            return _wildCardValueMatcher.IsMatch(expression, left, convertNumericString) == 0;
+            return _wildCardValueMatcher.IsMatch(expression, left) == 0;
         }
 
         /// <summary>
         /// Handles the cases where the value or the criteria is TRUE or FALSE. A logical value is only equal to, less than or greater than another logical value.
         /// </summary>
-        private static bool TryEvaluateLogicalValue(object left, string expression, out bool isMatch)
+        private static bool TryEvaluateLogicalValue(object left, string expression, int operatorLength, out bool isMatch)
         {
             isMatch = false;
             if (expression == null) return false;
 
             var first = expression[0];
-            var operatorLength = 0;
-            if (first == '=')
-            {
-                operatorLength = 1;
-            }
-            else if (first == '<' || first == '>')
-            {
-                operatorLength = expression.Length > 1 && (expression[1] == '=' || (first == '<' && expression[1] == '>')) ? 2 : 1;
-            }
-
             var criteria = IsOperand(expression, operatorLength, "TRUE");
             var isLogicalCriteria = criteria || IsOperand(expression, operatorLength, "FALSE");
             var isLogicalValue = left is bool;
@@ -268,6 +259,44 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             return true;
         }
 
+        /// <summary>
+        /// The same criteria is normally evaluated for many cells in a row, so the last one is kept.
+        /// </summary>
+        private void ParseCriteria(string expression)
+        {
+            var culture = CultureInfo.CurrentCulture;
+            if (expression == _criteria && ReferenceEquals(culture, _criteriaCulture)) return;
+
+            _criteria = expression;
+            _criteriaCulture = culture;
+            _operatorLength = GetComparisonOperatorLength(expression);
+            _criteriaNumber = 0d;
+            _criteriaIsNumber = expression != null && TryParseNumber(expression.Substring(_operatorLength), out _criteriaNumber);
+        }
+
+        /// <summary>
+        /// Compares a value with a criteria that is a number. A number stored as text is only equal to a number when the operator is = or omitted.
+        /// </summary>
+        private static bool EvaluateNumber(object left, string expression, int operatorLength, double criteria)
+        {
+            var isEquals = operatorLength == 0 || expression[0] == '=';
+            var isNotEqualTo = operatorLength == 2 && expression[1] == '>';
+            if (!TryConvertToDouble(left, isEquals, out double value)) return isNotEqualTo;
+            if (isEquals) return value == criteria;
+            if (isNotEqualTo) return value != criteria;
+            if (value == criteria) return operatorLength == 2;
+            return expression[0] == (value > criteria ? '>' : '<');
+        }
+
+        private static int GetComparisonOperatorLength(string expression)
+        {
+            if (string.IsNullOrEmpty(expression)) return 0;
+            var first = expression[0];
+            if (first == '=') return 1;
+            if (first != '<' && first != '>') return 0;
+            return expression.Length > 1 && (expression[1] == '=' || (first == '<' && expression[1] == '>')) ? 2 : 1;
+        }
+
         private static bool IsOperand(string expression, int operatorLength, string operand)
         {
             return expression.Length == operatorLength + operand.Length
@@ -277,7 +306,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         private bool TryConvertStringToDouble(string right, out double result)
         {
             result = 0d;
-            if (double.TryParse(right, out double val))
+            if (TryParseNumber(right, out double val))
             {
                 result = val;
                 return true;

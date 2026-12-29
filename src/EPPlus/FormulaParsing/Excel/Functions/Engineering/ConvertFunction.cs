@@ -30,6 +30,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         /// </summary>
         public override int ArgumentMinLength => 3;
         /// <summary>
+        /// Describes how the function works with input ranges and returning arrays.
+        /// </summary>
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
+        /// <summary>
+        /// Configures the arguments that can be arrays. A number or a unit that is an array gives one result for each value.
+        /// </summary>
+        /// <param name="config">The configuration of the arguments</param>
+        public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
+        {
+            config.SetArrayParameterIndexes(0, 1, 2);
+        }
+        /// <summary>
         /// Execute convert function
         /// </summary>
         /// <param name="arguments"></param>
@@ -37,16 +49,22 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         /// <returns></returns>
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
+            for (var i = 0; i < ArgumentMinLength; i++)
+            {
+                if (arguments[i].DataType == DataType.Boolean) return CompileResult.GetErrorResult(eErrorType.Value);
+            }
             var number = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CreateResult(e1.Type);
-            var fromUnit = ArgToString(arguments, 1);
-            var toUnit = ArgToString(arguments, 2);
-            if (!Conversions.IsValidUnit(fromUnit)) return CompileResult.GetErrorResult(eErrorType.NA);
-            if (!Conversions.IsValidUnit(toUnit)) return CompileResult.GetErrorResult(eErrorType.NA);
+            var fromUnit = ArgToString(arguments, 1) ?? string.Empty;
+            var toUnit = ArgToString(arguments, 2) ?? string.Empty;
             var result = Conversions.Convert(number, fromUnit, toUnit);
             if(double.IsNaN(result))
             {
                 return CompileResult.GetErrorResult(eErrorType.NA);
+            }
+            if (double.IsInfinity(result))
+            {
+                return CompileResult.GetErrorResult(eErrorType.Num);
             }
             return CreateResult(result, DataType.Decimal);
         }

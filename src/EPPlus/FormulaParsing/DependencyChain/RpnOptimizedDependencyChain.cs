@@ -23,7 +23,7 @@ namespace OfficeOpenXml.FormulaParsing
         internal List<int> _startOfChain = new List<int>();
         internal bool HasDynamicArrayFormula=false;
         internal Dictionary<int, Dictionary<string, CompileResult>> expressionCache = new Dictionary<int, Dictionary<string, CompileResult>>();
-        internal int _recalculateDirtyCellsIterations = 0;
+        internal readonly Dictionary<ulong, int> _recalculateDirtyCellsIterations = new Dictionary<ulong, int>();
         internal int _recalculateDirtyCellsPosition = -1;
         internal bool _recalculateDirtyCellsNewPosition = false;
         internal bool HasAnyArrayFormula { get; set; } = false;

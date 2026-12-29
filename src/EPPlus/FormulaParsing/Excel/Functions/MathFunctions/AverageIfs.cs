@@ -55,12 +55,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             if (index == 0 && args[0].Result is IRangeInfo valueRange)
             {
-                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(valueRange, 1, args, ctx, convertNumericStrings: false);
+                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(valueRange, 1, args, ctx);
                 EnqueueMatchingAddresses(valueRange, valueRange, matchIndexes, ref addresses);
             }
             else if (args[index].Result is IRangeInfo criteriaRange)
             {
-                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(criteriaRange, 1, args, ctx, index, convertNumericStrings: false);
+                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(criteriaRange, 1, args, ctx, index);
                 EnqueueMatchingAddresses(criteriaRange, criteriaRange, matchIndexes, ref addresses);
             }
         }
@@ -105,7 +105,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }
         private double GetAvgValue(ParsingContext context, IRangeInfo valueRange, List<RangeOrValue> argRanges, List<RangeOrValue> criteria, int row, int col, out ExcelErrorValue ev)
         {
-            GetFilteredValueRange(context, valueRange, argRanges, criteria, row, col, out List<int> matchIndexes, out List<object> flattenedRange, convertNumericString: false);
+            GetFilteredValueRange(context, valueRange, argRanges, criteria, row, col, out List<int> matchIndexes, out List<object> flattenedRange);
 
             KahanSum sum = 0d;
             var count = 0;

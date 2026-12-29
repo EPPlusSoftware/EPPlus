@@ -79,7 +79,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
         private double GetCountValue(ParsingContext context, List<RangeOrValue> argRanges, List<RangeOrValue> criteria, int row, int col)
         {
-            CriteriaMatches GetMatches(int ix) => GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context, false);
+            CriteriaMatches GetMatches(int ix) => GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context);
 
             if (argRanges.Count == 1)
             {
