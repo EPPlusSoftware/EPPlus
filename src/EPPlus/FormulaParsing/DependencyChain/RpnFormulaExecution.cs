@@ -931,10 +931,6 @@ namespace OfficeOpenXml.FormulaParsing
             {
                 return; //EPPlus will not recalculate dirty cells while recalculating other dirty cells to avoid stack overflow.
             }
-            if(depChain._recalculateDirtyCellsIterations > ExcelCalculationOption.MaxArrayFormulaRecalculationIterations)
-            {
-                throw(new DynamicArrayMaxIterationsException($"Too many iterations when recalculating dirty dynamic array formula ranges. EPPlus currently limit this value to {ExcelCalculationOption.MaxArrayFormulaRecalculationIterations} iterations"));
-            }
             var dirtyCells = dirtyRange.ToList();
             if (depChain.FormulaRangeReferences.ContainsKey(depChain._parsingContext.CurrentWorksheet.IndexInList))
             {
@@ -983,7 +979,14 @@ namespace OfficeOpenXml.FormulaParsing
 
                 if(depChain._recalculateDirtyCellsPosition >= 0)
                 {
-                    depChain._recalculateDirtyCellsIterations++;
+                    var cell = depChain._parsingContext.CurrentCell;
+                    var cellId = ExcelCellBase.GetCellId(depChain._parsingContext.CurrentWorksheet.IndexInList, cell.Row, cell.Column);
+                    depChain._recalculateDirtyCellsIterations.TryGetValue(cellId, out int iterations);
+                    if (iterations >= ExcelCalculationOption.MaxArrayFormulaRecalculationIterations)
+                    {
+                        throw(new DynamicArrayMaxIterationsException($"Too many iterations when recalculating dirty dynamic array formula ranges. EPPlus currently limit this value to {ExcelCalculationOption.MaxArrayFormulaRecalculationIterations} iterations"));
+                    }
+                    depChain._recalculateDirtyCellsIterations[cellId] = iterations + 1;
                     depChain._recalculateDirtyCellsPosition = fromIx;
                     depChain._recalculateDirtyCellsNewPosition = true;
                     return;
@@ -1017,13 +1020,9 @@ namespace OfficeOpenXml.FormulaParsing
                             {
                                 i = depChain._recalculateDirtyCellsPosition - 1; //We have a new position to recalculate from, set i to one before that because of the i++ in the for loop.
                             }
-                            else
-                            {
-                                depChain._recalculateDirtyCellsIterations--;
-                            }
                         }
                     }
-                    depChain._recalculateDirtyCellsIterations = 0;
+                    depChain._recalculateDirtyCellsIterations.Clear();
                     depChain._recalculateDirtyCellsPosition = -1;
                 }
             }

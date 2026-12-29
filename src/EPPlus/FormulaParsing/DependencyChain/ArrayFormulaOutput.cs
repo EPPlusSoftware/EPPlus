@@ -165,7 +165,11 @@ namespace OfficeOpenXml.FormulaParsing
                     var sf = ws._sharedFormulas[f._arrayIndex];
                     CleanupSharedFormulaValues(f, ws, sf, startRow, startCol);
                     ws.SetValueInner(startRow, startCol, new ExcelSpillErrorValue(rowOff, colOff));
-                    return new SimpleAddress[] { new SimpleAddress(startRow, startCol, sf.EndRow, sf.EndCol) };
+                    if (sf.EndRow == startRow && sf.EndCol == startCol) return null;
+                    var clearedRange = new SimpleAddress(startRow, startCol, sf.EndRow, sf.EndCol);
+                    sf.EndRow = startRow;
+                    sf.EndCol = startCol;
+                    return new SimpleAddress[] { clearedRange };
                 }
             }
             SimpleAddress[] dirtyRange;
