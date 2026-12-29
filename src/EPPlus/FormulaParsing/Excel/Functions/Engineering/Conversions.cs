@@ -127,24 +127,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             };
         }
 
-        private static void AddMetricPrefix(string abbrevation)
+        private static void AddMetricPrefix(string abbrevation, int power = 1)
         {
             if (!_conversions.ContainsKey(abbrevation)) return;
             var conversion = _conversions[abbrevation];
             foreach(var prefix in _metricPrefixes)
             {
-                switch(conversion.UnitType)
-                {
-                    case UnitTypes.Area:
-                        _conversions[prefix.Abbrevation + abbrevation] = new Unit(MathObj.Pow(prefix.Value, 2) * conversion.Value, conversion.UnitType);
-                        break;
-                    case UnitTypes.Liquid:
-                        _conversions[prefix.Abbrevation + abbrevation] = new Unit(MathObj.Pow(prefix.Value, 3) * conversion.Value, conversion.UnitType);
-                        break;
-                    default:
-                        _conversions[prefix.Abbrevation + abbrevation] = new Unit(prefix.Value * conversion.Value, conversion.UnitType);
-                        break;
-                }
+                _conversions[prefix.Abbrevation + abbrevation] = new Unit(MathObj.Pow(prefix.Value, power) * conversion.Value, conversion.UnitType);
             }
         }
 
@@ -168,15 +157,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             AddMetricPrefix("m/hr");
             AddMetricPrefix("m/s");
             AddMetricPrefix("m/sec");
-            AddMetricPrefix("m2");
+            AddMetricPrefix("m2", 2);
             AddMetricPrefix("ar");
-            AddMetricPrefix("ang2");
-            AddMetricPrefix("ang3");
-            AddMetricPrefix("ang^3");
+            AddMetricPrefix("ang2", 2);
+            AddMetricPrefix("ang3", 3);
+            AddMetricPrefix("ang^3", 3);
             AddMetricPrefix("l");
             AddMetricPrefix("lt");
-            AddMetricPrefix("m3");
-            AddMetricPrefix("m^3");
+            AddMetricPrefix("m3", 3);
+            AddMetricPrefix("m^3", 3);
             AddMetricPrefix("W");
             AddMetricPrefix("w");
             AddMetricPrefix("N");
@@ -216,7 +205,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             _conversions["mn"] = new Unit(Time.Minute, UnitTypes.Time);
             _conversions["sec"] = new Unit(Time.Second, UnitTypes.Time);
 
-            _conversions["g"] = new Unit(WeightAndMass.Grain, UnitTypes.WeightAndMass);
+            _conversions["g"] = new Unit(WeightAndMass.Gram, UnitTypes.WeightAndMass);
             _conversions["sg"] = new Unit(WeightAndMass.Slug, UnitTypes.WeightAndMass);
             _conversions["lbm"] = new Unit(WeightAndMass.PoundMass, UnitTypes.WeightAndMass);
             _conversions["u"] = new Unit(WeightAndMass.U, UnitTypes.WeightAndMass);
@@ -383,7 +372,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             public const double Knot = 0.514444444;
             public static double MetersPerHour = MetersPerSecond / 3600d;
             public const double MetersPerSecond = 1d;
-            public const double MilesPerHour = 0.440704;
+            public const double MilesPerHour = 0.44704;
         }
 
         public class WeightAndMass
@@ -541,11 +530,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             {
                 throw new ArgumentException("Invalid toUnit", toUnit);
             }
-            var from = _conversions[fromUnit];
-            var to = _conversions[toUnit];
-            if (from.UnitType != to.UnitType)
+            if (!_conversions.TryGetValue(fromUnit, out var from)
+                || !_conversions.TryGetValue(toUnit, out var to)
+                || from.UnitType != to.UnitType)
             {
-                throw new ArgumentException("Units are not compatible: " + fromUnit + " and " + toUnit);
+                return double.NaN;
             }
             return number * (from.Value / to.Value);
         }

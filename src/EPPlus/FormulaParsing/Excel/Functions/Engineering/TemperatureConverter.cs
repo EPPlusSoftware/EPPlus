@@ -38,6 +38,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             return Cel2Fah(c);
         }
 
+        private static double Unchanged(double t)
+        {
+            return t;
+        }
+
         public static bool IsValidUnit(string candidate)
         {
             return new List<string>
@@ -71,13 +76,25 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             { "F>kel", Fah2Kel },
             { "fah>kel", Fah2Kel },
             { "K>C", Kel2Cel },
-            { "K->cel", Kel2Cel },
-            { "kel->C", Kel2Cel },
-            { "kel->cel", Kel2Cel },
+            { "K>cel", Kel2Cel },
+            { "kel>C", Kel2Cel },
+            { "kel>cel", Kel2Cel },
             { "K>F", Kel2Fah },
             { "K>fah", Kel2Fah },
             { "kel>F", Kel2Fah },
-            { "kel>fah", Kel2Fah }
+            { "kel>fah", Kel2Fah },
+            { "C>C", Unchanged },
+            { "C>cel", Unchanged },
+            { "cel>C", Unchanged },
+            { "cel>cel", Unchanged },
+            { "F>F", Unchanged },
+            { "F>fah", Unchanged },
+            { "fah>F", Unchanged },
+            { "fah>fah", Unchanged },
+            { "K>K", Unchanged },
+            { "K>kel", Unchanged },
+            { "kel>K", Unchanged },
+            { "kel>kel", Unchanged }
         };
 
        

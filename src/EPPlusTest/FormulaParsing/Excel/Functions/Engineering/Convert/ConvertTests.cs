@@ -613,6 +613,50 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering.Convert
             Assert.AreEqual(256d, result, "2Gbit was not 256 Mbyte");
         }
 
+        [DataTestMethod]
+        [DataRow(1d, "lbm", "g", 453.59237d)]
+        [DataRow(1d, "g", "grain", 15.4323583529414d)]
+        [DataRow(1d, "ozm", "g", 28.349523125d)]
+        [DataRow(1d, "stone", "kg", 6.35029318d)]
+        [DataRow(5d, "kg", "lbm", 11.0231131092439d)]
+        [DataRow(1d, "mph", "m/s", 0.44704d)]
+        [DataRow(100d, "km/h", "mph", 62.1371192237334d)]
+        [DataRow(1d, "l", "ml", 1000d)]
+        [DataRow(1d, "lt", "dalt", 0.1d)]
+        [DataRow(1d, "ml", "tsp", 0.202884136211058d)]
+        [DataRow(1d, "m3", "kl", 1d)]
+        [DataRow(1d, "dm3", "l", 1d)]
+        [DataRow(1d, "cm^3", "ml", 1d)]
+        [DataRow(1d, "har", "ar", 100d)]
+        [DataRow(1d, "har", "ha", 1d)]
+        [DataRow(1d, "km2", "har", 100d)]
+        [DataRow(300d, "K", "cel", 26.85d)]
+        [DataRow(300d, "kel", "C", 26.85d)]
+        [DataRow(300d, "kel", "cel", 26.85d)]
+        [DataRow(25d, "C", "cel", 25d)]
+        [DataRow(25d, "F", "F", 25d)]
+        [DataRow(25d, "kel", "K", 25d)]
+        public void ConvertShouldReturnSameResultAsExcel(double number, string fromUnit, string toUnit, double expected)
+        {
+            _worksheet.Cells["A1"].Value = number;
+            _worksheet.Cells["A2"].Formula = $"CONVERT(A1,\"{fromUnit}\",\"{toUnit}\")";
+            _worksheet.Cells["A2"].Calculate();
+            Assert.AreEqual(expected, (double)_worksheet.Cells["A2"].Value, System.Math.Abs(expected) * 1E-9);
+        }
+
+        [DataTestMethod]
+        [DataRow("m", "sec")]
+        [DataRow("g", "l")]
+        [DataRow("C", "m")]
+        [DataRow("m", "C")]
+        [DataRow("xyz", "m")]
+        public void ConvertShouldReturnNaWhenUnitsAreNotCompatible(string fromUnit, string toUnit)
+        {
+            _worksheet.Cells["A2"].Formula = $"CONVERT(1,\"{fromUnit}\",\"{toUnit}\")";
+            _worksheet.Cells["A2"].Calculate();
+            Assert.AreEqual(ExcelErrorValue.Create(eErrorType.NA), _worksheet.Cells["A2"].Value);
+        }
+
         [TestMethod]
         public void BitAndTests()
         {
