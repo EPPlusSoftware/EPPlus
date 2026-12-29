@@ -31,8 +31,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var knownY = ArgToRangeInfo(arguments, 0);
-            var knownX = ArgToRangeInfo(arguments, 1);
+            var knownY = ArgToArray(arguments, 0);
+            var knownX = ArgToArray(arguments, 1);
+            if (knownY == null || knownX == null) return CompileResult.GetErrorResult(eErrorType.Value);
 
             //If an array contains text, logical values or an empty cells, that specific cell is ignored. Cells with value zero are included in the calculations.
 

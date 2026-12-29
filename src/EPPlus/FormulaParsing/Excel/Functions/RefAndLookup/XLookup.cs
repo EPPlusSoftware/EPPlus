@@ -46,14 +46,22 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                 _stopwatch.Start();
             }
             // lookup range
-            if (!arguments[1].IsExcelRange) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-            var lookupRange = arguments[1].ValueAsRangeInfo;
+            var lookupRange = ArgToArray(arguments, 1);
+            if (lookupRange == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
             var lookupDirection = XlookupUtil.GetLookupDirection(lookupRange);
             if (lookupRange.Size.NumberOfRows > 1 && lookupRange.Size.NumberOfCols > 1) return CreateResult(eErrorType.Value);
 
             // return range
-            if (!arguments[2].IsExcelRange) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
-            var returnArray = arguments[2].ValueAsRangeInfo;
+            var returnArray = ArgToArray(arguments, 2);
+            if (returnArray == null) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
+            if (lookupRange.GetNCells() == 1 && returnArray.Size.NumberOfRows > 1)
+            {
+                lookupDirection = LookupRangeDirection.Horizontal;
+            }
+            var hasSameSize = lookupDirection == LookupRangeDirection.Vertical ?
+                lookupRange.Size.NumberOfRows == returnArray.Size.NumberOfRows :
+                lookupRange.Size.NumberOfCols == returnArray.Size.NumberOfCols;
+            if (!hasSameSize) return CompileResult.GetDynamicArrayResultError(eErrorType.Value);
             object notFoundValue = null;
 
             // not found text
