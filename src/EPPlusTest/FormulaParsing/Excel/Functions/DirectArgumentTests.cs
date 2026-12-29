@@ -161,6 +161,17 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         [DataRow("MIN(5,TextName)", 5)]
         [DataRow("MIN(5,BlankName)", 5)]
         [DataRow("LET(x,B1,MIN(5,x))", 5)]
+        [DataRow("MAX(0,LET(x,E1,x))", 0)]
+        [DataRow("MEDIAN(2,LET(x,E1,x))", 2)]
+        [DataRow("PRODUCT(2,LET(x,E2,x))", 2)]
+        [DataRow("SUM(1,LET(x,A5,x))", 1)]
+        [DataRow("SUM(1,LET(x,E1,LET(y,x,y)))", 1)]
+        [DataRow("SUM(1,LET(x,E1,CHOOSE(1,x)))", 1)]
+        [DataRow("MAX(0,LET(x,TRUE,x))", 1)]
+        [DataRow("SUM(1,LET(x,E1,x+0))", 2)]
+        [DataRow("ROW(LET(x,A2,x))", 2)]
+        [DataRow("SUM(LET(x,A1,x):A4)", 6)]
+        [DataRow("SUM(OFFSET(LET(x,A1,x),3,0))", 4)]
         public void ReferencesReturnedByFunctionsShouldNotBeHandledAsDirectArguments(string formula, double expected)
         {
             _sheet.Cells["E1"].Value = true;
