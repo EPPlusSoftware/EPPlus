@@ -1648,12 +1648,17 @@ namespace OfficeOpenXml.FormulaParsing
             }
         }
 
+        private static readonly CompileResult _percentDivisor = new CompileResult(100d, DataType.Decimal);
+
         private static void ApplyPercent(ParsingContext context, RpnFormula f)
         {
-            var e = f._expressionStack.Pop();
-            var v = e.Compile().ResultNumeric;
-            v /= 100;
-            f._expressionStack.Push(new DecimalExpression(new CompileResult(v, DataType.Decimal), context));
+            var value = f._expressionStack.Pop().Compile();
+            var result = Operator.Divide.Apply(value, _percentDivisor, context, true);
+            if (result.ResultType == CompileResultType.DynamicArray_AlwaysSetCellAsDynamic)
+            {
+                f._flags |= FormulaFlags.IsAlwaysDynamic;
+            }
+            PushResult(context, f, result);
         }
 
         private static bool ShouldIgnoreAddress(FunctionExpression fe)

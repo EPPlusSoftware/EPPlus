@@ -242,8 +242,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             {
                 return _divide ?? (_divide = new Operator(Operators.Divide, PrecedenceMultiplyDivide, (l, r, ctx) =>
                 {
-                    if (!(l.IsNumeric || l.IsNumericString || l.IsDateString || l.Result is IRangeInfo) ||
-                        !(r.IsNumeric || r.IsNumericString || r.IsDateString || r.Result is IRangeInfo))
+                    if (EitherIsError(l, r, out ExcelErrorValue errorVal))
+                    {
+                        return CreateCompileResult(l.ResultType, r.ResultType, errorVal, DataType.ExcelError);
+                    }
+                    if (!CanDoNumericOperation(l, r))
                     {
                         return new CompileResult(eErrorType.Value);
                     }
@@ -258,11 +261,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                     {
                         return RangeOperationsOperator.Apply(l, r, Operators.Divide, ctx);
                     }
-                    else if (CanDoNumericOperation(l, r))
-                    {
-                        return CreateCompileResult(l.ResultType, r.ResultType, left / right, DataType.Decimal);
-                    }
-                    return new CompileResult(eErrorType.Value);
+                    return CreateCompileResult(l.ResultType, r.ResultType, left / right, DataType.Decimal);
                 }));
             }
         }
