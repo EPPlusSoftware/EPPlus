@@ -42,7 +42,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
             {
                 var colRange = range.GetOffset(0, col, range.Size.NumberOfRows - 1, col);
                 calculator.BeginCalculation();
-                calculator.SetVariableValue(0, colRange, DataType.ExcelRange, context);
+                calculator.SetVariableValue(0, colRange, DataType.ExcelRange, context, colRange.Address);
                 var result = calculator.Execute(context);
                 resultRange.SetValue(0, col, result.ResultValue);
             }

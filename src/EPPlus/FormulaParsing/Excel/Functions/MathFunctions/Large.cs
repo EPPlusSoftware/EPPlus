@@ -35,6 +35,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         //    return FunctionParameterInformation.IgnoreErrorInPreExecute;
         //}));
         public override int ArgumentMinLength => 2;
+        internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var args = arguments[0];

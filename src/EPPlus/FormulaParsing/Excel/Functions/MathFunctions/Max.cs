@@ -35,18 +35,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }));
 
         public override int ArgumentMinLength => 1;
+        internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var values = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var allValues = new List<double>(values);
-            DoubleEnumerableArgParser.ParseTextLiteralArguments(arguments, allValues, out ExcelErrorValue e2);
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            if (!allValues.Any())
+            if (!values.Any())
             {
                 return CreateResult(0d, DataType.Decimal);
             }
-            return CreateResult(allValues.Max(), DataType.Decimal);
+            return CreateResult(values.Max(), DataType.Decimal);
         }
     }
 }

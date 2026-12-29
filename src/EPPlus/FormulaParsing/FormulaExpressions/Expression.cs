@@ -44,6 +44,13 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
             return this;
         }
     }
+    internal class OmittedArgumentExpression : EmptyExpression
+    {
+        public override CompileResult Compile()
+        {
+            return CompileResult.OmittedArgument;
+        }
+    }
     internal abstract class Expression
     {
         internal CompileResult _cachedCompileResult;

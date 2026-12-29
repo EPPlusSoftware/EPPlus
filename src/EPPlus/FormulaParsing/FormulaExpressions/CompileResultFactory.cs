@@ -46,7 +46,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                 obj = ((INameInfo)obj).Value;
             }
             var dt = GetDataType(ref obj);
-            return new DynamicArrayCompileResult(obj, dt);
+            return new DynamicArrayCompileResult(obj, dt, address);
         }
         public static CompileResult Create(object obj, FormulaRangeAddress address)
         {

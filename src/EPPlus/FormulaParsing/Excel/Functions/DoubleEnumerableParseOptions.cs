@@ -53,5 +53,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         {
             get; set;
         }
+
+        internal bool ConvertDirectArguments
+        {
+            get; set;
+        }
     }
 }

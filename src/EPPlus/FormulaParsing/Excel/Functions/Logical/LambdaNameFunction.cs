@@ -62,7 +62,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
             }
             for (var argIx = 0; argIx < nArguments; argIx++)
             {
-                clc.SetVariableValue(argIx, arguments[argIx].Value, arguments[argIx].DataType, ctx);
+                clc.SetVariableValue(argIx, arguments[argIx].Value, arguments[argIx].DataType, ctx, arguments[argIx].Address);
             }
             // If fewer arguments than parameters are supplied, LambdaCalculator.Execute returns #VALUE!.
             clc.BeginCalculation();

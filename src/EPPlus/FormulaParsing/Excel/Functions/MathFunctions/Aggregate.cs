@@ -33,7 +33,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             context.HiddenCellBehaviour = HiddenCellHandlingCategory.Aggregate;
             var funcNum = ArgToInt(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var nToSkip = IsNumeric(arguments.ElementAt(1).Value) ? 2 : 1;
+            var nToSkip = arguments[1].Value == null || IsNumeric(arguments[1].Value) ? 2 : 1;
             var options = 0;
             if(nToSkip != 1)
             {

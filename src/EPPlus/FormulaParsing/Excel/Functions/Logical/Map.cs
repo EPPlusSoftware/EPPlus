@@ -12,6 +12,7 @@
  *************************************************************************************************/
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
+using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 using OfficeOpenXml.FormulaParsing.Ranges;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,7 +38,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
 
             public int Shift { get; set; }
 
-            public object GetByIndex(int index)
+            public object GetByIndex(int index, out FormulaRangeAddress address)
             {
                 var nCols = Range.Size.NumberOfCols;
                 var nRows = Range.Size.NumberOfRows;
@@ -47,11 +48,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                 if (ix >= nCols * nRows)
                 {
                     // Return the last element of the matrix
+                    address = RangeHelper.GetCellAddress(Range, nRows - 1, nCols - 1);
                     return Range.GetOffset(nRows - 1, nCols - 1);
                 }
 
                 var col = ix % nCols;
                 var row = ix / nCols;
+                address = RangeHelper.GetCellAddress(Range, row, col);
                 return Range.GetOffset(row, col);
             }
 
@@ -119,9 +122,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                         var rng = ranges[rIx];
                         if(rng.Range.Size.NumberOfCols > col && rng.Range.Size.NumberOfRows > row)
                         {
-                            var value = rng.GetByIndex(ix);
+                            var value = rng.GetByIndex(ix, out FormulaRangeAddress address);
                             var cr = CompileResultFactory.Create(value);
-                            calculator.SetVariableValue(rIx, value, cr.DataType, context);
+                            calculator.SetVariableValue(rIx, value, cr.DataType, context, address);
                         }
                         else
                         {

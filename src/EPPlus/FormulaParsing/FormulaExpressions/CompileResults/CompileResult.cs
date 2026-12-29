@@ -30,6 +30,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
     public class CompileResult : CompileResultBase
     {
         private static CompileResult _empty = new CompileResult(null, DataType.Empty);
+        private static CompileResult _omittedArgument = new CompileResult(null, DataType.Empty);
         private static CompileResult _zeroDecimal = new CompileResult(0d, DataType.Decimal);
         private static CompileResult _zeroInt = new CompileResult(0d, DataType.Integer);
 
@@ -74,6 +75,12 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
         public static CompileResult Empty
         {
             get { return _empty; }
+        }
+
+        //Used for arguments that are omitted, as in MIN(5,). Separates them from references to blank cells.
+        internal static CompileResult OmittedArgument
+        {
+            get { return _omittedArgument; }
         }
 
         /// <summary>

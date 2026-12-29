@@ -35,6 +35,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         }));
 
         public override int ArgumentMinLength => 1;
+        internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             var nums = ArgsToDoubleEnumerable( arguments, context, out ExcelErrorValue e1);

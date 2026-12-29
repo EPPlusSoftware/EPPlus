@@ -11,6 +11,8 @@
   03/03/2026         EPPlus Software AB           Virtual InMemoryRange support
  *************************************************************************************************/
 
+using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
+
 namespace OfficeOpenXml.FormulaParsing.Ranges
 {
     /// <summary>
@@ -45,6 +47,18 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             }
 
             return range.Size.NumberOfRows;
+        }
+
+        /// <summary>
+        /// Returns the address of a single cell in the range, or null if the range is not a reference to a worksheet.
+        /// </summary>
+        internal static FormulaRangeAddress GetCellAddress(IRangeInfo range, int rowOffset, int colOffset)
+        {
+            var a = range.Address;
+            if (range.IsInMemoryRange || a == null) return null;
+            var row = a.FromRow + rowOffset;
+            var col = a.FromCol + colOffset;
+            return new FormulaRangeAddress(a._context, a.WorksheetIx, row, col, row, col) { ExternalReferenceIx = a.ExternalReferenceIx };
         }
     }
 }

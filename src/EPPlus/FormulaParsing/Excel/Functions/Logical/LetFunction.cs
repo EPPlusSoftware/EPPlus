@@ -13,7 +13,6 @@
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
 {
@@ -30,9 +29,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
             // this function is precalculated in the calc engine and we just need to pick up the result of the last arg.
-            var result = CompileResultFactory.Create(arguments.Last().Value);
-            //var v = arguments.Last().Value;
-            return result;
+            var arg = arguments[arguments.Count - 1];
+            return CompileResultFactory.Create(arg.Value, arg.Address);
         }
 
         public override string NamespacePrefix

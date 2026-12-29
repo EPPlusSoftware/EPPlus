@@ -42,14 +42,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                 if (System.Math.Round(argResult, 15) != 0d)
                 {
                     var arg = arguments.ElementAt(x + 1);
-                    if(arg.DataType==DataType.ExcelRange)
-                    {
-                        return CompileResultFactory.CreateDynamicArray(arg, arg.ValueAsRangeInfo.Address);
-                    }
-                    else
-                    {
-                        return CompileResultFactory.CreateDynamicArray(arg.Value);
-                    }
+                    return CompileResultFactory.CreateDynamicArray(arg.Value, arg.Address);
                 }
             }
             return CompileResult.GetErrorResult(eErrorType.NA);

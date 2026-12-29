@@ -1728,7 +1728,7 @@ namespace OfficeOpenXml.FormulaParsing
                 if(args.Any())
                 {
                     var cr = args.First().Compile();
-                    lc.SetVariableValue(0, cr.Result, cr.DataType, context);
+                    lc.SetVariableValue(0, cr.Result, cr.DataType, context, cr.Address);
                 }
                 c2 = lc.Execute(context);
                 if(c2.ResultType == CompileResultType.DynamicArray_AlwaysSetCellAsDynamic)
@@ -1878,7 +1878,7 @@ namespace OfficeOpenXml.FormulaParsing
             var list = new List<CompileResult>();
             if (f._tokenIndex > 0 && f._tokens[f._tokenIndex - 1].TokenType == TokenType.Comma) //Empty function argument.
             {
-                f._expressionStack.Push(new EmptyExpression());
+                f._expressionStack.Push(new OmittedArgumentExpression());
             }
             var s = f._expressionStack;
             if (func.IsLambda)

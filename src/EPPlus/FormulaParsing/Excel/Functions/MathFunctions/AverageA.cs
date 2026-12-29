@@ -44,8 +44,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             KahanSum result = 0d;
             foreach (var arg in arguments)
             {
-                var inArr = arg.IsExcelRange && arg.ValueAsRangeInfo.IsInMemoryRange;
-                Calculate(arg, context, ref result, ref nValues, out ExcelErrorValue err, inArr);
+                Calculate(arg, context, ref result, ref nValues, out ExcelErrorValue err);
                 if(err != null)
                 {
                     return CreateResult(err.Type);
@@ -63,7 +62,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return CreateResult(div, DataType.Decimal);
         }
 
-        private void Calculate(FunctionArgument arg, ParsingContext context, ref KahanSum retVal, ref double nValues, out ExcelErrorValue err, bool isInArray = false)
+        private void Calculate(FunctionArgument arg, ParsingContext context, ref KahanSum retVal, ref double nValues, out ExcelErrorValue err)
         {
             err = default;
             if (ShouldIgnore(arg, context))
@@ -100,22 +99,20 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
             else
             {
-                var numericValue = GetNumericValue(arg.Value, isInArray);
-                if (numericValue.HasValue)
+                if (DoubleEnumerableArgParser.TryConvertDirectArgument(arg, out double number, out err))
+                {
+                    if (err != null) ThrowExcelErrorValueException(err.Type);
+                    nValues++;
+                    retVal += number;
+                }
+                else if (IsNumeric(arg.Value))
                 {
                     nValues++;
-                    retVal += numericValue.Value;
+                    retVal += ConvertUtil.GetValueDouble(arg.Value);
                 }
                 else if (IsString(arg.Value))
                 {
-                    if (isInArray)
-                    {
-                        nValues++;
-                    }
-                    else
-                    {
-                        ThrowExcelErrorValueException(eErrorType.Value);   
-                    }
+                    nValues++;
                 }
             }
             CheckForAndHandleExcelError(arg, out ExcelErrorValue e);
@@ -124,31 +121,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 err = e;
                 return;
             }
-        }
-
-        private double? GetNumericValue(object obj, bool isInArray)
-        {
-            if (IsNumeric(obj) && !(IsBool(obj)))
-            {
-                return ConvertUtil.GetValueDouble(obj);
-            }
-            if (!isInArray)
-			{
-				if (obj is bool)
-				{
-					if (isInArray) return default;
-					return ConvertUtil.GetValueDouble(obj);
-				}
-				else if (ConvertUtil.TryParseNumericString(obj as string, out double number))
-				{
-					return number;
-				}
-				else if (ConvertUtil.TryParseDateString(obj as string, out DateTime date))
-				{
-					return date.ToOADate();
-				}
-			}
-			return default;
         }
     }
 }

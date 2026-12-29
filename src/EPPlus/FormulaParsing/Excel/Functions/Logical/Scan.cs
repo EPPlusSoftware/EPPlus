@@ -68,7 +68,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                         {
                             var rangeValue = range.GetOffset(row, col);
                             var arg0 = new FunctionArgument(CompileResultFactory.Create(accumulatedValue));
-                            var arg1 = new FunctionArgument(CompileResultFactory.Create(rangeValue));
+                            var arg1 = new FunctionArgument(CompileResultFactory.Create(rangeValue, RangeHelper.GetCellAddress(range, row, col)));
                             var cr = func.Execute(new List<FunctionArgument> { arg0, arg1 }, context);
                             accumulatedValue = cr.Result;
                             if (ivDataType == DataType.Empty) ivDataType = cr.DataType;
@@ -91,7 +91,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                                 accumulatedValue = 0;
                             }
                             calculator.SetVariableValue(0, accumulatedValue, ivDataType, context);
-                            calculator.SetVariableValue(1, rangeValue, cr.DataType, context);
+                            calculator.SetVariableValue(1, rangeValue, cr.DataType, context, RangeHelper.GetCellAddress(range, row, col));
                             var compileResult = calculator.Execute(context);
                             accumulatedValue = compileResult.Result;
                             resultRange.SetValue(row, col, accumulatedValue);
@@ -104,7 +104,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                 resultRange = new InMemoryRange(1, 1);
                 calculator.BeginCalculation();
                 calculator.SetVariableValue(0, initialValue, arguments[0].DataType, context);
-                calculator.SetVariableValue(1, arguments[1].Value, arguments[1].DataType, context);
+                calculator.SetVariableValue(1, arguments[1].Value, arguments[1].DataType, context, arguments[1].Address);
                 var compileResult = calculator.Execute(context);
                 resultRange.SetValue(0, 0, compileResult.Result);
             }

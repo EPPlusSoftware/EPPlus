@@ -12,6 +12,7 @@
  *************************************************************************************************/
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
+using OfficeOpenXml.FormulaParsing.Ranges;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -73,7 +74,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
             {
                 calculator.BeginCalculation();
                 calculator.SetVariableValue(0, initialValue, ivDataType, context);
-                calculator.SetVariableValue(1, arguments[1].Value, arguments[1].DataType, context);
+                calculator.SetVariableValue(1, arguments[1].Value, arguments[1].DataType, context, arguments[1].Address);
                 var compileResult = calculator.Execute(context);
                 accumulatedValue = compileResult.Result;
             }
@@ -92,7 +93,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                 {
                     var rangeValue = range.GetOffset(row, col);
                     var arg0 = new FunctionArgument(CompileResultFactory.Create(accumulatedValue));
-                    var arg1 = new FunctionArgument(CompileResultFactory.Create(rangeValue));
+                    var arg1 = new FunctionArgument(CompileResultFactory.Create(rangeValue, RangeHelper.GetCellAddress(range, row, col)));
                     var cr = function.Execute(new List<FunctionArgument> { arg0, arg1 }, context);
                     accumulatedValue = cr.Result;
                     if (ivDataType == DataType.Unknown) ivDataType = cr.DataType;
@@ -115,7 +116,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Logical
                         accumulatedValue = 0;
                     }
                     calculator.SetVariableValue(0, accumulatedValue, ivDataType, context);
-                    calculator.SetVariableValue(1, rangeValue, cr.DataType, context);
+                    calculator.SetVariableValue(1, rangeValue, cr.DataType, context, RangeHelper.GetCellAddress(range, row, col));
                     var compileResult = calculator.Execute(context);
                     accumulatedValue = compileResult.Result;
                 }
