@@ -1011,7 +1011,13 @@ namespace OfficeOpenXml
                 for(int i=0;i<tokens.Count;i++) 
                 {
                     var t = tokens[i];
-                    if (t.TokenTypeIsAddressToken)
+                    if (IsRangeOperator(t) || t.TokenTypeIsSet(TokenType.InvalidReference))
+                    {
+                        // A range operator between two references that are not one address, for example A1:INDEX(...) or OFFSET(...):B3,
+                        // or a #REF! error, which has no position to move.
+                        f += t.Value;
+                    }
+                    else if (t.TokenTypeIsAddressToken)
                     {
                         var address = GetFullAddressFromToken(tokens, ref i);
                         if ((address.IsExternal || (!IsReferencesModifiedWorksheet(currentSheet, modifiedSheet, address.WorkSheetName)) && !setFixed)
@@ -1085,18 +1091,11 @@ namespace OfficeOpenXml
 
                         if (address == null || (!address.IsValidRowCol() && address.IsName==false))
                         {
-                            if(i > 0 && t.TokenType==TokenType.Operator && t.Value==":" && GetPrevToken(tokens,i).TokenType==TokenType.ClosingParenthesis) //Previous token is a function, add the colon.
-                            {
-                                f += t.Value;
-                            }
-                            else
-                            {
-                                f += "#REF!";
-                            }
+                            f += "#REF!";
                         }
                         else
-                        {                            
-                            f += address.LocalAddress;
+                        {
+                            f += GetLocalAddressKeepFixed(address);
                         }
 
 
@@ -1121,10 +1120,35 @@ namespace OfficeOpenXml
             }
         }
 
-        private static Token GetPrevToken(IList<Token> tokens, int i)
+        private static bool IsRangeOperator(Token token)
         {
-            while (i > 0 && tokens[--i].TokenType == TokenType.WhiteSpace);
-            return tokens[i];
+            return token.TokenType == TokenType.Operator && token.Value == ":";
+        }
+
+        /// <summary>
+        /// Returns true if the range operator at <paramref name="i"/> joins two references into one address, like A1:B2.
+        /// If not, the operands are separate references, for example A1:INDEX(...), A1:MyName or Table1[Col]:B2.
+        /// </summary>
+        private static bool IsRangeOperatorInAddress(IList<Token> tokens, int i)
+        {
+            if (i == 0 || i + 1 >= tokens.Count || tokens[i - 1].TokenTypeIsAddress == false) return false;
+            var next = tokens[i + 1];
+            return next.TokenTypeIsAddress ||
+                   next.TokenTypeIsSet(TokenType.WorksheetNameContent) || next.TokenTypeIsSet(TokenType.SingleQuote);   // Sheet1!A1:Sheet1!B2
+        }
+
+        /// <summary>
+        /// Returns the local address. A single cell where the ends are not fixed in the same way keeps both ends, so B$3:B3 does not become B$3.
+        /// </summary>
+        private static string GetLocalAddressKeepFixed(ExcelAddressBase address)
+        {
+            if (address.Addresses == null && address.Table == null && address.IsName == false && address.IsSingleCell &&
+                (address._fromRowFixed != address._toRowFixed || address._fromColFixed != address._toColFixed))
+            {
+                return GetAddress(address._fromRow, address._fromRowFixed, address._fromCol, address._fromColFixed) + ":" +
+                       GetAddress(address._toRow, address._toRowFixed, address._toCol, address._toColFixed);
+            }
+            return address.LocalAddress;
         }
 
         private static ExcelAddressBase GetFullAddressFromToken(IList<Token> tokens, ref int i)
@@ -1133,6 +1157,11 @@ namespace OfficeOpenXml
             var bracketCount = 0;
             while (tokens.Count > i && (tokens[i].TokenTypeIsAddressToken || (tokens[i].TokenType==TokenType.Comma && bracketCount>0)))
             {
+                if (bracketCount == 0 && IsRangeOperator(tokens[i]) && IsRangeOperatorInAddress(tokens, i) == false)
+                {
+                    break;  // The address ends here. The operator is handled by the caller.
+                }
+
                 if (tokens[i].TokenType==TokenType.OpeningBracket)
                 {
                     bracketCount++;
@@ -1145,10 +1174,6 @@ namespace OfficeOpenXml
                 i++;
             }
             i--;
-            if (sb.Length > 0 && sb[sb.Length-1]==':')
-            {
-                return new ExcelAddressBase(sb.ToString(0,sb.Length-1));
-            }
             return new ExcelAddressBase(sb.ToString());
         }
 
