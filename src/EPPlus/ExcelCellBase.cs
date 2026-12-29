@@ -1039,6 +1039,12 @@ namespace OfficeOpenXml
                             }
                         }
 
+                        if (tokens[i].TokenTypeIsSet(TokenType.InvalidReference))
+                        {
+                            f += "#REF!";   // Sheet1!#REF! has no position to move.
+                            continue;
+                        }
+
                         if (!address.IsFullColumn)
                         {
                             if (copy && ((address._fromRowFixed && address._toRowFixed && address.IsFullRow) || (address._fromColFixed && address._toColFixed && address._fromRowFixed && address._toRowFixed)))
@@ -1241,6 +1247,14 @@ namespace OfficeOpenXml
                         string.IsNullOrEmpty(extRef) && 
                         (string.IsNullOrEmpty(adrWs) || adrWs.Equals(modifiedSheet, StringComparison.InvariantCultureIgnoreCase)))
                     {
+                        // Each end of a whole row or column reference, like 3:3 or A:A, is a token of its own.
+                        var isRowOrColumn = t.TokenTypeIsSet(TokenType.FullRowAddress) || t.TokenTypeIsSet(TokenType.FullColumnAddress);
+                        if (isRowOrColumn && IsEntireRowOrColumnShifted(t, effectedRange) == false)
+                        {
+                            f += t.Value;
+                            continue;
+                        }
+
                         var address = new ExcelAddressBase(t.Value);
                         if (((!string.IsNullOrEmpty(address._wb) || !IsReferencesModifiedWorksheet(currentSheet, modifiedSheet, adrWs)) && !setFixed) ||
                                 address.Collide(effectedRange) == ExcelAddressBase.eAddressCollision.No)
@@ -1305,7 +1319,11 @@ namespace OfficeOpenXml
                         else
                         {
                             var ix = address.Address.LastIndexOf('!');
-                            if (ix > 0)
+                            if (isRowOrColumn)
+                            {
+                                f += address.Address.Split(':')[0];     // The address of a single row or column has two ends, 3:3.
+                            }
+                            else if (ix > 0)
                             {
                                 f += address.Address.Substring(ix + 1);
                             }
@@ -1319,7 +1337,7 @@ namespace OfficeOpenXml
                     }                   
                     else
                     {
-                        f += t.Value;
+                        f += t.TokenType == TokenType.Operator && t.Value == Operator.IntersectIndicator ? " " : t.Value;
                         if (t.TokenType == TokenType.WorksheetNameContent)
                         {
                             adrWs = t.Value.ToString();
@@ -1340,6 +1358,17 @@ namespace OfficeOpenXml
             {
                 return formula;
             }
+        }
+
+        /// <summary>
+        /// Returns true if all cells of a row or column reference are in the shifted range.
+        /// If only some of its cells are shifted, the reference does not move.
+        /// </summary>
+        private static bool IsEntireRowOrColumnShifted(Token token, ExcelAddressBase effectedRange)
+        {
+            return token.TokenTypeIsSet(TokenType.FullRowAddress) ?
+                effectedRange._fromCol <= 1 && effectedRange._toCol >= ExcelPackage.MaxColumns :
+                effectedRange._fromRow <= 1 && effectedRange._toRow >= ExcelPackage.MaxRows;
         }
 
         private static bool IsReferencesModifiedWorksheet(string currentSheet, string modifiedSheet, string addressSheet)
