@@ -32,7 +32,7 @@ namespace OfficeOpenXml.ConditionalFormatting
 
         internal ExcelConditionalFormattingNotContainsText(
           ExcelAddress address, ExcelWorksheet ws, XmlReader xr)
-          : base(eExcelConditionalFormattingRuleType.ContainsText, address, ws, xr)
+          : base(eExcelConditionalFormattingRuleType.NotContainsText, address, ws, xr)
         {
             Operator = eExcelConditionalFormattingOperatorType.NotContains;
         }
