@@ -126,11 +126,11 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
             DataType = dataType;
         }
 
-        internal CompileResult Negate()
+        internal CompileResult Negate(bool reuseRange = false)
         {
             if(DataType == DataType.ExcelRange && Result is IRangeInfo ri)
             {
-                return new CompileResult(RangeOperationsOperator.Negate(ri), DataType.ExcelRange);
+                return new CompileResult(RangeOperationsOperator.Negate(ri, reuseRange), DataType.ExcelRange);
             }
 
             else if (IsNumeric || IsNumericString)

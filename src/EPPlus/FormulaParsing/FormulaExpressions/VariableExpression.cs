@@ -109,8 +109,10 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 
         public override Expression Negate()
         {
-            _negations = _negations == 1 ? 2 : 1;
-            return this;
+            // The expression is shared between the cells of a shared formula.
+            var negated = (VariableExpression)MemberwiseClone();
+            negated._negations = _negations == 1 ? 2 : 1;
+            return negated;
         }
     }
 }

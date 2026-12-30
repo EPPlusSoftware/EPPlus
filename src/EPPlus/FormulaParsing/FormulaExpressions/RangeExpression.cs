@@ -15,6 +15,11 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
     {
         protected FormulaRangeAddress _addressInfo;
 
+        /// <summary>
+        /// True if the result was created by an operator and isn't used by any other expression, so it can be changed.
+        /// </summary>
+        internal bool IsIntermediateResult { get; set; }
+
         internal string GetAddressString()
         {
             return _addressInfo != null ? _addressInfo.Address.ToString() : "<no address>";
@@ -93,7 +98,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
             {
                 Compile();
             }
-            return new RangeExpression(_cachedCompileResult.Negate(), Context);
+            return new RangeExpression(_cachedCompileResult.Negate(IsIntermediateResult), Context) { IsIntermediateResult = true };
         }
 
         public FormulaRangeAddress AddressInfo => _addressInfo;

@@ -10,7 +10,6 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
     internal class TableAddressExpression : Expression
     {
         readonly FormulaTableAddress _addressInfo;
-        private bool _negate;
 
         public TableAddressExpression(FormulaTableAddress addressInfo, ParsingContext ctx) : base(ctx)
         {
@@ -53,8 +52,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 
         public override Expression Negate()
         {
-            _negate = !_negate;
-            return this;
+            return new RangeExpression(Compile().Negate(), Context);
         }
         internal override ExpressionStatus Status
         {
