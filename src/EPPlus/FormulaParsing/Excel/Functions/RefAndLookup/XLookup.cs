@@ -30,13 +30,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
         private Stopwatch _stopwatch = null;
         public override string NamespacePrefix => "_xlfn.";
 		public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.FirstArgCouldBeARange;
-		private int GetMatchIndex(object lookupValue, IRangeInfo lookupRange, IRangeInfo returnArray, bool asc, LookupMatchMode matchMode)
-        {
-            var comparer = new LookupComparer(matchMode);
-            var ix = LookupBinarySearch.BinarySearch(lookupValue, lookupRange, asc, comparer);
-            return LookupBinarySearch.GetMatchIndex(ix, returnArray, matchMode, asc);
-        }
-
         public override int ArgumentMinLength => 3;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -94,7 +87,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             if (searchMode == LookupSearchMode.BinarySearchAscending || searchMode == LookupSearchMode.BinarySearchDescending)
             {
                 var asc = searchMode == LookupSearchMode.BinarySearchAscending;
-                ix = GetMatchIndex(lookupValue, lookupRange, returnArray, asc, matchMode);
+                if (matchMode == LookupMatchMode.Wildcard) return CompileResult.GetErrorResult(eErrorType.Value);
+                ix = LookupBinarySearch.SearchExact(lookupValue, lookupRange, asc, matchMode);
             }
             else
             {

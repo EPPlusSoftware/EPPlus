@@ -23,86 +23,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
 {
     internal static class LookupBinarySearch
     {
-        private static int SearchAsc(object s, IRangeInfo lookupRange, IComparer<object> comparer, LookupRangeDirection? direction = null)
-        {
-            var valueSubRange = lookupRange.GetRangeInfoByValue();
-            var subrangeAdjustment = valueSubRange.Address.FromRow > 0 ? (valueSubRange.Address.FromRow - lookupRange.Address.FromRow) : 0;
-
-            var searchRange = LookupRangeReader.GetLookupRange(valueSubRange, ref direction);
-
-            var nRows = direction == LookupRangeDirection.Vertical ? searchRange.Count : 1;
-            var nCols = direction == LookupRangeDirection.Horizontal ? searchRange.Count : 1;
-
-            if (nRows == 0 && nCols == 0) return -1;
-            int low = 0, high = nCols > nRows ? nCols - 1 : nRows - 1, mid;
-
-            if (direction.HasValue)
-            {
-                high = direction.Value == LookupRangeDirection.Vertical ? nRows : nCols;
-                high = high - 1;
-            }
-
-            while (low <= high)
-            {
-                mid = low + high >> 1;
-
-                var searchRangeCell = searchRange[mid];
-                var result = comparer.Compare(s, searchRangeCell.Value);
-                if (result < 0)
-                {
-                    if (mid == 0 && high > 0) //First item can be a header, so check the next item for equality as Excel does..
-                    {
-                        searchRangeCell = searchRange[mid + 1];
-                        result = comparer.Compare(s, searchRangeCell.Value);
-                        if (result == 0) return 1;
-                    }
-                    high = mid - 1;
-                }
-                else if (result > 0)
-                {
-                    low = mid + 1;
-                }
-                else
-                {
-                    return subrangeAdjustment + searchRangeCell.Index;
-                }
-            }
-            if (low < 1)
-            {
-                return ~(low + subrangeAdjustment);
-            }
-            return ~(searchRange[low - 1].Index + subrangeAdjustment + 1);
-        }
-
-        private static int SearchDesc(object s, IRangeInfo lookupRange, IComparer<object> comparer)
-        {
-            var nRows = lookupRange.Size.NumberOfRows;
-            var nCols = lookupRange.Size.NumberOfCols;
-            if (nRows == 0 && nCols == 0) return -1;
-            int low = 0, high = nRows > nCols ? nRows : nCols, mid;
-
-            while (high >= low)
-            {
-                mid = high + low >> 1;
-
-                var col = nRows > nCols ? 0 : mid;
-                var row = nRows > nCols ? mid : 0;
-                var val = lookupRange.GetOffset(row, col);
-
-                var result = comparer.Compare(s, val);
-
-                if (result < 0)
-                    low = mid + 1;
-
-                else if (result > 0)
-                    high = mid - 1;
-
-                else
-                    return mid;
-            }
-            return ~low;
-        }
-
         internal static int SearchAsc(object s, LookupSearchItem[] items, IComparer<object> comparer)
         {
             if (items.Length == 0) return -1;
@@ -147,11 +67,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
                     return mid;
             }
             return ~low;
-        }
-
-        internal static int BinarySearch(object lookupValue, IRangeInfo lookupRange, bool asc, IComparer<object> comparer, LookupRangeDirection? direction = null)
-        {
-            return asc ? SearchAsc(lookupValue, lookupRange, comparer, direction) : SearchDesc(lookupValue, lookupRange, comparer);
         }
 
         private const int MinSkippedCellsToCache = 64;
@@ -349,27 +264,43 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
             return true;
         }
 
-        internal static int GetMaxIndex(IRangeInfo returnArray)
+        /// <summary>
+        /// Binary search used by XMATCH and XLOOKUP. Blank cells are greater than all values, as in Excel.
+        /// </summary>
+        /// <returns>The zero-based position in the range, or -1 if there is no match.</returns>
+        internal static int SearchExact(object lookupValue, IRangeInfo lookupRange, bool ascending, LookupMatchMode matchMode)
         {
-            return returnArray.Size.NumberOfRows > returnArray.Size.NumberOfCols ?
-                    returnArray.Size.NumberOfRows : returnArray.Size.NumberOfCols;
-        }
+            var type = GetValueType(lookupValue);
+            var direction = lookupRange.Size.NumberOfRows >= lookupRange.Size.NumberOfCols ? LookupRangeDirection.Vertical : LookupRangeDirection.Horizontal;
+            var count = direction == LookupRangeDirection.Vertical ? lookupRange.Size.NumberOfRows : lookupRange.Size.NumberOfCols;
+            int low = 0, high = count - 1, match = -1;
 
-        internal static int GetMatchIndex(int ix, IRangeInfo returnArray, LookupMatchMode matchMode, bool asc)
-        {
-            if (ix > -1) return ix;
-            var result = ~ix;
-            if (matchMode == LookupMatchMode.ExactMatchReturnNextSmaller)
+            while (low <= high)
             {
-                result = result - 1;
+                var mid = low + (high - low) / 2;
+                var cellValue = GetCellValue(lookupRange, mid, direction);
+                var cellType = GetValueType(cellValue);
+                var result = type == cellType ? ComparerUtil.CompareObjects(lookupValue, cellValue) : (int)type - (int)cellType;
+                if (result == 0)
+                {
+                    match = mid;
+                }
+
+                // Excel returns the first of several equal values in ascending order and the last in descending order.
+                if (ascending ? result <= 0 : result > 0)
+                {
+                    high = mid - 1;
+                }
+                else
+                {
+                    low = mid + 1;
+                }
             }
-            else if (matchMode == LookupMatchMode.ExactMatchReturnNextLarger)
-            {
-                var adjustment = asc ? 0 : -1;
-                var max = GetMaxIndex(returnArray);
-                result = result >= max ? max : result + adjustment;
-            }
-            return result;
+
+            if (match > -1) return match;
+            if (matchMode != LookupMatchMode.ExactMatchReturnNextSmaller && matchMode != LookupMatchMode.ExactMatchReturnNextLarger) return -1;
+            if (ascending == (matchMode == LookupMatchMode.ExactMatchReturnNextSmaller)) return low - 1;
+            return low < count ? low : -1;
         }
 
         internal static int GetMatchIndex(object lookupValue, List<LookupSearchItem> searchItems, LookupSearchMode searchMode, LookupMatchMode matchMode)
