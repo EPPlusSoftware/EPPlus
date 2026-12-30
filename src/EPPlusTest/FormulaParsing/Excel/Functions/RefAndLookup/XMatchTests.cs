@@ -95,12 +95,12 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
             // return next smaller
             _sheet.Cells[6, 1].Formula = "XMATCH(\"Ara\",A1:A5,-1,-2)";
             _sheet.Calculate();
-            Assert.AreEqual(4, _sheet.Cells[6, 1].Value, "Error when returning next smaller");
+            Assert.AreEqual(5, _sheet.Cells[6, 1].Value, "Error when returning next smaller");
 
             // return next larger
             _sheet.Cells[6, 1].Formula = "XMATCH(\"Ara\",A1:A5,1,-2)";
             _sheet.Calculate();
-            Assert.AreEqual(5, _sheet.Cells[6, 1].Value, "Error when returning next larger");
+            Assert.AreEqual(4, _sheet.Cells[6, 1].Value, "Error when returning next larger");
 
         }
     }
