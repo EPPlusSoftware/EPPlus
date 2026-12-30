@@ -89,6 +89,7 @@ namespace EPPlusTest.FormulaParsing
         [DataRow("SUM(-{-1,2},3)", 2)]
         [DataRow("SUMPRODUCT(--(C1:C3={\"a\",\"c\"}))", 2)]
         [DataRow("SUM(--{TRUE,FALSE})", 1)]
+        [DataRow("SUM(IFERROR(-{#N/A,1},5))", 4)]
         public void ShouldNegateArrayConstant(string formula, object expected)
         {
             AssertFormula(formula, expected);

@@ -10,8 +10,6 @@
  *************************************************************************************************
   01/27/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
-using OfficeOpenXml.FormulaParsing.Ranges;
-
 namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 {
     /// <summary>
@@ -48,8 +46,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 
         public override Expression Negate()
         {
-            // Negate a copy, as the array constant is used every time the formula is calculated.
-            var negatedResult = new CompileResult(new InMemoryRange((IRangeInfo)Compile().Result), DataType.ExcelRange).Negate();
+            var negatedResult = Compile().Negate();
             return new EnumerableExpression(negatedResult, Context);
         }
         internal override ExpressionStatus Status
