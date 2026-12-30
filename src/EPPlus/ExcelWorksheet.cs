@@ -2251,6 +2251,19 @@ namespace OfficeOpenXml
             WorksheetRangeInsertHelper.InsertRow(this, rowFrom, rows, copyStylesFromRow);
         }
         /// <summary>
+        /// Inserts new rows into the spreadsheet.  Existing rows below the position are
+        /// shifted down.  All formula are updated to take account of the new row(s).
+        /// The properties chosen in <paramref name="copySettings"/> are copied from <paramref name="copyFromRow"/> to all inserted rows.
+        /// </summary>
+        /// <param name="rowFrom">The position of the new row(s)</param>
+        /// <param name="rows">Number of rows to insert.</param>
+        /// <param name="copyFromRow">The row to copy from, as numbered before the insert. 0 copies nothing.</param>
+        /// <param name="copySettings">What to copy from <paramref name="copyFromRow"/>. Combine values to copy more than one thing.</param>
+        public void InsertRow(int rowFrom, int rows, int copyFromRow, eRowCopySettings copySettings)
+        {
+            WorksheetRangeInsertHelper.InsertRow(this, rowFrom, rows, copyFromRow, copySettings);
+        }
+        /// <summary>
         /// Inserts new columns into the spreadsheet.  Existing columns below the position are 
         /// shifted down.  All formula are updated to take account of the new column(s).
         /// </summary>
@@ -3367,6 +3380,11 @@ namespace OfficeOpenXml
         /// DataValidation defined in the worksheet. Use the Add methods to create DataValidations and add them to the worksheet. Then
         /// set the properties on the instance returned.
         /// Must know worksheet or at least worksheet name to determine if extLst when user input DataValidations in API.
+        /// <para>
+        /// Space Separated addresses note:
+        /// While space separated addresses like e.g. "A1 C6" are allowed 
+        /// they will be converted internally to "A1,C6" this is visible on e.g. "myValidation.Address.Address" Property
+        /// </para>
         /// </summary>
         /// <seealso cref="ExcelDataValidationCollection"/>
         public ExcelDataValidationCollection DataValidations

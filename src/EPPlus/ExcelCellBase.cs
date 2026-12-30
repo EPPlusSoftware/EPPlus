@@ -1011,7 +1011,13 @@ namespace OfficeOpenXml
                 for(int i=0;i<tokens.Count;i++) 
                 {
                     var t = tokens[i];
-                    if (t.TokenTypeIsAddressToken)
+                    if (IsRangeOperator(t) || t.TokenTypeIsSet(TokenType.InvalidReference))
+                    {
+                        // A range operator between two references that are not one address, for example A1:INDEX(...) or OFFSET(...):B3,
+                        // or a #REF! error, which has no position to move.
+                        f += t.Value;
+                    }
+                    else if (t.TokenTypeIsAddressToken)
                     {
                         var address = GetFullAddressFromToken(tokens, ref i);
                         if ((address.IsExternal || (!IsReferencesModifiedWorksheet(currentSheet, modifiedSheet, address.WorkSheetName)) && !setFixed)
@@ -1031,6 +1037,12 @@ namespace OfficeOpenXml
                             {
                                 f += $"{address._ws}!";
                             }
+                        }
+
+                        if (tokens[i].TokenTypeIsSet(TokenType.InvalidReference))
+                        {
+                            f += "#REF!";   // Sheet1!#REF! has no position to move.
+                            continue;
                         }
 
                         if (!address.IsFullColumn)
@@ -1085,18 +1097,11 @@ namespace OfficeOpenXml
 
                         if (address == null || (!address.IsValidRowCol() && address.IsName==false))
                         {
-                            if(i > 0 && t.TokenType==TokenType.Operator && t.Value==":" && GetPrevToken(tokens,i).TokenType==TokenType.ClosingParenthesis) //Previous token is a function, add the colon.
-                            {
-                                f += t.Value;
-                            }
-                            else
-                            {
-                                f += "#REF!";
-                            }
+                            f += "#REF!";
                         }
                         else
-                        {                            
-                            f += address.LocalAddress;
+                        {
+                            f += GetLocalAddressKeepFixed(address);
                         }
 
 
@@ -1121,10 +1126,35 @@ namespace OfficeOpenXml
             }
         }
 
-        private static Token GetPrevToken(IList<Token> tokens, int i)
+        private static bool IsRangeOperator(Token token)
         {
-            while (i > 0 && tokens[--i].TokenType == TokenType.WhiteSpace);
-            return tokens[i];
+            return token.TokenType == TokenType.Operator && token.Value == ":";
+        }
+
+        /// <summary>
+        /// Returns true if the range operator at <paramref name="i"/> joins two references into one address, like A1:B2.
+        /// If not, the operands are separate references, for example A1:INDEX(...), A1:MyName or Table1[Col]:B2.
+        /// </summary>
+        private static bool IsRangeOperatorInAddress(IList<Token> tokens, int i)
+        {
+            if (i == 0 || i + 1 >= tokens.Count || tokens[i - 1].TokenTypeIsAddress == false) return false;
+            var next = tokens[i + 1];
+            return next.TokenTypeIsAddress ||
+                   next.TokenTypeIsSet(TokenType.WorksheetNameContent) || next.TokenTypeIsSet(TokenType.SingleQuote);   // Sheet1!A1:Sheet1!B2
+        }
+
+        /// <summary>
+        /// Returns the local address. A single cell where the ends are not fixed in the same way keeps both ends, so B$3:B3 does not become B$3.
+        /// </summary>
+        private static string GetLocalAddressKeepFixed(ExcelAddressBase address)
+        {
+            if (address.Addresses == null && address.Table == null && address.IsName == false && address.IsSingleCell &&
+                (address._fromRowFixed != address._toRowFixed || address._fromColFixed != address._toColFixed))
+            {
+                return GetAddress(address._fromRow, address._fromRowFixed, address._fromCol, address._fromColFixed) + ":" +
+                       GetAddress(address._toRow, address._toRowFixed, address._toCol, address._toColFixed);
+            }
+            return address.LocalAddress;
         }
 
         private static ExcelAddressBase GetFullAddressFromToken(IList<Token> tokens, ref int i)
@@ -1133,6 +1163,11 @@ namespace OfficeOpenXml
             var bracketCount = 0;
             while (tokens.Count > i && (tokens[i].TokenTypeIsAddressToken || (tokens[i].TokenType==TokenType.Comma && bracketCount>0)))
             {
+                if (bracketCount == 0 && IsRangeOperator(tokens[i]) && IsRangeOperatorInAddress(tokens, i) == false)
+                {
+                    break;  // The address ends here. The operator is handled by the caller.
+                }
+
                 if (tokens[i].TokenType==TokenType.OpeningBracket)
                 {
                     bracketCount++;
@@ -1145,10 +1180,6 @@ namespace OfficeOpenXml
                 i++;
             }
             i--;
-            if (sb.Length > 0 && sb[sb.Length-1]==':')
-            {
-                return new ExcelAddressBase(sb.ToString(0,sb.Length-1));
-            }
             return new ExcelAddressBase(sb.ToString());
         }
 
@@ -1210,12 +1241,29 @@ namespace OfficeOpenXml
                 var f = "";
                 var extRef = "";
                 var adrWs = "";
-                foreach (var t in tokens)
+                for (int i = 0; i < tokens.Count; i++)
                 {
+                    var t = tokens[i];
                     if (t.TokenTypeIsAddress && 
                         string.IsNullOrEmpty(extRef) && 
                         (string.IsNullOrEmpty(adrWs) || adrWs.Equals(modifiedSheet, StringComparison.InvariantCultureIgnoreCase)))
                     {
+                        // The two ends of a range, like A3:B4, are moved together.
+                        if (setFixed == false && IsCellRange(tokens, i) && IsReferencesModifiedWorksheet(currentSheet, modifiedSheet, adrWs))
+                        {
+                            f += ShiftCellRange(t.Value, tokens[i + 2].Value, range, effectedRange, rowIncrement, colIncrement);
+                            i += 2;
+                            continue;
+                        }
+
+                        // Each end of a whole row or column reference, like 3:3 or A:A, is a token of its own.
+                        var isRowOrColumn = t.TokenTypeIsSet(TokenType.FullRowAddress) || t.TokenTypeIsSet(TokenType.FullColumnAddress);
+                        if (isRowOrColumn && IsEntireRowOrColumnShifted(t, effectedRange) == false)
+                        {
+                            f += t.Value;
+                            continue;
+                        }
+
                         var address = new ExcelAddressBase(t.Value);
                         if (((!string.IsNullOrEmpty(address._wb) || !IsReferencesModifiedWorksheet(currentSheet, modifiedSheet, adrWs)) && !setFixed) ||
                                 address.Collide(effectedRange) == ExcelAddressBase.eAddressCollision.No)
@@ -1280,7 +1328,11 @@ namespace OfficeOpenXml
                         else
                         {
                             var ix = address.Address.LastIndexOf('!');
-                            if (ix > 0)
+                            if (isRowOrColumn)
+                            {
+                                f += address.Address.Split(':')[0];     // The address of a single row or column has two ends, 3:3.
+                            }
+                            else if (ix > 0)
                             {
                                 f += address.Address.Substring(ix + 1);
                             }
@@ -1294,7 +1346,7 @@ namespace OfficeOpenXml
                     }                   
                     else
                     {
-                        f += t.Value;
+                        f += t.TokenType == TokenType.Operator && t.Value == Operator.IntersectIndicator ? " " : t.Value;
                         if (t.TokenType == TokenType.WorksheetNameContent)
                         {
                             adrWs = t.Value.ToString();
@@ -1315,6 +1367,114 @@ namespace OfficeOpenXml
             {
                 return formula;
             }
+        }
+
+        /// <summary>
+        /// Returns true if all cells of a row or column reference are in the shifted range.
+        /// If only some of its cells are shifted, the reference does not move.
+        /// </summary>
+        private static bool IsEntireRowOrColumnShifted(Token token, ExcelAddressBase effectedRange)
+        {
+            return token.TokenTypeIsSet(TokenType.FullRowAddress) ?
+                effectedRange._fromCol <= 1 && effectedRange._toCol >= ExcelPackage.MaxColumns :
+                effectedRange._fromRow <= 1 && effectedRange._toRow >= ExcelPackage.MaxRows;
+        }
+
+        private static bool IsCellRange(IList<Token> tokens, int i)
+        {
+            return i + 2 < tokens.Count &&
+                   tokens[i].TokenTypeIsSet(TokenType.CellAddress) &&
+                   IsRangeOperator(tokens[i + 1]) &&
+                   tokens[i + 2].TokenTypeIsSet(TokenType.CellAddress);
+        }
+
+        /// <summary>
+        /// Moves or resizes a range when cells are inserted or deleted.
+        /// If only a part of the range is shifted, for example A3:Z3 when A1:H1 is inserted, the range is unchanged,
+        /// unless one side of it is deleted. A3:Z3 becomes I3:Z3 when A3:H3 is deleted.
+        /// </summary>
+        private static string ShiftCellRange(string start, string end, ExcelAddressBase range, ExcelAddressBase effectedRange, int rowIncrement, int colIncrement)
+        {
+            var s = new ExcelAddressBase(start);
+            var e = new ExcelAddressBase(end);
+            int fromRow = s._fromRow, toRow = e._fromRow, fromCol = s._fromCol, toCol = e._fromCol;
+
+            bool isShifted, isValid;
+            if (rowIncrement != 0)
+            {
+                isShifted = Math.Min(fromCol, toCol) >= effectedRange._fromCol && Math.Max(fromCol, toCol) <= effectedRange._toCol;
+                isValid = ShiftEnds(ref fromRow, ref toRow, range._fromRow, rowIncrement, ExcelPackage.MaxRows);
+            }
+            else
+            {
+                isShifted = Math.Min(fromRow, toRow) >= effectedRange._fromRow && Math.Max(fromRow, toRow) <= effectedRange._toRow;
+                isValid = ShiftEnds(ref fromCol, ref toCol, range._fromCol, colIncrement, ExcelPackage.MaxColumns);
+            }
+
+            if (isShifted == false)
+            {
+                fromRow = s._fromRow; toRow = e._fromRow; fromCol = s._fromCol; toCol = e._fromCol;
+                if (rowIncrement < 0 && Math.Min(fromRow, toRow) >= range._fromRow && Math.Max(fromRow, toRow) <= range._toRow)
+                {
+                    RemoveDeletedSide(ref fromCol, ref toCol, range._fromCol, range._toCol);
+                }
+                else if (colIncrement < 0 && Math.Min(fromCol, toCol) >= range._fromCol && Math.Max(fromCol, toCol) <= range._toCol)
+                {
+                    RemoveDeletedSide(ref fromRow, ref toRow, range._fromRow, range._toRow);
+                }
+                isValid = true;
+            }
+            if (isValid == false)
+            {
+                return "#REF!";
+            }
+            return GetAddress(fromRow, s._fromRowFixed, fromCol, s._fromColFixed) + ":" + GetAddress(toRow, e._fromRowFixed, toCol, e._fromColFixed);
+        }
+
+        /// <summary>
+        /// Removes the deleted rows, or columns, from the start or the end of a range. A gap in the middle does not change the range.
+        /// </summary>
+        private static void RemoveDeletedSide(ref int from, ref int to, int deletedFrom, int deletedTo)
+        {
+            if (from > to)  // Written in reverse order, like C3:A3
+            {
+                RemoveDeletedSide(ref to, ref from, deletedFrom, deletedTo);
+            }
+            else if (deletedFrom <= from && deletedTo >= from)
+            {
+                from = deletedTo + 1;
+            }
+            else if (deletedFrom <= to && deletedTo >= to)
+            {
+                to = deletedFrom - 1;
+            }
+        }
+
+        /// <summary>
+        /// Moves the first and last row, or column, of a range. Returns false if the range is deleted or moved outside the worksheet.
+        /// </summary>
+        private static bool ShiftEnds(ref int from, ref int to, int position, int increment, int max)
+        {
+            if (from > to)  // Written in reverse order, like A5:A3
+            {
+                return ShiftEnds(ref to, ref from, position, increment, max);
+            }
+
+            if (increment > 0)
+            {
+                if (from >= position) from += increment;
+                if (to >= position) to += increment;
+                return to <= max;
+            }
+
+            var firstAfter = position - increment;  // The first row or column after the deleted ones
+            if (from >= position && to < firstAfter)
+            {
+                return false;
+            }
+            if (from >= position) from = from >= firstAfter ? from + increment : position;
+            if (to >= position) to = to >= firstAfter ? to + increment : position - 1;
+            return true;
         }
 
         private static bool IsReferencesModifiedWorksheet(string currentSheet, string modifiedSheet, string addressSheet)

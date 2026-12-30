@@ -27,6 +27,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\EPPlus.DrawingRenderer\EPPlus.DrawingRenderer.csproj" />
 		<ProjectReference Include="..\EPPlus.Fonts.OpenType\EPPlus.Fonts.OpenType.csproj" />
 		<ProjectReference Include="..\EPPlus.Interfaces\EPPlus.Interfaces.csproj" />
 		<ProjectReference Include="..\EPPlus.System.Drawing\EPPlus.System.Drawing.csproj" />
@@ -306,6 +307,7 @@
 		</None>
 	</ItemGroup>
 	<ItemGroup>
+	  <Folder Include="DataValidation\InsertRowOptions\VerificationTest\" />
 	  <Folder Include="Style\XmlAccess\" />
 	</ItemGroup>
 	<ItemGroup>

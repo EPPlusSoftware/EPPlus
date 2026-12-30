@@ -12,10 +12,12 @@
  *************************************************************************************************/
 using OfficeOpenXml.ConditionalFormatting;
 using OfficeOpenXml.ConditionalFormatting.Contracts;
+using OfficeOpenXml.Core;
 using OfficeOpenXml.Core.CellStore;
 using OfficeOpenXml.DataValidation;
 using OfficeOpenXml.DataValidation.Formulas.Contracts;
 using OfficeOpenXml.Drawing;
+using OfficeOpenXml.Drawing.Chart;
 using OfficeOpenXml.FormulaParsing;
 using OfficeOpenXml.FormulaParsing.Excel.Functions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup;
@@ -33,9 +35,27 @@ namespace OfficeOpenXml.Core.Worksheet
 {
     internal static class WorksheetRangeInsertHelper
     {
+        private const string FilterDatabaseName = "_xlnm._FilterDatabase";
+
         internal static void InsertRow(ExcelWorksheet ws, int rowFrom, int rows, int copyStylesFromRow)
         {
+            // Values below 1 have always meant "copy nothing" in this overload.
+            InsertRow(ws, rowFrom, rows, Math.Max(copyStylesFromRow, 0), eRowCopySettings.Styles);
+        }
+
+        internal static void InsertRow(ExcelWorksheet ws, int rowFrom, int rows, int copyFromRow, eRowCopySettings copySettings)
+        {
             ValidateInsertRow(ws, rowFrom, rows);
+            if (copyFromRow < 0 || copyFromRow > ExcelPackage.MaxRows)
+            {
+                throw new ArgumentOutOfRangeException(nameof(copyFromRow), "copyFromRow must be 0 (copy nothing) or a valid row number.");
+            }
+            if (copyFromRow > 0 && copyFromRow >= rowFrom && copyFromRow + rows > ExcelPackage.MaxRows)
+            {
+                // The source row would be shifted out of the worksheet.
+                // 0 Copies nothing
+                copyFromRow = 0;
+            }
 
             lock (ws)
             {
@@ -51,9 +71,9 @@ namespace OfficeOpenXml.Core.Worksheet
 
                 WorksheetRangeHelper.FixMergedCellsRow(ws, rowFrom, rows, false);
 
-                if (copyStylesFromRow > 0)
+                if (copyFromRow > 0 && (copySettings & eRowCopySettings.Styles) == eRowCopySettings.Styles)
                 {
-                    CopyFromStyleRow(ws, rowFrom, rows, copyStylesFromRow);
+                    CopyFromStyleRow(ws, rowFrom, rows, copyFromRow);
                 }
 
                 InsertRowTable(ws, rowFrom, rows);
@@ -61,11 +81,18 @@ namespace OfficeOpenXml.Core.Worksheet
 
                 InsertFilterAddress(range, affectedAddress, eShiftTypeInsert.Down);
                 InsertSparkLinesAddress(range, eShiftTypeInsert.Down, affectedAddress);
-                InsertChartSerieAddresses(range, affectedAddress, eShiftTypeInsert.Down);
+                InsertChartSerieAddresses(range, eShiftTypeInsert.Down);
                 InsertDataValidation(range, eShiftTypeInsert.Down, affectedAddress, ws, true);
                 InsertConditionalFormatting(range, eShiftTypeInsert.Down, affectedAddress, ws, true);
 
                 WorksheetRangeCommonHelper.AdjustDvAndCfFormulasRow(ws, rowFrom, rows);
+
+                if (copyFromRow > 0)
+                {
+                    // All shifting is done, so the source row is found at its new position.
+                    var sourceRow = copyFromRow >= rowFrom ? copyFromRow + rows : copyFromRow;
+                    CopyRowProperties(ws, rowFrom, rows, sourceRow, copySettings);
+                }
 
                 WorksheetRangeHelper.AdjustDrawingsRow(ws, rowFrom, rows);
             }
@@ -95,26 +122,12 @@ namespace OfficeOpenXml.Core.Worksheet
             }
         }
 
-        private static void InsertChartSerieAddresses(ExcelRangeBase range, ExcelAddressBase affectedRange, eShiftTypeInsert shift)
+        private static void InsertChartSerieAddresses(ExcelRangeBase range, eShiftTypeInsert shift)
         {
-            foreach (var drawing in range.Worksheet.Drawings)
+            var isColumn = shift == eShiftTypeInsert.Right;
+            foreach (var serie in WorksheetRangeHelper.GetChartSeries(range.Worksheet.Workbook))
             {
-                if (drawing.DrawingType == eDrawingType.Chart)
-                {
-                    var chartSerie = drawing.As.Chart.Chart.Series;
-
-                    foreach (var serie in chartSerie)
-                    {
-                        if(shift == eShiftTypeInsert.Right)
-                        {
-                            serie.UpdateAddressesInsert(range._fromCol, range.Columns, affectedRange, shift);
-                        }
-                        else if (shift == eShiftTypeInsert.Down)
-                        {
-                            serie.UpdateAddressesInsert(range._fromRow, range.Rows, affectedRange, shift);
-                        }
-                    }
-                }
+                serie.UpdateAddressesInsert(range.Worksheet, isColumn ? range._fromCol : range._fromRow, isColumn ? range.Columns : range.Rows, shift);
             }
         }
         internal static void InsertColumn(ExcelWorksheet ws, int columnFrom, int columns, int copyStylesFromColumn)
@@ -141,7 +154,7 @@ namespace OfficeOpenXml.Core.Worksheet
                 var range = ws.Cells[1, columnFrom, ExcelPackage.MaxRows, columnFrom + columns - 1];
                 var affectedAddress = GetAffectedRange(range, eShiftTypeInsert.Right);
                 InsertFilterAddress(range, affectedAddress, eShiftTypeInsert.Right);
-                InsertChartSerieAddresses(range, affectedAddress, eShiftTypeInsert.Right);
+                InsertChartSerieAddresses(range, eShiftTypeInsert.Right);
                 InsertSparkLinesAddress(range, eShiftTypeInsert.Right, affectedAddress);
                 InsertDataValidation(range, eShiftTypeInsert.Right, affectedAddress, ws, false);
                 InsertConditionalFormatting(range, eShiftTypeInsert.Right, affectedAddress, ws, false);
@@ -1029,6 +1042,342 @@ namespace OfficeOpenXml.Core.Worksheet
             ws.ThreadedComments.Insert(fromAddress._fromRow, fromAddress._fromCol, 0, fromAddress.Columns, fromAddress._toRow, fromAddress._toCol);
             ws._names.Insert(fromAddress._fromRow, fromAddress._fromCol, 0, fromAddress.Columns, fromAddress._fromRow, fromAddress._toRow);
             ws.Workbook.Names.Insert(fromAddress._fromRow, fromAddress._fromCol, 0, fromAddress.Columns, n => n.Worksheet == ws, fromAddress._fromRow, fromAddress._toRow);
+        }
+
+        /// <summary>
+        /// Copies the row bound properties chosen in <paramref name="settings"/> from <paramref name="sourceRow"/> to the inserted rows.
+        /// Called after all addresses have been shifted, so <paramref name="sourceRow"/> is the source row's position after the insert.
+        /// </summary>
+        private static void CopyRowProperties(ExcelWorksheet ws, int rowFrom, int rows, int sourceRow, eRowCopySettings settings)
+        {
+            var rowTo = rowFrom + rows - 1;
+            if ((settings & eRowCopySettings.Formulas) == eRowCopySettings.Formulas)
+            {
+                CopyFormulasFromRow(ws, rowFrom, rowTo, sourceRow);
+            }
+            if ((settings & eRowCopySettings.DataValidations) == eRowCopySettings.DataValidations)
+            {
+                CopyDataValidationsFromRow(ws, rowFrom, rowTo, sourceRow);
+            }
+            if ((settings & eRowCopySettings.ConditionalFormatting) == eRowCopySettings.ConditionalFormatting)
+            {
+                CopyConditionalFormattingFromRow(ws, rowFrom, rowTo, sourceRow);
+            }
+            if ((settings & eRowCopySettings.AutoFilter) == eRowCopySettings.AutoFilter)
+            {
+                ExtendAutoFilterFromRow(ws, rowFrom, rowTo, sourceRow);
+            }
+            if ((settings & eRowCopySettings.Sparklines) == eRowCopySettings.Sparklines)
+            {
+                CopySparklinesFromRow(ws, rowFrom, rowTo, sourceRow);
+            }
+            if ((settings & eRowCopySettings.ChartSeries) == eRowCopySettings.ChartSeries)
+            {
+                ExtendChartSeriesFromRow(ws, rowFrom, rowTo, sourceRow);
+            }
+        }
+
+        private static void CopyFormulasFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
+        {
+            if (ws._formulas == null) return;
+
+            // Collect first: the cell store must not change while it is enumerated.
+            var formulas = new List<KeyValuePair<int, IList<Token>>>();
+            using (var cse = new CellStoreEnumerator<object>(ws._formulas, sourceRow, 1, sourceRow, ExcelPackage.MaxColumns))
+            {
+                while (cse.Next())
+                {
+                    if (cse.Value == null) continue;
+                    // Shared formulas also have the ArrayFormula cell flag, so check the formula type instead.
+                    if (cse.Value is int sfIndex && ws._sharedFormulas[sfIndex].FormulaType == FormulaType.Array) continue;
+                    var formula = ws.GetFormula(sourceRow, cse.Column);
+                    if (string.IsNullOrEmpty(formula) == false)
+                    {
+                        formulas.Add(new KeyValuePair<int, IList<Token>>(cse.Column, SourceCodeTokenizer.Default.Tokenize(formula)));
+                    }
+                }
+            }
+
+            foreach (var f in formulas)
+            {
+                for (var row = rowFrom; row <= rowTo; row++)
+                {
+                    ws.SetFormula(row, f.Key, GetFormulaForInsertedRow(f.Value, ws.Name, rowFrom, rowTo, sourceRow, row));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Translates a formula from the source row to one of the inserted rows, like Insert Copied Cells in Excel.
+        /// The formula has already been shifted by the insert, so the offset of a relative reference is calculated from the
+        /// positions before the insert. Absolute references keep their shifted row.
+        /// </summary>
+        private static string GetFormulaForInsertedRow(IList<Token> tokens, string wsName, int rowFrom, int rowTo, int sourceRow, int newRow)
+        {
+            var rows = rowTo - rowFrom + 1;
+            var sourceRowBeforeInsert = sourceRow > rowTo ? sourceRow - rows : sourceRow;
+
+            var sb = new StringBuilder();
+            var isShiftedSheet = true;  // False if the current reference is to another worksheet or workbook, which the insert has not shifted.
+            var isExternal = false;
+            foreach (var token in tokens)
+            {
+                if (token.Value != ":" && (token.TokenTypeIsSet(TokenType.Operator) || token.TokenTypeIsSet(TokenType.Comma)))
+                {
+                    // A new reference starts. The sheet applies to both ends of a range: in Sheet2!A1:B2 the second address has no sheet token.
+                    isShiftedSheet = true;
+                    isExternal = false;
+                }
+                else if (token.TokenTypeIsSet(TokenType.ExternalReference))
+                {
+                    isExternal = true;
+                    isShiftedSheet = false;
+                }
+                else if (token.TokenTypeIsSet(TokenType.WorksheetNameContent))
+                {
+                    isShiftedSheet = isExternal == false && token.Value.Replace("''", "'").Equals(wsName, StringComparison.OrdinalIgnoreCase);
+                }
+
+                if (token.TokenTypeIsSet(TokenType.CellAddress) || token.TokenTypeIsSet(TokenType.FullRowAddress))
+                {
+                    sb.Append(TranslateRow(token.Value, isShiftedSheet, rowTo, rows, newRow - sourceRowBeforeInsert));
+                }
+                else if (token.TokenTypeIsSet(TokenType.Operator) && token.Value == FormulaParsing.Excel.Operators.Operator.IntersectIndicator)
+                {
+                    sb.Append(' ');
+                }
+                else
+                {
+                    sb.Append(token.Value);
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Moves the row of a single cell (A1, $A1) or full row (1) reference. Absolute rows are returned unchanged.
+        /// </summary>
+        private static string TranslateRow(string address, bool isShiftedSheet, int rowTo, int rows, int offset)
+        {
+            var ix = address.Length;
+            while (ix > 0 && address[ix - 1] >= '0' && address[ix - 1] <= '9') ix--;
+            if (ix == address.Length || (ix > 0 && address[ix - 1] == '$')) return address;
+
+            var row = int.Parse(address.Substring(ix), CultureInfo.InvariantCulture);
+            if (isShiftedSheet && row > rowTo) row -= rows;     // Back to the row before the insert
+
+            row += offset;
+            return row < 1 || row > ExcelPackage.MaxRows ? "#REF!" : address.Substring(0, ix) + row.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// Returns the parts of <paramref name="address"/> that intersect the source row, as column spans,
+        /// leaving out the parts that already cover all the new rows.
+        /// </summary>
+        private static List<ExcelAddressBase> GetColumnSpansToCopy(ExcelAddressBase address, int rowFrom, int rowTo, int sourceRow)
+        {
+            var spans = new List<ExcelAddressBase>();
+            foreach (var a in address.GetAllAddresses())
+            {
+                if (a._fromRow > sourceRow || a._toRow < sourceRow) continue;          // Not on the source row
+                if (a._fromRow <= rowFrom && a._toRow >= rowTo) continue;              // Already covers the new rows
+                spans.Add(new ExcelAddressBase(rowFrom, a._fromCol, rowTo, a._toCol));
+            }
+            return spans;
+        }
+
+        /// <summary>
+        /// Adds <paramref name="newParts"/> to <paramref name="address"/>. A part directly below or above an existing part
+        /// with the same columns is merged into it, so A2:A4 plus A5:A6 gives A2:A6 rather than A2:A4,A5:A6.
+        /// The existing parts keep their order, so the top-left cell that relative formulas are anchored to does not change.
+        /// </summary>
+        private static string AddAddressParts(ExcelAddressBase address, List<ExcelAddressBase> newParts)
+        {
+            var parts = new List<ExcelAddressBase>(address.GetAllAddresses());
+            foreach (var np in newParts)
+            {
+                var merged = false;
+                for (var i = 0; i < parts.Count; i++)
+                {
+                    var p = parts[i];
+                    if (p._fromCol != np._fromCol || p._toCol != np._toCol) continue;
+                    if (p._toRow + 1 == np._fromRow)
+                    {
+                        parts[i] = new ExcelAddressBase(p._fromRow, p._fromCol, np._toRow, p._toCol);
+                        merged = true;
+                        break;
+                    }
+                    if (np._toRow + 1 == p._fromRow && i > 0)
+                    {
+                        // Extending the first part upwards would move the anchor cell of relative formulas, so only do it for later parts.
+                        parts[i] = new ExcelAddressBase(np._fromRow, p._fromCol, p._toRow, p._toCol);
+                        merged = true;
+                        break;
+                    }
+                }
+                if (merged == false)
+                {
+                    parts.Add(np);
+                }
+            }
+            return string.Join(",", parts.Select(x => x.Address));
+        }
+
+        private static void CopyDataValidationsFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
+        {
+            var dvs = ws.DataValidations;
+            // Validations ending directly above the insert have been extended to the new rows, but the range dictionary only shifts.
+            // Add the new rows to it, so they are not seen as free below. Merge leaves rows that are already covered as they are.
+            foreach (ExcelDataValidation dv in dvs)
+            {
+                if (dv.Address == null) continue;
+                foreach (var a in dv.Address.GetAllAddresses())
+                {
+                    if (a._fromRow <= rowFrom && a._toRow >= rowTo)
+                    {
+                        dvs._validationsRD.Merge(rowFrom, a._fromCol, rowTo, a._toCol, dv);
+                    }
+                }
+            }
+
+            // ToList: changing an address must not affect the enumeration.
+            foreach (ExcelDataValidation dv in dvs.ToList())
+            {
+                if (dv.Address == null) continue;
+                var spans = GetColumnSpansToCopy(dv.Address, rowFrom, rowTo, sourceRow);
+                var newParts = new List<ExcelAddressBase>();
+                foreach (var span in spans)
+                {
+                    // Only one data validation is allowed per cell. Columns where the new rows already have one are left as they are.
+                    for (var col = span._fromCol; col <= span._toCol; col++)
+                    {
+                        var start = col;
+                        while (col <= span._toCol && dvs._validationsRD.Exists(rowFrom, col, rowTo, col) == false)
+                        {
+                            col++;
+                        }
+                        if (col > start)
+                        {
+                            newParts.Add(new ExcelAddressBase(rowFrom, start, rowTo, col - 1));
+                        }
+                    }
+                }
+                if (newParts.Count == 0) continue;
+
+                foreach (var p in newParts)
+                {
+                    dvs._validationsRD.Add(p._fromRow, p._fromCol, p._toRow, p._toCol, dv);
+                }
+                var newAddress = new ExcelAddressBase(AddAddressParts(dv.Address, newParts));
+                dvs.dvQuadTree.UpdateAddress(dv.Address, newAddress, dv);
+                dv.SetAddress(newAddress.Address);
+            }
+        }
+
+        private static void CopyConditionalFormattingFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
+        {
+            foreach (var cf in ws.ConditionalFormatting.ToList())
+            {
+                var cfr = (ExcelConditionalFormattingRule)cf;
+                if (cfr.Address == null) continue;
+                var spans = GetColumnSpansToCopy(cfr.Address, rowFrom, rowTo, sourceRow);
+                if (spans.Count == 0) continue;
+                cfr.Address = new ExcelAddress(AddAddressParts(cfr.Address, spans));
+            }
+        }
+
+        private static void ExtendAutoFilterFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
+        {
+            var af = ws.AutoFilter.Address;
+            if (af == null) return;
+            // Inserting inside the filter already extends it. Only extend when appending directly below it.
+            if (af._toRow + 1 == rowFrom && af._fromRow < sourceRow && af._toRow >= sourceRow)
+            {
+                ws.AutoFilter.Address = new ExcelAddressBase(af._fromRow, af._fromCol, rowTo, af._toCol);
+
+                // Excel stores the range of the filter in a hidden name as well, and the two must match.
+                if (ws.Names.ContainsKey(FilterDatabaseName))
+                {
+                    // Set the address directly: SetRange also writes values to the cells, which removes their formulas.
+                    ws.Names[FilterDatabaseName].Address = ExcelCellBase.GetAddress(af._fromRow, af._fromCol, rowTo, af._toCol, true);
+                }
+            }
+        }
+
+        private static void CopySparklinesFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
+        {
+            foreach (var slg in ws.SparklineGroups)
+            {
+                var toCopy = slg.Sparklines.Where(x => x.Cell.Row == sourceRow).ToList();
+                foreach (var sl in toCopy)
+                {
+                    var range = sl.RangeAddress;
+                    if (range == null) continue;
+                    for (var row = rowFrom; row <= rowTo; row++)
+                    {
+                        var offset = row - sourceRow;
+                        var fromRow = range._fromRow + offset;
+                        var toRow = range._toRow + offset;
+                        if (fromRow < 1 || toRow > ExcelPackage.MaxRows) continue;
+                        var wsName = string.IsNullOrEmpty(range.WorkSheetName) ? ws.Name : range.WorkSheetName;
+                        var newRange = new ExcelAddressBase(wsName, fromRow, range._fromCol, toRow, range._toCol);
+                        slg.Sparklines.Add(new ExcelCellAddress(row, sl.Cell.Column), wsName, newRange);
+                    }
+                }
+            }
+        }
+
+        private static void ExtendChartSeriesFromRow(ExcelWorksheet ws, int rowFrom, int rowTo, int sourceRow)
+        {
+            // A chart can be placed on another worksheet than its data, so check all of them.
+            foreach (var chartWs in ws.Workbook.Worksheets)
+            {
+                foreach (var chart in WorksheetRangeHelper.GetCharts(chartWs.Drawings))
+                {
+                    if (chart.IsPivotChart) continue;   // The series of a pivot chart are controlled by the pivot table.
+
+                    // A combo chart has one set of series per chart type.
+                    foreach (var chartType in chart.PlotArea.ChartTypes)
+                    {
+                        foreach (var serie in chartType.Series)
+                        {
+                            // Only set changed addresses: the setters rewrite the series xml.
+                            var series = ExtendSerieAddress(ws, chartWs, serie, serie.Series, rowFrom, rowTo, sourceRow);
+                            if (series != serie.Series) serie.Series = series;
+                            var xSeries = ExtendSerieAddress(ws, chartWs, serie, serie.XSeries, rowFrom, rowTo, sourceRow);
+                            if (xSeries != serie.XSeries) serie.XSeries = xSeries;
+
+                            if (serie is ExcelBubbleChartSerie bubbleSerie)
+                            {
+                                var bubbleSize = ExtendSerieAddress(ws, chartWs, serie, bubbleSerie.BubbleSize, rowFrom, rowTo, sourceRow);
+                                if (bubbleSize != bubbleSerie.BubbleSize) bubbleSerie.BubbleSize = bubbleSize;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private static string ExtendSerieAddress(ExcelWorksheet ws, ExcelWorksheet chartWs, ExcelChartSerie serie, string address, int rowFrom, int rowTo, int sourceRow)
+        {
+            if (string.IsNullOrEmpty(address)) return address;
+            var unwrapped = ExcelAddressBase.RemoveEnclosingParentheses(address.Trim());
+            if (ExcelCellBase.IsValidAddress(unwrapped) == false) return address;
+
+            var a = new ExcelAddressBase(unwrapped);
+            if (a.Addresses != null && a.Addresses.Count > 1) return address;
+            if (a.IsExternal) return address;
+            // An address without a worksheet refers to the worksheet of the chart.
+            var wsName = string.IsNullOrEmpty(a.WorkSheetName) ? chartWs.Name : a.WorkSheetName;
+            if (wsName.Equals(ws.Name, StringComparison.OrdinalIgnoreCase) == false) return address;
+
+            // Only extend vertical series (one column) that contain the source row and end directly above the new rows.
+            if (a._fromCol != a._toCol) return address;
+            if (a._toRow + 1 != rowFrom || a._fromRow > sourceRow || a._toRow < sourceRow) return address;
+
+            // AddRow with extendIfLastRow keeps the $ markers of the original address.
+            var extended = a.AddRow(rowFrom, rowTo - rowFrom + 1, false, true, true);
+            return serie.ToChartFormula(extended);
         }
 
         private static void CopyFromStyleRow(ExcelWorksheet ws, int rowFrom, int rows, int copyStylesFromRow)

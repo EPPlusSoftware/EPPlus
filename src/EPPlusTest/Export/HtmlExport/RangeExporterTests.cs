@@ -1,8 +1,11 @@
-﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using EPPlus.DrawingRenderer;
+using EPPlus.DrawingRenderer.Svg;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OfficeOpenXml;
 using OfficeOpenXml.Drawing;
 using OfficeOpenXml.Export.HtmlExport;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Information;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.Style;
 using OfficeOpenXml.Table;
 using System;
@@ -10,10 +13,10 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Linq;
-using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
+using static Microsoft.ApplicationInsights.MetricDimensionNames.TelemetryContext;
 
 namespace EPPlusTest.Export.HtmlExport
 {
@@ -225,6 +228,9 @@ namespace EPPlusTest.Export.HtmlExport
                 setting.Include = eDrawingInclude.Include;
                 setting.Position = eDrawingPosition.Absolute;
 
+                string prefix = "sharedPrefix";
+                setting.SvgOptions = (SvgRenderOptions options) => { options.IdPrefix = prefix; };
+
                 exporter.Settings.Minify = false;
                 exporter.Settings.Encoding = Encoding.UTF8;
                 var html = exporter.GetSinglePage();
@@ -255,6 +261,9 @@ namespace EPPlusTest.Export.HtmlExport
                 setting.Include = eDrawingInclude.Include;
                 setting.Position = eDrawingPosition.Relative;
 
+                string prefix = "sharedPrefix";
+                setting.SvgOptions = (SvgRenderOptions options) => { options.IdPrefix = prefix; };
+
                 exporter.Settings.Minify = false;
                 exporter.Settings.Encoding = Encoding.UTF8;
                 var html = exporter.GetSinglePage();
@@ -269,6 +278,50 @@ namespace EPPlusTest.Export.HtmlExport
             }
         }
 
+        [TestMethod]
+        public async Task TaskWriteChartSimple_Generated()
+        {
+            using (var p = OpenPackage("SimpleChartForHtml_generated.xlsx", true))
+            {
+                var sheet = p.Workbook.Worksheets.Add("sheet1");
+
+                var range = sheet.Cells["A1:A5"];
+
+                range.Formula = "ROW()*4";
+                var chart = sheet.Drawings.AddLineChart("simpSyncLineChart", OfficeOpenXml.Drawing.Chart.eLineChartType.Line);
+
+                chart.Series.Add(range);
+
+                var exporter = sheet.Cells["A1:L17"].CreateHtmlExporter();
+
+                exporter.Settings.SetColumnWidth = true;
+                exporter.Settings.SetRowHeight = true;
+
+                var setting = exporter.Settings.Drawings;
+
+                setting.Include = eDrawingInclude.Include;
+                setting.Position = eDrawingPosition.Relative;
+
+                string prefix = "sharedPrefix";
+
+                setting.SvgOptions = (SvgRenderOptions options) =>
+                {
+                    options.IdPrefix = prefix;
+                };
+
+                exporter.Settings.Minify = false;
+                exporter.Settings.Encoding = Encoding.UTF8;
+                var html = exporter.GetSinglePage();
+                var htmlAsync = await exporter.GetSinglePageAsync();
+
+                var outputFile = GetOutputFile("html", "simpleChartSync.html");
+                var outputFileAsync = GetOutputFile("html", "simpleChartAsync.html");
+
+                File.WriteAllText(outputFile.FullName, html);
+                File.WriteAllText(outputFileAsync.FullName, htmlAsync);
+                Assert.AreEqual(html, htmlAsync);
+            }
+        }
 
         [TestMethod]
         public async Task WriteImagesAsync()

@@ -1303,7 +1303,7 @@ namespace OfficeOpenXml.Drawing.Chart
         /// <summary>
         /// True if the chart has a pivot table as source. Also true when the pivot table could not be resolved, for example if it is in another workbook.
         /// </summary>
-        private bool IsPivotChart
+        internal bool IsPivotChart
         {
             get
             {

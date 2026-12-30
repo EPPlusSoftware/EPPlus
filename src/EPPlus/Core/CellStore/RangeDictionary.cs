@@ -38,11 +38,19 @@ namespace OfficeOpenXml.Core.CellStore
         }
         internal Dictionary<int, List<RangeItem>> _addresses = new Dictionary<int, List<RangeItem>>();
         private bool _extendValuesToInsertedColumn = true;
+        /// <summary>
+        /// Packs a from row and a to row into one sortable key. The from row must be cast to long before
+        /// it is shifted, as an int overflows from row 2049.
+        /// </summary>
+        private static long GetRowSpan(int fromRow, int toRow)
+        {
+            return ((long)(fromRow - 1) << 20) | (long)(toRow - 1);
+        }
         internal bool Exists(int fromRow, int fromCol, int toRow, int toCol)
         {
             for (int c = fromCol; c <= toCol; c++)
             {
-                var rowSpan = (((long)fromRow - 1) << 20) | ((long)toRow - 1);
+                var rowSpan = GetRowSpan(fromRow, toRow);
                 var ri = new RangeItem(rowSpan, default);
                 if (_addresses.TryGetValue(c, out List<RangeItem> rows))
                 {
@@ -71,7 +79,7 @@ namespace OfficeOpenXml.Core.CellStore
         {
             if (_addresses.TryGetValue(col, out List<RangeItem> rows))
             {
-                long rowSpan = ((row - 1) << 20) | (row - 1);
+                long rowSpan = GetRowSpan(row, row);
                 var ri = new RangeItem(rowSpan, default);
                 var ix = rows.BinarySearch(ri);
                 if (ix < 0)
@@ -102,7 +110,7 @@ namespace OfficeOpenXml.Core.CellStore
             {
                 if (_addresses.TryGetValue(column, out List<RangeItem> rows))
                 {
-                    long rowSpan = ((row - 1) << 20) | (row - 1);
+                    long rowSpan = GetRowSpan(row, row);
                     var ri = new RangeItem(rowSpan, default);
                     var ix = rows.BinarySearch(ri);
                     if (ix < 0)
@@ -135,7 +143,7 @@ namespace OfficeOpenXml.Core.CellStore
         {
             if (_addresses.Keys.Count == 0) return new List<T>();
             var hs = new HashSet<T>();
-            long rowSpan = ((fromRow - 1) << 20) | (fromRow - 1);
+            long rowSpan = GetRowSpan(fromRow, fromRow);
             var searchItem = new RangeItem(rowSpan, default);
             var minCol = _addresses.Keys.Min();
             var maxCol = _addresses.Keys.Max();
@@ -206,44 +214,27 @@ namespace OfficeOpenXml.Core.CellStore
         }
         internal void InsertRow(int fromRow, int noRows, int fromCol = 1, int toCol = ExcelPackage.MaxColumns)
         {
-            long rowSpan = ((fromRow - 1) << 20) | (fromRow - 1);
             foreach (var c in _addresses.Keys)
             {
-                if (c >= fromCol && c <= toCol)
+                if (c < fromCol || c > toCol) continue;
+
+                var rows = _addresses[c];
+                // Backwards, as spans shifted out of the worksheet are removed. All spans are checked, so the result doesn't depend on their order.
+                for (int i = rows.Count - 1; i >= 0; i--)
                 {
-                    var rows = _addresses[c];
-                    var ri = new RangeItem(rowSpan, default);
-                    var ix = rows.BinarySearch(ri);
-                    if (ix < 0)
-                    {
-                        ix = ~ix;
-                        if (ix > 0) ix--;
-                    }
+                    var ri = rows[i];
+                    var fr = (int)(ri.RowSpan >> 20) + 1;
+                    var tr = (int)(ri.RowSpan & 0xFFFFF) + 1;
+                    if (tr < fromRow) continue;   // Above the insert
 
-                    if (ix < rows.Count)
+                    if (fr >= fromRow) fr += noRows;
+                    if (fr > ExcelPackage.MaxRows)
                     {
-                        ri = rows[ix];
-                        var fr = (int)(ri.RowSpan >> 20) + 1;
-                        var tr = (int)(ri.RowSpan & 0xFFFFF) + 1;
-
-                        if (tr >= fromRow)
-                        {
-                            if (fr >= fromRow)
-                            {
-                                ri.RowSpan = ((fr + noRows - 1) << 20) | (tr + noRows - 1);
-                            }
-                            else
-                            {
-                                ri.RowSpan = ((fr - 1) << 20) | (tr + noRows - 1);
-                            }
-                            rows[ix] = ri;
-                        }
+                        rows.RemoveAt(i);   // Shifted out of the worksheet
+                        continue;
                     }
-                    var add = (noRows << 20) | (noRows);
-                    for (int i = ix + 1; i < rows.Count; i++)
-                    {
-                        rows[i] = new RangeItem(rows[i].RowSpan + add, rows[i].Value);
-                    }
+                    tr = Math.Min(tr + noRows, ExcelPackage.MaxRows);
+                    rows[i] = new RangeItem(GetRowSpan(fr, tr), ri.Value);
                 }
             }
         }
@@ -266,7 +257,7 @@ namespace OfficeOpenXml.Core.CellStore
                 var topItem = new RangeItem();
                 var botItem = new RangeItem();
 
-                long clearedSpan = ((fromRow - 1) << 20) | (toRow - 1);
+                long clearedSpan = GetRowSpan(fromRow, toRow);
                 var testItem = new RangeItem(clearedSpan);
 
                 var comparedInt = item.CompareTo(testItem);
@@ -281,7 +272,7 @@ namespace OfficeOpenXml.Core.CellStore
                         rangeItemOffset += 1;
                     }
 
-                    long topSpan = ((fromRowRangeItem - rangeItemOffset) << 20) | (fromRow - 2);
+                    long topSpan = ((long)(fromRowRangeItem - rangeItemOffset) << 20) | (long)(fromRow - 2);
                     topItem.RowSpan = topSpan;
                     topItem.Value = item.Value;
                     result.Add(topItem);
@@ -295,7 +286,7 @@ namespace OfficeOpenXml.Core.CellStore
                     }
 
                     long endSpan;
-                    endSpan = ((toRow) << 20) | (toRowRangeItem - 1);
+                    endSpan = GetRowSpan(toRow + 1, toRowRangeItem);
                     botItem.RowSpan = endSpan;
                     botItem.Value = item.Value;
                     result.Add(botItem);
@@ -310,7 +301,7 @@ namespace OfficeOpenXml.Core.CellStore
         {
             var toRow = fromRow + noRows - 1;
             //A sheet has a maximum of 65,534 dataValidations. Shifting by 20 more than enough.
-            long rowSpan = ((fromRow - 1) << 20) | (fromRow - 1);
+            long rowSpan = GetRowSpan(fromRow, fromRow);
 
             foreach (var c in _addresses.Keys)
             {
@@ -357,7 +348,7 @@ namespace OfficeOpenXml.Core.CellStore
 
         internal void DeleteRow(int fromRow, int noRows, int fromCol = 1, int toCol = ExcelPackage.MaxColumns)
         {
-            long rowSpan = ((fromRow - 1) << 20) | (fromRow - 1);
+            long rowSpan = GetRowSpan(fromRow, fromRow);
             var toRow = fromRow + noRows - 1;
             foreach (var c in _addresses.Keys)
             {
@@ -372,8 +363,8 @@ namespace OfficeOpenXml.Core.CellStore
                         if (rowStartIndex > 0) rowStartIndex--;
                     }
 
-                    var delete = (noRows << 20) | (noRows);
-                    long rowSpanTest = ((fromRow - 1) << 20) | (toRow - 1);
+                    var delete = ((long)noRows << 20) | (long)noRows;
+                    long rowSpanTest = GetRowSpan(fromRow, toRow);
                     var riTest = new RangeItem(rowSpanTest);
                     var deleteTest = new RangeItem(delete);
 
@@ -411,7 +402,7 @@ namespace OfficeOpenXml.Core.CellStore
                             toRowRangeItem = Math.Max(fromRow -1, result);
                         }
 
-                        ri.RowSpan = ((fromRowRangeItem - 1) << 20) | (toRowRangeItem - 1);
+                        ri.RowSpan = GetRowSpan(fromRowRangeItem, toRowRangeItem);
                         
                         rows[i] = ri;
                     }
@@ -556,7 +547,7 @@ namespace OfficeOpenXml.Core.CellStore
                 else if (tr >= fromRow)
                 {
                     var ntr = fromRow - 1;
-                    ri.RowSpan = ri.RowSpan = ((fr - 1) << 20) | (ntr - 1);
+                    ri.RowSpan = GetRowSpan(fr, ntr);
                     deleteCol[i] = ri;
 
                     if (toRow < tr)
@@ -592,7 +583,7 @@ namespace OfficeOpenXml.Core.CellStore
                         else if(tr>=fromRow)
                         {
                             var ntr = fromRow-1;
-                            ri.RowSpan = ri.RowSpan = ((fr - 1) << 20) | (ntr - 1);
+                            ri.RowSpan = GetRowSpan(fr, ntr);
                             sourceCol[i] = ri;
 
                             Add(fromRow, colNo + noCols, toRow, colNo + noCols, ri.Value);
