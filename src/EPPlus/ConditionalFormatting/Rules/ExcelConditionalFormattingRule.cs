@@ -588,7 +588,7 @@ namespace OfficeOpenXml.ConditionalFormatting
 
             DxfId = original.DxfId;
             Address = original.Address;
-            Priority = original.Priority;
+            _priority = original._priority; //The property would change the priority of other rules.
 
             if (DxfId >= 0 && DxfId < _ws.Workbook.Styles.Dxfs.Count)
             {

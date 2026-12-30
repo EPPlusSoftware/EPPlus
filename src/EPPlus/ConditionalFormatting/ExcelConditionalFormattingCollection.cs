@@ -520,7 +520,16 @@ namespace OfficeOpenXml.ConditionalFormatting
             if (address != null)
             {
                 ruleCopy.Address = address;
+
+                //Like Excel, a rule copied with a range is placed before the existing rules.
+                foreach (var existingRule in _rules)
+                {
+                    existingRule._priority++;
+                }
+                ruleCopy._priority = 1;
+                _nextPriority++;
             }
+            _nextPriority = Math.Max(_nextPriority, ruleCopy._priority + 1);
             AddToList(ruleCopy);
         }
 

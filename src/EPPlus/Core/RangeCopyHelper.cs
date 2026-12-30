@@ -347,7 +347,8 @@ namespace OfficeOpenXml.Core
                 var cf_Range = _sourceRange.ConditionalFormatting;
                 var formattings = _sourceRange.ConditionalFormatting.GetConditionalFormattings();
 
-                foreach (var cf in formattings)
+                //Rules copied to another worksheet are placed first, so copy in reverse priority order to keep their order.
+                foreach (var cf in Enumerable.Reverse(formattings))
                 {
                     string newAddress = "";
                     if (cf.Address.Addresses == null)

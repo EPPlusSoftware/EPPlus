@@ -56,6 +56,7 @@ namespace OfficeOpenXml.ConditionalFormatting
         internal ExcelConditionalFormattingTimePeriodGroup(ExcelConditionalFormattingTimePeriodGroup copy, ExcelWorksheet newWs = null) : base(copy, newWs)
         {
             TimePeriod = copy.TimePeriod;
+            _baseFormula = copy._baseFormula;
         }
 
         internal override ExcelConditionalFormattingRule Clone(ExcelWorksheet newWs = null)
