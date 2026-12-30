@@ -46,7 +46,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
 
         public override Expression Negate()
         {
-            var negatedResult = _cachedCompileResult.Negate();
+            var negatedResult = Compile().Negate();
             return new EnumerableExpression(negatedResult, Context);
         }
         internal override ExpressionStatus Status
