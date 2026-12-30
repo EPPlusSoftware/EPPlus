@@ -95,7 +95,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             if (value is string s)
             {
                 number = 0d;
-                return convertText && TryParseNumber(s, out number);
+                return convertText && TryParseCriteriaNumber(s, out number);
             }
             if (ConvertUtil.IsExcelNumeric(value))
             {
@@ -109,6 +109,59 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         private static bool TryParseNumber(string text, out double number)
         {
             return double.TryParse(text, out number) && !double.IsNaN(number) && !double.IsInfinity(number);
+        }
+
+        /// <summary>
+        /// Reads a number in a criteria. Like Excel, it also supports formats such as 5%, %5, (5) and - 5.
+        /// </summary>
+        private static bool TryParseCriteriaNumber(string text, out double number)
+        {
+            if (TryParseNumber(text, out number)) return true;
+
+            var start = 0;
+            var end = text.Length - 1;
+            var isPercent = false;
+            var hasSign = false;
+            var isNegative = false;
+            while (start <= end)
+            {
+                var first = text[start];
+                var last = text[end];
+                if (char.IsWhiteSpace(first))
+                {
+                    start++;
+                }
+                else if (char.IsWhiteSpace(last))
+                {
+                    end--;
+                }
+                else if (first == '%' || last == '%')
+                {
+                    if (isPercent) return false;
+                    isPercent = true;
+                    if (first == '%') start++;
+                    else end--;
+                }
+                else if (first == '-' || first == '+' || (first == '(' && last == ')'))
+                {
+                    if (hasSign) return false;
+                    hasSign = true;
+                    isNegative = first != '+';
+                    start++;
+                    if (first == '(') end--;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            if (start > end || !(isPercent || hasSign) || char.IsLetter(text[start])) return false;
+
+            const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands | NumberStyles.AllowExponent;
+            if (!double.TryParse(text.Substring(start, end - start + 1), style, CultureInfo.CurrentCulture, out number) || double.IsNaN(number) || double.IsInfinity(number)) return false;
+            if (isPercent) number /= 100d;
+            if (isNegative) number = -number;
+            return true;
         }
 
         /// <summary>
@@ -271,7 +324,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             _criteriaCulture = culture;
             _operatorLength = GetComparisonOperatorLength(expression);
             _criteriaNumber = 0d;
-            _criteriaIsNumber = expression != null && TryParseNumber(expression.Substring(_operatorLength), out _criteriaNumber);
+            _criteriaIsNumber = expression != null && TryParseCriteriaNumber(expression.Substring(_operatorLength), out _criteriaNumber);
         }
 
         /// <summary>
@@ -282,10 +335,30 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             var isEquals = operatorLength == 0 || expression[0] == '=';
             var isNotEqualTo = operatorLength == 2 && expression[1] == '>';
             if (!TryConvertToDouble(left, isEquals, out double value)) return isNotEqualTo;
-            if (isEquals) return value == criteria;
-            if (isNotEqualTo) return value != criteria;
-            if (value == criteria) return operatorLength == 2;
-            return expression[0] == (value > criteria ? '>' : '<');
+            var result = CompareNumbers(value, criteria);
+            if (isEquals) return result == 0;
+            if (isNotEqualTo) return result != 0;
+            if (result == 0) return operatorLength == 2;
+            return expression[0] == (result > 0 ? '>' : '<');
+        }
+
+        /// <summary>
+        /// Compares two numbers with 15 significant digits, as Excel does.
+        /// </summary>
+        internal static int CompareNumbers(double x, double y)
+        {
+            if (x == y) return 0;
+            if (Math.Abs(x - y) <= Math.Abs(y) * 2E-14)
+            {
+                x = RoundTo15Digits(x);
+                y = RoundTo15Digits(y);
+            }
+            return x.CompareTo(y);
+        }
+
+        private static double RoundTo15Digits(double value)
+        {
+            return double.Parse(value.ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
 
         private static int GetComparisonOperatorLength(string expression)
