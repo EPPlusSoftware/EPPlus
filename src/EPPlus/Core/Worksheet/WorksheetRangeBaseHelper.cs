@@ -136,11 +136,23 @@ namespace OfficeOpenXml.Core.Worksheet
                 return;
             }
 
+            switch (cf.Type)
+            {
+                // These rules create their formula from the address, so it was updated when the address was moved.
+                case eExcelConditionalFormattingRuleType.ContainsBlanks:
+                case eExcelConditionalFormattingRuleType.NotContainsBlanks:
+                case eExcelConditionalFormattingRuleType.ContainsErrors:
+                case eExcelConditionalFormattingRuleType.NotContainsErrors:
+                    return;
+            }
+
+            var formula2 = cf.Formula2;
             if (!string.IsNullOrEmpty(cf.Formula))
             {
                 cf.Formula = ExcelCellBase.UpdateFormulaReferences(cf.Formula, rows, columns, rowFrom, columnFrom, currentSheet, currentSheet);
             }
-            if (!string.IsNullOrEmpty(cf.Formula2))
+            // Setting Formula on a text rule sets Formula2 as well. Don't move it twice.
+            if (!string.IsNullOrEmpty(formula2) && cf.Formula2 == formula2)
             {
                 cf.Formula2 = ExcelCellBase.UpdateFormulaReferences(cf.Formula2, rows, columns, rowFrom, columnFrom, currentSheet, currentSheet);
             }
