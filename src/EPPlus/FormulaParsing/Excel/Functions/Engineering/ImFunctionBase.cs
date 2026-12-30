@@ -211,7 +211,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         }
 
         /// <summary>
-        /// Returns the values of all arguments, including the cells in ranges.
+        /// Returns the values of all arguments, including the cells in ranges. Omitted arguments are skipped.
         /// </summary>
         /// <param name="arguments">The function arguments</param>
         /// <param name="includeBlanks">If true, blank arguments are returned as null and the blank cells in a range as a single null</param>
@@ -236,7 +236,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
                         yield return null;
                     }
                 }
-                else if (argument.Value != null || includeBlanks)
+                else if (argument.Value != null || (includeBlanks && !argument.IsOmitted))
                 {
                     yield return argument.Value;
                 }

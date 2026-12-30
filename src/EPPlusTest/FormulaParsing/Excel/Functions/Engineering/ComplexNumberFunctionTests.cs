@@ -53,6 +53,10 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering
         [DataRow("IMPRODUCT(\"2\",B1,B3)", "4+4i")]
         [DataRow("IMPRODUCT(\"0\",\"1+i\")", "0")]
         [DataRow("IMPRODUCT(B1:B3)", "0")]
+        [DataRow("IMPRODUCT(B1,,B3)", "2+2i")]
+        [DataRow("IMPRODUCT(\"2\",,\"3\")", "6")]
+        [DataRow("IMPRODUCT(B1,)", "1+i")]
+        [DataRow("IMPRODUCT(B1,B2)", "0")]
         public void ShouldReturnComplexNumberAsText(string formula, string expected)
         {
             SwitchToCulture();
