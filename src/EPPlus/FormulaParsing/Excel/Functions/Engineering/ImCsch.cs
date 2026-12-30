@@ -30,30 +30,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var realNumerator = (Math.Sinh(real) * Math.Cos(imag));
-            var realDenominator = Math.Pow(Math.Sinh(real), 2) * Math.Pow(Math.Cos(imag), 2) + Math.Pow(Math.Cosh(real), 2) * Math.Pow(Math.Sin(imag), 2);
-            var realPart = realNumerator / realDenominator;
-
-            var imagNumerator = (Math.Cosh(real) * Math.Sin(imag));
-            var imagDenominator = Math.Pow(Math.Sinh(real), 2) * Math.Pow(Math.Cos(imag), 2) + Math.Pow(Math.Cosh(real), 2) * Math.Pow(Math.Sin(imag), 2);
-            var imagPart = -1 * (imagNumerator / imagDenominator);
-
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
-            if (double.IsNaN(realPart) && double.IsNaN(imagPart))
+            var divisor = Math.Pow(Math.Sinh(real), 2) * Math.Pow(Math.Cos(imag), 2) + Math.Pow(Math.Cosh(real), 2) * Math.Pow(Math.Sin(imag), 2);
+            if (double.IsInfinity(divisor) || double.IsNaN(divisor))
             {
-                result = "0";
-                return CreateResult(result, DataType.String);
+                return CreateReciprocalResult(Math.Sinh(real) * Math.Cos(imag), Math.Cosh(real) * Math.Sin(imag), imaginarySuffix);
             }
-            else
-            {
-                return CreateResult(result, DataType.String);
-            }
+            var realPart = Math.Sinh(real) * Math.Cos(imag) / divisor;
+            var imagPart = -Math.Cosh(real) * Math.Sin(imag) / divisor;
+            return CreateComplexResult(realPart, imagPart, imaginarySuffix);
         }
     }
 }

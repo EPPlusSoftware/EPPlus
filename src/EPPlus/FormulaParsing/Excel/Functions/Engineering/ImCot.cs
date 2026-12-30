@@ -29,16 +29,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         public override string NamespacePrefix => "_xlfn.";
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
             if (real >= 135000000)
             {
                 return CompileResult.GetErrorResult(eErrorType.Num);
             }
-
             var realPart = 0d;
             var imagPart = 0d;
             if (real == 0)
@@ -63,29 +62,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
                 imagPart = imagNumerator / imagDenominator;
             }
 
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
             if (double.IsNaN(imagPart))
             {
-                sign = (imag > 0) ? "-" : "";
-                if (double.IsNaN(realPart) || realPart == 0)
-                {
-                    realPart = 0;
-                    imagPart = 1;
-                    result = string.Format("{0}{1}", sign, imaginarySuffix);
-                    return CreateResult(result, DataType.String);
-                }
-                else
-                {
-                    imagPart = 1;
-                    result = string.Format("{0:G15}{1}{2}", realPart, sign, imaginarySuffix);
-                    return CreateResult(result, DataType.String);
-                }
+                imagPart = -Math.Sign(imag);
             }
-            else
-            {
-                return CreateResult(result, DataType.String);
-            }
+            return CreateComplexResult(realPart, imagPart, imaginarySuffix);
         }
     }
 }

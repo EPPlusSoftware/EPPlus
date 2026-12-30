@@ -31,21 +31,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var realNumerator = 2 * Math.Cosh(real) * Math.Cos(imag);
-            var realDenominator = Math.Cosh(2 * real) + Math.Cos(2 * imag);
-            var realPart = realNumerator / realDenominator;
-
-            var imagNumerator = 2 * Math.Sinh(real) * Math.Sin(imag);
-            var imagDenominator = Math.Cosh(2 * real) + Math.Cos(2 * imag);
-            var imagPart = -1*(imagNumerator / imagDenominator);
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
-            return CreateResult(result, DataType.String);
+            return CreateReciprocalResult(Math.Cosh(real) * Math.Cos(imag), Math.Sinh(real) * Math.Sin(imag), imaginarySuffix);
         }
     }
 }

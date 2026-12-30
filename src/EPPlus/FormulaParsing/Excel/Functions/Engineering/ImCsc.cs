@@ -30,24 +30,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var realNumerator = (Math.Sin(real) * Math.Cosh(imag));
-            var realDenominator = Math.Pow(Math.Cos(real),2)*Math.Pow(Math.Sinh(imag),2)+ Math.Pow(Math.Sin(real), 2)* Math.Pow(Math.Cosh(imag), 2);
-            var realPart = realNumerator / realDenominator;
-
-            var imagNumerator = (Math.Cos(real) * Math.Sinh(imag));
-            var imagDenominator = Math.Pow(Math.Cos(real), 2) * Math.Pow(Math.Sinh(imag), 2) + Math.Pow(Math.Sin(real), 2) * Math.Pow(Math.Cosh(imag), 2);
-            var imagPart = -1*(imagNumerator / imagDenominator);
-
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
-            return CreateResult(result, DataType.String);
-            
+            return CreateReciprocalResult(Math.Sin(real) * Math.Cosh(imag), Math.Cos(real) * Math.Sinh(imag), imaginarySuffix);
         }
     }
 }
-

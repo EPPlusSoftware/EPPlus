@@ -31,16 +31,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         public override string NamespacePrefix => "_xlfn.";
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var realPart = (Math.Sin(real*2)/(Math.Cos(real*2)+Math.Cosh(imag*2)));
-            var imagPart = (Math.Sinh(imag * 2) / (Math.Cos(real * 2) + Math.Cosh(imag * 2)));
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
-            return CreateResult(result, DataType.String);
+            var sinh = Math.Sinh(imag);
+            var divisor = Math.Pow(Math.Cos(real), 2) + sinh * sinh;
+            if (double.IsInfinity(divisor))
+            {
+                return CreateComplexResult(0d, Math.Sign(imag), imaginarySuffix);
+            }
+            return CreateComplexResult(Math.Sin(real) * Math.Cos(real) / divisor, sinh * Math.Cosh(imag) / divisor, imaginarySuffix);
         }
     }
 }
