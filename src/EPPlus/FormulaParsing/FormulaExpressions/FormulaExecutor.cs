@@ -40,6 +40,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
         internal static RpnTokens CreateRPNTokens(IList<Token> tokens)
         {
             var bracketCount = 0;
+            var inArray = false;
             var lastCommaPos=-1;
             var operators = OperatorsDict.AllOperators;
             Stack<Token> operatorStack = new Stack<Token>();
@@ -112,7 +113,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                         break;
                     case TokenType.Comma:
                     case TokenType.CommaLambda:
-                        if(operatorStack.Count > 0 && bracketCount == 0) //If inside a table 
+                        if(operatorStack.Count > 0 && bracketCount == 0 && !inArray) //If not inside a table reference or an array constant
                         {
                             var op = operatorStack.Peek().TokenType;
                             while (op == TokenType.Operator || op == TokenType.Negator)
@@ -136,6 +137,11 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                         {
                             rpnTokens.Add(new Token(TokenType.EmptyArgument));
                         }
+                        break;
+                    case TokenType.OpeningEnumerable:
+                    case TokenType.ClosingEnumerable:
+                        inArray = token.TokenType == TokenType.OpeningEnumerable;
+                        rpnTokens.Add(token);
                         break;
                     case TokenType.OpeningBracket:
                         bracketCount++;
