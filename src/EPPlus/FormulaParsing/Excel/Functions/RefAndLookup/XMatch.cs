@@ -29,6 +29,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
     {
         private Stopwatch _stopwatch = null;
         public override string NamespacePrefix => "_xlfn.";
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.FirstArgCouldBeARange;
         private int GetMatchIndex(object lookupValue, IRangeInfo lookupRange, bool asc, LookupMatchMode matchMode)
         {
             var comparer = new LookupComparer(matchMode);

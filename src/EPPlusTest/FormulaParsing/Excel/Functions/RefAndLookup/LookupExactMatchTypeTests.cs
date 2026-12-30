@@ -110,6 +110,28 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.RefAndLookup
         }
 
         [DataTestMethod]
+        [DataRow("XMATCH({2},A1:A3,2)", "2")]
+        [DataRow("XMATCH(UNIQUE(A2:A2),A1:A3,2)", "2")]
+        [DataRow("XMATCH(FILTER(A1:A3,A1:A3=2),A1:A3,2)", "2")]
+        [DataRow("XMATCH(FILTER(A1:A3,A1:A3=1),I1:I7,2)", "3")]
+        [DataRow("XMATCH({1;\"1\";TRUE},I1:I7,2)", "3,2,4")]
+        [DataRow("XMATCH(A2:A3,A1:A3)", "2,3")]
+        [DataRow("XMATCH(A2:A3,A1:A3,2)", "2,3")]
+        [DataRow("XMATCH(A1:A3,B1:B3,2)", "#N/A,#N/A,#N/A")]
+        [DataRow("SUM(XMATCH(A1:A3,A1:A3))", "6")]
+        public void XMatchShouldHandleArrayAsLookupValue(string formula, string expected)
+        {
+            _sheet.Cells["L10"].Formula = formula;
+            _sheet.Calculate();
+            var values = expected.Split(',');
+            for (var i = 0; i < values.Length; i++)
+            {
+                Assert.AreEqual(values[i], _sheet.Cells[10 + i, 12].Value.ToString());
+            }
+            Assert.IsNull(_sheet.Cells[10 + values.Length, 12].Value);
+        }
+
+        [DataTestMethod]
         [DataRow("COUNTIF(A1:A3,\"1\")", 1)]
         [DataRow("COUNTIF(B1:B3,1)", 1)]
         [DataRow("SUMIF(B1:B3,2,A1:A3)", 2)]
