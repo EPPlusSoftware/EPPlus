@@ -72,6 +72,11 @@ namespace EPPlusTest.FormulaParsing
         [DataRow("LET(x,-SEQUENCE(3),SUM(-x)-SUM(x))", 12)]
         [DataRow("SUM(BYCOL(A1:B3,LAMBDA(c,SUM(-c)+MAX(c))))", -33)]
         [DataRow("SUMPRODUCT(--(A1:A3>1),-B1:B3)", -50)]
+        [DataRow("LET(x,A1:A3*2,SUM(x)*10+SUM(-x))", 108)]
+        [DataRow("LET(x,-(A1:A3*2),SUM(-x)*10+SUM(x))", 108)]
+        [DataRow("LET(x,--(A1:A3>1),SUM(-x)*10+SUM(x))", -18)]
+        [DataRow("LAMBDA(x,SUM(-x)*10+SUM(x))(A1:A3*2)", -108)]
+        [DataRow("SUM(-(-(A1:A3*2)+1))", 9)]
         public void NegationShouldNotChangeArrayInSameFormula(string formula, double expected)
         {
             foreach (var cache in new[] { true, false })

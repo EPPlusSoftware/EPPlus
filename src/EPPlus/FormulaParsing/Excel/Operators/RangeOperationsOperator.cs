@@ -34,14 +34,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             return opImpl.Apply(l, r, context);
         }
 
-        internal static InMemoryRange Negate(IRangeInfo ri)
+        internal static InMemoryRange Negate(IRangeInfo ri, bool reuseRange = false)
         {
-            // Always create a new range. The source can be cached or stored in a variable.
+            // The source can be cached or stored in a variable, so only reuse it if the caller knows that it isn't.
             InMemoryRange imr;
             var source = ri as InMemoryRange;
             var physicalRows = RangeHelper.GetPhysicalRows(ri);
             var logicalRows = ri.Size.NumberOfRows;
-            if (physicalRows < logicalRows)
+            if (reuseRange && source != null)
+            {
+                imr = source;
+            }
+            else if (physicalRows < logicalRows)
             {
                 var physicalDef = new RangeDefinition(physicalRows, ri.Size.NumberOfCols);
                 imr = source == null ? new InMemoryRange(physicalDef, logicalRows) : new InMemoryRange(source.Address, physicalDef, logicalRows);
