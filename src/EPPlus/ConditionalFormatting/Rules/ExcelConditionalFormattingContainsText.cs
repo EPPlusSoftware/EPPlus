@@ -104,22 +104,10 @@ namespace OfficeOpenXml.ConditionalFormatting
 
         void UpdateFormula()
         {
+            if (Address == null) return;
             if (_text != null)
             {
-                if (Address != null)
-                {
-                    base.Formula = string.Format(
-                      "NOT(ISERROR(SEARCH(\"{1}\",{0})))",
-                      Address.Start.Address,
-                      _text);
-                }
-                else
-                {
-                    base.Formula = string.Format(
-                      "NOT(ISERROR(SEARCH(\"{1}\",{0})))",
-                      "#REF!",
-                      _text);
-                }
+                Text = _text;
             }
             else if (Formula2 != null)
             {

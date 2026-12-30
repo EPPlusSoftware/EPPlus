@@ -140,12 +140,10 @@ namespace OfficeOpenXml.ConditionalFormatting
 
         void UpdateFormula()
         {
+            if (Address == null) return;
             if (_text != null)
             {
-                Formula = string.Format(
-                    "RIGHT({0},LEN(\"{1}\"))=\"{1}\"",
-                    Address.Start.Address,
-                    _text);
+                Text = _text;
             }
             else if (Formula2 != null)
             {

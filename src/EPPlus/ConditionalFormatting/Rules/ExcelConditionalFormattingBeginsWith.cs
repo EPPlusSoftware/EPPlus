@@ -66,8 +66,6 @@ namespace OfficeOpenXml.ConditionalFormatting
         internal ExcelConditionalFormattingBeginsWith(ExcelConditionalFormattingBeginsWith copy, ExcelWorksheet newWs = null) : base(copy, newWs)
         {
             Operator = copy.Operator;
-            //The text is null if the rule uses a cell reference or formula.
-            if (copy._text != null) Text = copy._text;
         }
 
         internal override ExcelConditionalFormattingRule Clone(ExcelWorksheet newWs = null)
@@ -130,12 +128,10 @@ namespace OfficeOpenXml.ConditionalFormatting
 
         void UpdateFormula()
         {
+            if (Address == null) return;
             if (_text != null)
             {
-                base.Formula = string.Format(
-                    "LEFT({0},LEN(\"{1}\"))=\"{1}\"",
-                    Address.Start.Address,
-                    _text);
+                Text = _text;
             }
             else if (Formula2 != null)
             {

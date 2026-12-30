@@ -39,8 +39,6 @@ namespace OfficeOpenXml.ConditionalFormatting
 
         ExcelConditionalFormattingNotContainsText(ExcelConditionalFormattingNotContainsText copy, ExcelWorksheet newWs) : base(copy, newWs)
         {
-            //The text is null if the rule uses a cell reference or formula.
-            if (copy._text != null) Text = copy._text;
         }
 
         internal override ExcelConditionalFormattingRule Clone(ExcelWorksheet newWs = null)
@@ -93,22 +91,10 @@ namespace OfficeOpenXml.ConditionalFormatting
 
         void UpdateFormula()
         {
+            if (Address == null) return;
             if (_text != null)
             {
-                if (Address != null)
-                {
-                    Formula = string.Format(
-                        "ISERROR(SEARCH(\"{1}\",{0}))",
-                        Address.Start.Address,
-                        _text);
-                }
-                else
-                {
-                    Formula = string.Format(
-                        "ISERROR(SEARCH(\"{1}\",{0}))",
-                        "#REF!",
-                        _text);
-                }
+                Text = _text;
             }
             else if (Formula2 != null)
             {
