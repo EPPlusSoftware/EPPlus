@@ -72,11 +72,6 @@ namespace OfficeOpenXml.FormulaParsing
             // Phase 2: Virtual rows - write pre-computed default value directly
             if (hasVirtual && physicalRowLimit < rows)
             {
-                var defaultVal = virtualImr.VirtualDefaultValue ?? 0D;
-                if (ConvertUtil.IsNumeric(defaultVal) && defaultVal is double dblDefault && dblDefault == 0d)
-                {
-                    defaultVal = 0d;
-                }
                 for (int r = physicalRowLimit; r < rows; r++)
                 {
                     for (int c = 0; c < cols; c++)
@@ -85,7 +80,7 @@ namespace OfficeOpenXml.FormulaParsing
                         var col = sc + c;
                         if (r < nr && c < nc)
                         {
-                            ws.SetValueInner(row, col, defaultVal);
+                            ws.SetValueInner(row, col, virtualImr.GetOffset(r, c) ?? 0d);
                         }
                         else
                         {

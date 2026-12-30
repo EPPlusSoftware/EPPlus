@@ -13,6 +13,8 @@
 
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 
+using System.Collections.Generic;
+
 namespace OfficeOpenXml.FormulaParsing.Ranges
 {
     /// <summary>
@@ -47,6 +49,27 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             }
 
             return range.Size.NumberOfRows;
+        }
+
+        /// <summary>
+        /// Returns the cells to loop through in a range. The virtual rows of a calculated range all have the same values,
+        /// so they are returned as a single row together with the number of rows.
+        /// </summary>
+        /// <param name="range">The range</param>
+        /// <param name="virtualCells">The cells in one virtual row</param>
+        /// <param name="virtualRowCount">The number of virtual rows, 0 if there are none</param>
+        /// <returns>All other cells</returns>
+        internal static IEnumerable<ICellInfo> GetCells(IRangeInfo range, out IEnumerable<ICellInfo> virtualCells, out int virtualRowCount)
+        {
+            if (range is InMemoryRange imr && imr.HasVirtualValues)
+            {
+                virtualCells = imr.GetVirtualCells();
+                virtualRowCount = imr.Size.NumberOfRows - imr.PhysicalRows;
+                return imr.GetPhysicalCells();
+            }
+            virtualCells = null;
+            virtualRowCount = 0;
+            return range;
         }
 
         /// <summary>

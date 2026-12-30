@@ -29,7 +29,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         public static List<double?> FlattenRange(IRangeInfo r1, bool addNullifEmpty = true)
         {
             var result = new List<double?>();
-            int rows = RangeHelper.GetPhysicalRows(r1);
+            int rows = r1 is InMemoryRange ? r1.Size.NumberOfRows : RangeHelper.GetPhysicalRows(r1);
 
             for (var row = 0; row < rows; row++)
             {
@@ -65,6 +65,63 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             return result;
         }
         /// <summary>
+        /// Returns the numbers of two ranges as pairs. A pair is skipped if any of its cells isn't a number.
+        /// </summary>
+        /// <returns>The first error in the ranges, #N/A if the ranges don't have the same number of cells, otherwise null</returns>
+        public static eErrorType? GetNumericPairs(IRangeInfo r1, IRangeInfo r2, out IList<double> list1, out IList<double> list2)
+        {
+            list1 = new List<double>();
+            list2 = new List<double>();
+            if (r1.GetNCells() != r2.GetNCells()) return eErrorType.NA;
+
+            var cols1 = r1.Size.NumberOfCols;
+            var cols2 = r2.Size.NumberOfCols;
+            var rows = r1.Size.NumberOfRows;
+            var repeatedRows = 0;
+            if (cols1 == cols2)
+            {
+                //All rows below the used range have the same values, so only the first of them is read.
+                var physicalRows = Math.Max(RangeHelper.GetPhysicalRows(r1), RangeHelper.GetPhysicalRows(r2));
+                if (physicalRows < rows)
+                {
+                    repeatedRows = rows - physicalRows - 1;
+                    rows = physicalRows + 1;
+                }
+            }
+
+            eErrorType? error1 = null, error2 = null;
+            for (var row = 0; row < rows; row++)
+            {
+                var count = row == rows - 1 ? repeatedRows + 1 : 1;
+                for (var col = 0; col < cols1; col++)
+                {
+                    var ix = row * cols1 + col;
+                    var v1 = r1.GetOffset(row, col);
+                    var v2 = r2.GetOffset(ix / cols2, ix % cols2);
+                    if (v1 is ExcelErrorValue e1)
+                    {
+                        error1 = error1 ?? e1.Type;
+                    }
+                    else if (v2 is ExcelErrorValue e2)
+                    {
+                        error2 = error2 ?? e2.Type;
+                    }
+                    else if (ConvertUtil.IsExcelNumeric(v1) && ConvertUtil.IsExcelNumeric(v2))
+                    {
+                        var d1 = ConvertUtil.GetValueDouble(v1);
+                        var d2 = ConvertUtil.GetValueDouble(v2);
+                        for (var i = 0; i < count; i++)
+                        {
+                            list1.Add(d1);
+                            list2.Add(d2);
+                        }
+                    }
+                }
+            }
+            return error1 ?? error2;
+        }
+
+        /// <summary>
         /// Produces two lists based on the supplied ranges.
         /// The lists will contain all data from positions where both ranges has numeric values. 
         /// </summary>
@@ -86,7 +143,9 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
                 var rangeValues2 = FlattenRange(r2);
                 l1 = new List<double>();
                 l2 = new List<double>();
-                for (var i = 0; i < rangeValues1.Count; i++)
+                //The lists can have different lengths, as blank rows below the used range are not included for worksheet ranges.
+                var count = Math.Min(rangeValues1.Count, rangeValues2.Count);
+                for (var i = 0; i < count; i++)
                 {
                     if (rangeValues1[i].HasValue && rangeValues2[i].HasValue)
                     {

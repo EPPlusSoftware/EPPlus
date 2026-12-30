@@ -10,6 +10,7 @@
  *************************************************************************************************
   01/27/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Ranges;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -60,6 +61,23 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             return CreateResult(div, DataType.Decimal);
             }
 
+        private void AddCells(IEnumerable<ICellInfo> cells, int count, ParsingContext context, ref KahanSum retVal, ref double nValues, out eErrorType? error)
+        {
+            error = null;
+            foreach (var c in cells)
+            {
+                if (ShouldIgnore(c, context)) continue;
+                if (c.Value is ExcelErrorValue ev)
+                {
+                    error = ev.Type;
+                    return;
+                }
+                if (!IsNumeric(c.Value) || IsBool(c.Value)) continue;
+                nValues += count;
+                retVal += c.ValueDouble * count;
+            }
+        }
+
         private void Calculate(FunctionArgument arg, ParsingContext context, ref KahanSum retVal, ref double nValues, out eErrorType? error)
         {
             error = null;
@@ -69,17 +87,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
             else if (arg.IsExcelRange)
             {
-                foreach (var c in arg.ValueAsRangeInfo)
+                var cells = RangeHelper.GetCells(arg.ValueAsRangeInfo, out IEnumerable<ICellInfo> virtualCells, out int virtualRowCount);
+                AddCells(cells, 1, context, ref retVal, ref nValues, out error);
+                if (error == null && virtualRowCount > 0)
                 {
-                    if (ShouldIgnore(c, context)) continue;
-                    if (c.Value is ExcelErrorValue ev)
-                    {
-                        error = ev.Type;
-                        return;
-                    }
-                    if (!IsNumeric(c.Value) || IsBool(c.Value)) continue;
-                    nValues++;
-                    retVal += c.ValueDouble;
+                    AddCells(virtualCells, virtualRowCount, context, ref retVal, ref nValues, out error);
                 }
             }
             else

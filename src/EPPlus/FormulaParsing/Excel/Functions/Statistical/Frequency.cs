@@ -79,6 +79,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var dict = new Dictionary<double, int>();
             foreach (var bin in sortedBinsArray)
             {
+                if (dict.ContainsKey(bin)) continue;
                 dict.Add(bin, data.Count(x => x <= bin));
                 data.RemoveAll(x => x <= bin);
             }
@@ -86,6 +87,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             foreach (var b in binsArray)
             {
                 result.Add(dict[b]);
+                //If the same value is repeated, only the first one gets the count.
+                dict[b] = 0;
             }
             // add last item (larger than the highest value in the binsarray)
             result.Add(data.Count());

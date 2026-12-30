@@ -28,10 +28,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var knownXs = ArgsToDoubleEnumerable(arguments[0], context, out ExcelErrorValue e1).ToArray();
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var knownYs = ArgsToDoubleEnumerable(arguments[1], context, out ExcelErrorValue e2).ToArray();
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            var error = GetNumericPairs(arguments[0], arguments[1], context, out IList<double> knownXs, out IList<double> knownYs);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             var result = Math.Pow(Pearson.PearsonImpl(knownXs, knownYs), 2);
             return CreateResult(result, DataType.Decimal);
         }

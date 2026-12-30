@@ -29,30 +29,25 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var arg1 = arguments[0];
-            var arg2 = arguments[1];
-            var array1 = ArgsToDoubleEnumerable(arg1, context, out ExcelErrorValue e1);
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var array2 = ArgsToDoubleEnumerable(arg2, context, out ExcelErrorValue e2);
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            if (array1.Count != array2.Count) return CompileResult.GetErrorResult(eErrorType.NA);
+            var error = GetNumericPairs(arguments[0], arguments[1], context, out IList<double> array1, out IList<double> array2);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             if (!array1.Any()) return CompileResult.GetErrorResult(eErrorType.NA);
             var result = PearsonImpl(array1, array2);
             return CreateResult(result, DataType.Decimal);
         }
 
-        internal static double PearsonImpl(IEnumerable<double> arr1, IEnumerable<double> arr2)
+        internal static double PearsonImpl(IList<double> arr1, IList<double> arr2)
         {
             var avg1 = arr1.AverageKahan();
             var avg2 = arr2.AverageKahan();
-            var length = arr1.Count();
+            var length = arr1.Count;
             var number = 0d;
             double d1 = 0d, d2 = 0d;
             for(var x = 0; x < length; x++)
             {
-                number += (arr1.ElementAt(x) - avg1) * (arr2.ElementAt(x) - avg2);
-                d1 += Math.Pow(arr1.ElementAt(x) - avg1, 2);
-                d2 += Math.Pow(arr2.ElementAt(x) - avg2, 2);
+                number += (arr1[x] - avg1) * (arr2[x] - avg2);
+                d1 += Math.Pow(arr1[x] - avg1, 2);
+                d2 += Math.Pow(arr2[x] - avg2, 2);
             }
             return number / Math.Sqrt(d1 * d2);
         }

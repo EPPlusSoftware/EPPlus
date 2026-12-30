@@ -133,7 +133,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
             }
 
             var nArgs = children.Count();
-            for (var row = 0; row < resultRange.PhysicalRows; row++)
+            for (var row = 0; row < resultRange.CalculatedRows; row++)
             {
                 for (var col = 0; col < resultRange.Size.NumberOfCols; col++)
                 {
@@ -167,7 +167,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                                 }
                                 else
                                 {
-                                    resultRange.SetValue(row, col, ErrorValues.NAError);
+                                    resultRange.SetCalculatedValue(row, col, ErrorValues.NAError);
                                     isError = true;
                                     continue;
                                 }
@@ -191,7 +191,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                         var result = Function.ExecuteInternal(argList, context);
                         //A cell in the result can only hold one value, so the first cell is used if the function returns a range.
                         var value = result.Result is IRangeInfo ri ? ri.GetOffset(0, 0) : result.Result;
-                        resultRange.SetValue(row, col, value);
+                        resultRange.SetCalculatedValue(row, col, value);
                     }
                 }
             }

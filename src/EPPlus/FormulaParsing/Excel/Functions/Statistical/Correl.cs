@@ -29,14 +29,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var arg1 = arguments[0];
-            var arg2 = arguments[1];
-            var list1 = ArgsToDoubleEnumerable(arg1, context, out ExcelErrorValue e1);
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var list2 = ArgsToDoubleEnumerable(arg2, context, out ExcelErrorValue e2);
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-
-            if (list2.Count != list1.Count) return CreateResult(eErrorType.NA);
+            var error = GetNumericPairs(arguments[0], arguments[1], context, out IList<double> list1, out IList<double> list2);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             if (list1.SumKahan() == 0 || list2.SumKahan() == 0) return CreateResult(eErrorType.Div0);
             var result = Covar(list1, list2) / StandardDeviation(list1) / StandardDeviation(list2);
             return CreateResult(result, DataType.Decimal);

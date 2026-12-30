@@ -38,7 +38,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         internal override bool ConvertDirectArguments => true;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var values = ArgsToDoubleEnumerable(arguments, context, out ExcelErrorValue e1);
+            var values = ArgsToDoubleEnumerable(arguments, context, x =>
+            {
+                x.IgnoreHiddenCells = IgnoreHiddenValues;
+                x.IgnoreErrors = IgnoreErrors;
+                x.IgnoreNestedSubtotalAggregate = IgnoreNestedSubtotalsAndAggregates;
+                x.SkipRepeatedValues = true;
+            }, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             if (!values.Any())
             {
