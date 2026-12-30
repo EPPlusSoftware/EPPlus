@@ -10,6 +10,7 @@
  *************************************************************************************************
   01/27/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 using OfficeOpenXml.FormulaParsing.Ranges;
@@ -647,11 +648,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             {
                 var lnum = ConvertUtil.GetValueDouble(left);
                 var rnum = ConvertUtil.GetValueDouble(right);
-                if (Math.Abs(lnum - rnum) < double.Epsilon)
-                {
-                    return CreateCompileResult(l.ResultType, r.ResultType, comparison(0), DataType.Boolean);
-                }
-                var comparisonResult = lnum.CompareTo(rnum);
+                // Excel compares numbers from 2^1023 exactly with the operators, but not in functions.
+                var comparisonResult = Math.Abs(lnum) < 8.98846567431158E+307 ? RoundingHelper.CompareNumbers(lnum, rnum) : lnum.CompareTo(rnum);
                 return CreateCompileResult(l.ResultType, r.ResultType, comparison(comparisonResult), DataType.Boolean);
             }
             else if(isNumL || isNumR)

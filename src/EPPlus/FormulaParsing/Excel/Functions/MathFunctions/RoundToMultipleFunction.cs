@@ -11,7 +11,6 @@
  *************************************************************************************************/
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
@@ -83,7 +82,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         private static double RoundTo15Digits(double value)
         {
             if (Math.Floor(value) == value) return value;
-            return double.Parse(value.ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+            return RoundingHelper.RoundToSignificantFig(value, 15);
         }
     }
 }

@@ -620,8 +620,8 @@ namespace OfficeOpenXml.Table.PivotTable.Filter
         }
         internal bool MatchNumeric(object value)
         {
-            var num = RoundingHelper.RoundToSignificantFig(ConvertUtil.GetValueDouble(value), 15); 
-            var value1 = RoundingHelper.RoundToSignificantFig(ConvertUtil.GetValueDouble(Value1, false, true), 15);
+            var num = RoundingHelper.RoundToSignificantFigLegacy(ConvertUtil.GetValueDouble(value), 15); 
+            var value1 = RoundingHelper.RoundToSignificantFigLegacy(ConvertUtil.GetValueDouble(Value1, false, true), 15);
             if (double.IsNaN(num) == false && double.IsNaN(value1) == false)
             {
                 switch (Type)

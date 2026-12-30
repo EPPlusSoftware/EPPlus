@@ -121,7 +121,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 if (IsNumericNotBool(expression))
                 {
                     var dblE = ConvertUtil.GetValueDouble(expression);
-                    return ExpressionEvaluator.CompareNumbers(candidate.Value, dblE) == 0;
+                    return RoundingHelper.CompareNumbers(candidate.Value, dblE) == 0;
                 }
             }
 

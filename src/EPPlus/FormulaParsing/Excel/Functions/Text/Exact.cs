@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using OfficeOpenXml.Utils.TypeConversion;
@@ -49,8 +50,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
                 return CreateResult(false, DataType.Boolean);
             }
 
-            var result = string.Compare(ConvertUtil.GetValueText(val1), ConvertUtil.GetValueText(val2), StringComparison.Ordinal);
+            var result = string.Compare(GetText(val1), GetText(val2), StringComparison.Ordinal);
             return CreateResult(result == 0, DataType.Boolean);
+        }
+
+        private static string GetText(object value)
+        {
+            return ConvertUtil.GetValueText(value is double d ? RoundingHelper.RoundToSignificantFig(d, 15) : value);
         }
     }
 }
