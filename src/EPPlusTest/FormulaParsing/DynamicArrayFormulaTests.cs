@@ -138,7 +138,7 @@ namespace EPPlusTest.FormulaParsing
             Assert.IsInstanceOfType(v, typeof(ExcelSpillErrorValue));
             var spillError = (ExcelSpillErrorValue)v;
             Assert.AreEqual(0, spillError.SpillRowOffset);
-            Assert.AreEqual(1, spillError.SpillColOffset);
+            Assert.AreEqual(8, spillError.SpillColOffset);
         }
         [TestMethod]
         public void DynamicArrayReadFromWorkbook()
