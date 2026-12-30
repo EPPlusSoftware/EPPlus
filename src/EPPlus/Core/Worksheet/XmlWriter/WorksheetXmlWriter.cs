@@ -1425,6 +1425,11 @@ namespace OfficeOpenXml.Core.Worksheet.XmlWriter
                 cache.Append($"<{prefix}cfRule type=\"{format.GetAttributeType()}\"" +
                     $" priority=\"{format.Priority}\" ");
 
+                if (format.StopIfTrue)
+                {
+                    cache.Append("stopIfTrue=\"1\" ");
+                }
+
                 if (format.Operator != null)
                 {
                     cache.Append($"operator=\"{format.Operator.ToEnumString()}\" ");
