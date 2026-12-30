@@ -117,12 +117,12 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup.LookupUtils
                 object value = direction == LookupRangeDirection.Vertical ?
                     _lookupRange.GetOffset(actualIx, 0) :
                     _lookupRange.GetOffset(0, actualIx);
-                if (!_isNearestMatch && value != null && _lookupValue != null && value is bool != _lookupValue is bool)
+                var valueType = LookupBinarySearch.GetValueType(value);
+                if (!_isNearestMatch && valueType != _lookupValueType)
                 {
                     ix += _searchMode == LookupSearchMode.StartingAtFirst ? 1 : -1;
                     continue;
                 }
-                var valueType = _isNearestMatch ? LookupBinarySearch.GetValueType(value) : _lookupValueType;
                 var cr = Compare(_lookupValue, _lookupValueType, value, valueType);
                 if (cr == 0)
                 {
