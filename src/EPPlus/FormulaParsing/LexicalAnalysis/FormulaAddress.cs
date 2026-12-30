@@ -559,8 +559,8 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
         internal int FromRow, FromCol, ToRow,ToCol;
         internal SimpleAddress Intersect(SimpleAddress address)
         {
-            if (address.FromRow > ToRow || ToRow < address.FromRow ||
-               address.FromCol > ToCol || ToCol < address.FromCol)
+            if (address.FromRow > ToRow || address.ToRow < FromRow ||
+               address.FromCol > ToCol || address.ToCol < FromCol)
             {
                 return default;
             }
@@ -851,8 +851,8 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
 
         internal FormulaRangeAddress Intersect(FormulaRangeAddress address)
         {
-            if (address.FromRow > ToRow || ToRow < address.FromRow ||
-               address.FromCol > ToCol || ToCol < address.FromCol ||
+            if (address.FromRow > ToRow || address.ToRow < FromRow ||
+               address.FromCol > ToCol || address.ToCol < FromCol ||
                address.WorksheetIx != WorksheetIx)
             {
                 return null;

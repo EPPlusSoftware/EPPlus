@@ -226,6 +226,8 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
                         }
                         var pt = GetLastToken(l);
                         if (pt.TokenType == TokenType.CellAddress ||
+                            pt.TokenType == TokenType.FullColumnAddress ||
+                            pt.TokenType == TokenType.FullRowAddress ||
                             pt.TokenType == TokenType.ClosingParenthesis ||
                             pt.TokenType == TokenType.NameValue ||
                             pt.TokenType == TokenType.InvalidReference)
@@ -264,6 +266,11 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
                             }
                             else if(currentString.Equals("#REF", StringComparison.OrdinalIgnoreCase))
                             {
+                                if ((flags & statFlags.isIntersect) == statFlags.isIntersect)
+                                {
+                                    InsertIntersectOperator(l, l.Count);
+                                    flags &= ~statFlags.isIntersect;
+                                }
                                 l.Add(new Token("#REF!", TokenType.InvalidReference));
                             }
                             else if (currentString.Equals("#DIV/0", StringComparison.OrdinalIgnoreCase))
@@ -537,7 +544,7 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
                     if (c == '[' ||
                         c == '(')
                     {
-                        l.Add(new Token(Operator.IntersectIndicator, TokenType.Operator));
+                        InsertIntersectOperator(l, l.Count);
                     }
                 }
 
@@ -557,6 +564,10 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
             }
             else if (c == '!')
             {
+                if ((flags & statFlags.isIntersect) == statFlags.isIntersect)
+                {
+                    InsertIntersectOperator(l, GetLastToken(l).TokenType == TokenType.SingleQuote ? l.Count - 1 : l.Count);
+                }
                 if (GetLastToken(l).TokenType == TokenType.SingleQuote)
                 {
                     var ix = currentString.IndexOf(']', 1);
@@ -763,26 +774,12 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
             {
                 var pt = GetLastToken(l);
                 if (pt.TokenType == TokenType.CellAddress ||
+                   pt.TokenType == TokenType.FullColumnAddress ||
+                   pt.TokenType == TokenType.FullRowAddress ||
                    pt.TokenType == TokenType.NameValue ||
                    pt.TokenType == TokenType.Function)
                 {
-                    if (_keepWhitespace && l.Count > 2 && l[l.Count - 2].TokenType==TokenType.WhiteSpace)
-                    {
-                        var wsToken = l[l.Count - 2];
-						if (wsToken.Value.Length > 1) //Multiple white space?
-                        {
-                            wsToken.Value = wsToken.Value.Substring(0, wsToken.Value.Length);
-							l.Insert(l.Count - 1, new Token(Operator.IntersectIndicator, TokenType.Operator));
-						}
-                        else
-                        {
-							l[l.Count - 2] = new Token(Operator.IntersectIndicator, TokenType.Operator);
-						}
-					}
-					else
-                    {
-						l.Insert(l.Count - 1, new Token(Operator.IntersectIndicator, TokenType.Operator));
-					}
+                    InsertIntersectOperator(l, l.Count - 1);
 				}
             }
 
@@ -790,6 +787,24 @@ namespace OfficeOpenXml.FormulaParsing.LexicalAnalysis
 
             //Clear sb
             current = new StringBuilder();
+        }
+
+        private void InsertIntersectOperator(List<Token> l, int index)
+        {
+            if (_keepWhitespace && index > 0 && l[index - 1].TokenType == TokenType.WhiteSpace)
+            {
+                //The operator is one of the spaces.
+                var ws = l[index - 1].Value;
+                if (ws.Length > 1)
+                {
+                    l[index - 1] = new Token(ws.Substring(0, ws.Length - 1), TokenType.WhiteSpace);
+                }
+                else
+                {
+                    l.RemoveAt(--index);
+                }
+            }
+            l.Insert(index, new Token(Operator.IntersectIndicator, TokenType.Operator));
         }
 
         private void HandleNegator(List<Token> l, StringBuilder current, statFlags flags)

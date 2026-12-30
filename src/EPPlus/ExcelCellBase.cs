@@ -1102,14 +1102,7 @@ namespace OfficeOpenXml
                     }
                     else
                     {
-                        if(t.TokenType == TokenType.Operator && t.Value == Operator.IntersectIndicator)
-                        {
-                            f += " ";
-                        }
-                        else
-                        {
-                            f += t.Value;
-                        }
+                        f += t.Value;
                     }
                 }
                 return f;
