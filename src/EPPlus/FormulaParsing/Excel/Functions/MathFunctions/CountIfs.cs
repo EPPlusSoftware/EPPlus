@@ -44,8 +44,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             if (args[index].Result is IRangeInfo criteriaRange)
             {
-                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(0, args, ctx, index);
-                EnqueueMatchingAddresses(criteriaRange, args[0].Result as IRangeInfo, matchIndexes, ref addresses);
+                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(criteriaRange, 0, args, ctx, index);
+                EnqueueMatchingAddresses(criteriaRange, criteriaRange, matchIndexes, ref addresses);
             }
         }
         public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
@@ -79,21 +79,40 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
         private double GetCountValue(ParsingContext context, List<RangeOrValue> argRanges, List<RangeOrValue> criteria, int row, int col)
         {
-            var matchIndexes = GetMatchIndexes(argRanges[0], GetCriteriaValue(criteria[0], row, col), context);
+            CriteriaMatches GetMatches(int ix) => GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context);
 
-            // Use HashSet.IntersectWith for multi-criteria (more efficient than LINQ Intersect)
-            if (argRanges.Count > 1)
+            if (argRanges.Count == 1)
             {
-                var hashSet = new HashSet<int>(matchIndexes);
-                for (var ix = 1; ix < argRanges.Count && hashSet.Count > 0; ix++)
-                {
-                    var indexes = GetMatchIndexes(argRanges[ix], GetCriteriaValue(criteria[ix], row, col), context);
-                    hashSet.IntersectWith(AlignIndexes(indexes, argRanges[ix].Range, argRanges[0].Range));
-                }
-                return (double)hashSet.Count;
+                var matches = GetMatches(0);
+                return matches.MatchesBlankCells ? matches.Area.NumberOfCellsInRange - matches.Area.NumberOfCells + matches.Count : matches.Count;
             }
 
-            return (double)matchIndexes.Count;
+            var matchesBlankCells = GetMatchesBlankCells(criteria, row, col, context);
+            var firstArea = new UsedArea(argRanges[0].Range);
+            for (var ix = 0; ix < argRanges.Count; ix++)
+            {
+                var area = ix == 0 ? firstArea : new UsedArea(argRanges[ix].Range);
+                if (!matchesBlankCells[ix] || !area.HasSameSize(firstArea))
+                {
+                    return GetIndexesMatchingAll(area, matchesBlankCells, GetMatches).Count;
+                }
+            }
+
+            // All criteria match blank cells, so subtract the cells that don't match from the number of cells in the range.
+            var count = firstArea.NumberOfCellsInRange;
+            var previous = new List<CriteriaMatches>(argRanges.Count);
+            for (var ix = 0; ix < argRanges.Count; ix++)
+            {
+                var matches = GetMatches(ix);
+                var nonMatching = matches.GetNonMatchingIndexes();
+                foreach (var p in previous)
+                {
+                    nonMatching = p.Filter(nonMatching, matches.Area);
+                }
+                count -= nonMatching.Count;
+                previous.Add(matches);
+            }
+            return count;
         }
     }
 }

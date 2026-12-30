@@ -61,13 +61,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             if (index == 0 && args[0].Result is IRangeInfo valueRange)
             {
-                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(1, args, ctx);
-                addresses = EnqueueMatchingAddresses(valueRange, args[1].Result as IRangeInfo, matchIndexes, ref addresses);
+                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(valueRange, 1, args, ctx);
+                addresses = EnqueueMatchingAddresses(valueRange, valueRange, matchIndexes, ref addresses);
             }
             else if (args[index].Result is IRangeInfo criteriaRange)
             {
-                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(1, args, ctx, index);
-                addresses = EnqueueMatchingAddresses(criteriaRange, args[1].Result as IRangeInfo, matchIndexes, ref addresses);
+                IEnumerable<int> matchIndexes = GetMatchingIndicesFromArguments(criteriaRange, 1, args, ctx, index);
+                addresses = EnqueueMatchingAddresses(criteriaRange, criteriaRange, matchIndexes, ref addresses);
             }
         }
 
