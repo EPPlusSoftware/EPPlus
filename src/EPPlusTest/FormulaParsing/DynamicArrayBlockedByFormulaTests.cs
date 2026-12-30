@@ -88,6 +88,32 @@ namespace EPPlusTest.FormulaParsing
             AssertValues(ws, "A1=#SPILL!;A2=10;C1=#SPILL!");
         }
 
+        [DataTestMethod]
+        [DataRow("SEQUENCE(5)", "1+1", 4, 0)]
+        [DataRow("SEQUENCE(5)", null, 4, 0)]
+        [DataRow("SEQUENCE(4,3)", "1+1", 3, 2)]
+        public void SpillErrorShouldHaveOffsetToLastCellInRange(string formula, string blockingFormula, int rowOffset, int columnOffset)
+        {
+            using var package = CreatePackage(new[] { "A1=" + formula });
+            var ws = package.Workbook.Worksheets[0];
+            if (blockingFormula == null)
+            {
+                ws.Cells["A2"].Value = 1;
+            }
+            else
+            {
+                ws.Cells["A2"].Formula = blockingFormula;
+            }
+            ws.Calculate();
+            using var package2 = new ExcelPackage(new MemoryStream(package.GetAsByteArray()));
+            foreach (var p in new[] { package, package2 })
+            {
+                var error = (ExcelSpillErrorValue)p.Workbook.Worksheets[0].Cells["A1"].Value;
+                Assert.AreEqual(rowOffset, error.SpillRowOffset);
+                Assert.AreEqual(columnOffset, error.SpillColOffset);
+            }
+        }
+
         [TestMethod]
         public void ArrayShouldSpillWhenBlockingFormulaIsRemoved()
         {

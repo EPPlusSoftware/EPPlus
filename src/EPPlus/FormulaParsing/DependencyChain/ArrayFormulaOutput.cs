@@ -101,7 +101,7 @@ namespace OfficeOpenXml.FormulaParsing
             rd.Merge(ref formulaAddress);
         }
 
-        private static bool HasSpill(ExcelWorksheet ws, int fIx, int startRow, int startColumn, int rows, short columns, out int rowOff, out int colOff)
+        private static bool HasSpill(ExcelWorksheet ws, int fIx, int startRow, int startColumn, int rows, short columns)
         {
             for (int r = startRow; r < startRow + rows; r++)
             {
@@ -115,8 +115,6 @@ namespace OfficeOpenXml.FormulaParsing
                         {
                             continue;
                         }
-                        rowOff = r - startRow;
-                        colOff = c - startColumn;
                         return true;
                     }
                     else
@@ -124,14 +122,11 @@ namespace OfficeOpenXml.FormulaParsing
                         var v = ws.GetValueInner(r, c);
                         if (v != null)
                         {
-                            rowOff = r - startRow;
-                            colOff = c - startColumn;
                             return true;
                         }
                     }
                 }
             }
-            rowOff = colOff = 0;
             return false;
         }
         internal static SimpleAddress[] FillDynamicArrayFromRangeInfo(RpnFormula f, IRangeInfo array, RangeHashset rd, RpnOptimizedDependencyChain depChain)
@@ -152,19 +147,21 @@ namespace OfficeOpenXml.FormulaParsing
 
             f._ws._metadataStore.SetValue(f._row, f._column, metaData);
 
-            if (HasSpill(ws, f._arrayIndex, startRow, startCol, nr, nc, out int rowOff, out int colOff))
+            if (HasSpill(ws, f._arrayIndex, startRow, startCol, nr, nc))
             {
+                // The offset from the formula to the last cell of the blocked range.
+                var spillError = new ExcelSpillErrorValue(nr - 1, nc - 1);
                 if (f._arrayIndex == -1)
                 {
                     f._ws.Cells[startRow, startCol, startRow, startCol].CreateArrayFormula(f._formula);
-                    ws.SetValueInner(startRow, startCol, new ExcelSpillErrorValue(rowOff, colOff));
+                    ws.SetValueInner(startRow, startCol, spillError);
                     return null;
                 }
                 else
                 {
                     var sf = ws._sharedFormulas[f._arrayIndex];
                     CleanupSharedFormulaValues(f, ws, sf, startRow, startCol);
-                    ws.SetValueInner(startRow, startCol, new ExcelSpillErrorValue(rowOff, colOff));
+                    ws.SetValueInner(startRow, startCol, spillError);
                     if (sf.EndRow == startRow && sf.EndCol == startCol) return null;
                     var clearedRange = new SimpleAddress(startRow, startCol, sf.EndRow, sf.EndCol);
                     sf.EndRow = startRow;
