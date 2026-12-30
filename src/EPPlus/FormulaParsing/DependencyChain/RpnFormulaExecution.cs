@@ -1753,6 +1753,11 @@ namespace OfficeOpenXml.FormulaParsing
                     f._flags |= FormulaFlags.IsAlwaysDynamic;
                 }
                 PushResult(context, f, result);
+                // Make sure that the result is a new range and not one of the operands.
+                if (f._expressionStack.Peek() is RangeExpression re && result.Result != c1.Result && result.Result != c2.Result)
+                {
+                    re.IsIntermediateResult = true;
+                }
             }
         }
 #if (!NET35)
