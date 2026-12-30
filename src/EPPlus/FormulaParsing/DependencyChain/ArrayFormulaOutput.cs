@@ -109,14 +109,14 @@ namespace OfficeOpenXml.FormulaParsing
                 {
                     if (r == startRow && c == startColumn) continue;
                     object f = -1;
-                    if (fIx != -1 && ws._formulas.Exists(r, c, ref f) && f != null)
+                    if (ws._formulas.Exists(r, c, ref f) && f != null)
                     {
                         if (f is int intfIx && intfIx == fIx)
                         {
                             continue;
                         }
-                        rowOff = startRow - r;
-                        colOff = startColumn - c;
+                        rowOff = r - startRow;
+                        colOff = c - startColumn;
                         return true;
                     }
                     else

@@ -161,6 +161,8 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                     return _arrayErrorNum;
                 case eErrorType.Calc:
                     return _arrayErrorCalc;
+                case eErrorType.Spill:
+                    return new DynamicArrayCompileResult(new ExcelSpillErrorValue(0, 0), DataType.ExcelError);
                 default: //#Value!
                     return _arrayErrorValue;
             }
@@ -191,6 +193,8 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions
                     return _errorCalc;
                 case eErrorType.Busy:
                     return _errorBusy;
+                case eErrorType.Spill:
+                    return new CompileResult(new ExcelSpillErrorValue(0, 0), DataType.ExcelError);
                 default: //#Value!
                     return _errorValue;
             }
