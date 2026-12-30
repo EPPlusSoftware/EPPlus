@@ -95,7 +95,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             if (value is string s)
             {
                 number = 0d;
-                return convertText && TryParseNumber(s, out number);
+                return convertText && TryParseCriteriaNumber(s, out number);
             }
             if (ConvertUtil.IsExcelNumeric(value))
             {
@@ -109,6 +109,59 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         private static bool TryParseNumber(string text, out double number)
         {
             return double.TryParse(text, out number) && !double.IsNaN(number) && !double.IsInfinity(number);
+        }
+
+        /// <summary>
+        /// Reads a number in a criteria. Like Excel, it also supports formats such as 5%, %5, (5) and - 5.
+        /// </summary>
+        private static bool TryParseCriteriaNumber(string text, out double number)
+        {
+            if (TryParseNumber(text, out number)) return true;
+
+            var start = 0;
+            var end = text.Length - 1;
+            var isPercent = false;
+            var hasSign = false;
+            var isNegative = false;
+            while (start <= end)
+            {
+                var first = text[start];
+                var last = text[end];
+                if (char.IsWhiteSpace(first))
+                {
+                    start++;
+                }
+                else if (char.IsWhiteSpace(last))
+                {
+                    end--;
+                }
+                else if (first == '%' || last == '%')
+                {
+                    if (isPercent) return false;
+                    isPercent = true;
+                    if (first == '%') start++;
+                    else end--;
+                }
+                else if (first == '-' || first == '+' || (first == '(' && last == ')'))
+                {
+                    if (hasSign) return false;
+                    hasSign = true;
+                    isNegative = first != '+';
+                    start++;
+                    if (first == '(') end--;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            if (start > end || !(isPercent || hasSign) || char.IsLetter(text[start])) return false;
+
+            const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands | NumberStyles.AllowExponent;
+            if (!double.TryParse(text.Substring(start, end - start + 1), style, CultureInfo.CurrentCulture, out number) || double.IsNaN(number) || double.IsInfinity(number)) return false;
+            if (isPercent) number /= 100d;
+            if (isNegative) number = -number;
+            return true;
         }
 
         /// <summary>
@@ -271,7 +324,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             _criteriaCulture = culture;
             _operatorLength = GetComparisonOperatorLength(expression);
             _criteriaNumber = 0d;
-            _criteriaIsNumber = expression != null && TryParseNumber(expression.Substring(_operatorLength), out _criteriaNumber);
+            _criteriaIsNumber = expression != null && TryParseCriteriaNumber(expression.Substring(_operatorLength), out _criteriaNumber);
         }
 
         /// <summary>
