@@ -19,7 +19,6 @@ using OfficeOpenXml.FormulaParsing.Excel.Functions.Text;
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 using OfficeOpenXml.Metadata;
 using OfficeOpenXml.Style;
-using OfficeOpenXml.Style.Dxf;
 using OfficeOpenXml.Table;
 using OfficeOpenXml.Table.PivotTable;
 using OfficeOpenXml.ThreadedComments;
@@ -384,11 +383,6 @@ namespace OfficeOpenXml.Core
                         else
                         {
                             _destinationRange._worksheet.ConditionalFormatting.CopyRule((ExcelConditionalFormattingRule)cf, new ExcelAddress(newAddress));
-                            if (cf.Style.HasValue)
-                            {
-                                var destRule = ((ExcelConditionalFormattingRule)_destinationRange._worksheet.ConditionalFormatting[_destinationRange._worksheet.ConditionalFormatting.Count - 1]);
-                                destRule.SetStyle((ExcelDxfStyleConditionalFormatting)cf.Style.Clone());
-                            }
                         }
                     }
                 }

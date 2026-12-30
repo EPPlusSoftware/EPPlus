@@ -139,7 +139,7 @@ namespace OfficeOpenXml.Core.Worksheet
                 }
             }
 
-            //Copy dfx styles used in conditional formatting.
+            //Copy dxf styles used in tables and pivot tables. Conditional formatting rules are copied with their style.
             if (!(sourceWorksheet.Workbook == targetWorksheet.Workbook))
             {
                 CopyDxfStyles(sourceWorksheet, targetWorksheet, copiedTableNames, copiedPivotTableNames);
@@ -1398,7 +1398,6 @@ namespace OfficeOpenXml.Core.Worksheet
             var dxfStyleCashe = new Dictionary<int, int>();
             CopyDxfStylesTables(sourceWs, destWs, copiedTableNames);
             CopyDxfStylesPivotTables(sourceWs, destWs, dxfStyleCashe, copiedPivotTableNames);
-            CopyDxfStylesConditionalFormatting(sourceWs, destWs, dxfStyleCashe);
         }
         private static void CopyDxfStylesTables(ExcelWorksheet sourceWs, ExcelWorksheet destWs, Dictionary<string, string> copiedTableNames)
         {
@@ -1423,30 +1422,6 @@ namespace OfficeOpenXml.Core.Worksheet
                     addedStyle.DxfId = int.MinValue;
                     addedStyle.Style = (ExcelDxfStyle)a.Style.Clone();
                 }
-            }
-        }
-        private static void CopyDxfStylesConditionalFormatting(ExcelWorksheet sourceWs, ExcelWorksheet destWs, Dictionary<int, int> dxfStyleCache)
-        {
-            //Conditional Formatting
-            for (var i = 0; i < sourceWs.ConditionalFormatting.Count; i++)
-            {
-                var cfSource = sourceWs.ConditionalFormatting[i];
-                var dxfId = cfSource.DxfId;
-                if (dxfId != -1)
-                {
-                    AppendDxf(sourceWs.Workbook.Styles, destWs.Workbook.Styles, dxfStyleCache, dxfId);
-                    destWs.ConditionalFormatting[i].DxfId = dxfStyleCache[dxfId];
-                }
-            }
-        }
-
-        private static void AppendDxf(ExcelStyles stylesFrom, ExcelStyles stylesTo, Dictionary<int, int> dxfStyleCache, int dxfId)
-        {
-            if (dxfId < 0) return;
-            if (!dxfStyleCache.ContainsKey(dxfId))
-            {
-                var s = DxfStyleHandler.CloneDxfStyle(stylesFrom, stylesTo, dxfId, ExcelStyles.DxfsPath);
-                dxfStyleCache.Add(dxfId, s);
             }
         }
 

@@ -122,6 +122,16 @@ namespace OfficeOpenXml.Style.Dxf
                     _helper = _helper
                 };
                 ns.Font.SetValuesFromXml(_helper);
+                if (this is ExcelDxfStyleConditionalFormatting cf)
+                {
+                    //Use the current values, as they can differ from the xml the style was read from.
+                    ns.Font.Bold = cf.Font.Bold;
+                    ns.Font.Italic = cf.Font.Italic;
+                    ns.Font.Strike = cf.Font.Strike;
+                    ns.Font.Underline = cf.Font.Underline;
+                    ns.Font.Color = cf.Font.Color;
+                    ns.NumberFormat = cf.NumberFormat;
+                }
                 return ns;
             }
         }

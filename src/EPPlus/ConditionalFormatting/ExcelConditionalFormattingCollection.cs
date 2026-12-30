@@ -13,6 +13,7 @@
  *************************************************************************************************/
 using OfficeOpenXml.ConditionalFormatting.Contracts;
 using OfficeOpenXml.Core.RangeQuadTree;
+using OfficeOpenXml.Style.Dxf;
 using OfficeOpenXml.Utils;
 using OfficeOpenXml.Utils.EnumUtils;
 using OfficeOpenXml.Utils.TypeConversion;
@@ -516,6 +517,10 @@ namespace OfficeOpenXml.ConditionalFormatting
             {
                 ruleCopy = rule.Clone();
             }
+
+            //The dxf id is not set for all rules, and refers to another style in another workbook. It is set from the style on save.
+            ruleCopy.SetStyle((ExcelDxfStyleConditionalFormatting)rule.Style.Clone());
+            ruleCopy.DxfId = -1;
 
             if (address != null)
             {
