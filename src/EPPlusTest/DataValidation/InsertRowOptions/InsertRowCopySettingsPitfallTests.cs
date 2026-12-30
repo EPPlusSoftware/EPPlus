@@ -86,10 +86,10 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
 
         /// <summary>
         /// "Greater than the row above" copied from the row at the insert position. The insert has already changed the
-        /// rule to B6>B4, a distance of two rows. Cell formulas are corrected for this, rules are not.
+        /// rule to B6&gt;B4, a distance of two rows, which is kept in the copy. Insert Copied Cells in Excel gives the same result.
         /// </summary>
         [TestMethod]
-        public void ConditionalFormattingReferringToRowAboveKeepsItsDistance()
+        public void ConditionalFormattingReferringToRowAboveIsCopiedAsInExcel()
         {
             using (var p = NewPackage(out var ws))
             {
@@ -99,7 +99,7 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
 
                 var rule = ws.ConditionalFormatting.Single(x => Covers(x.Address, 5));
                 Assert.AreEqual(5, AnchorRow(rule.Address));
-                Assert.AreEqual("B5>B4", ((OfficeOpenXml.ConditionalFormatting.ExcelConditionalFormattingRule)rule).Formula);
+                Assert.AreEqual("B5>B3", ((OfficeOpenXml.ConditionalFormatting.ExcelConditionalFormattingRule)rule).Formula);
             }
         }
 
@@ -156,11 +156,11 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
         #region Sparklines
 
         /// <summary>
-        /// The data range is not shifted by the insert, so the copy placed at the original position must show the original data.
-        /// It gets A1:A8, which includes the header and leaves out the last value.
+        /// The original is moved down one row without its data range, so the copy above it gets the range one row up.
+        /// Insert Copied Cells in Excel gives the same result.
         /// </summary>
         [TestMethod]
-        public void SparklineCopiedFromRowAtInsertPositionKeepsDataRange()
+        public void SparklineCopiedFromRowAtInsertPositionIsCopiedAsInExcel()
         {
             using (var p = NewPackage(out var ws))
             {
@@ -168,7 +168,7 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
 
                 ws.InsertRow(10, 1, 10, eRowCopySettings.Sparklines);
 
-                Assert.AreEqual("A2:A9", slg.Sparklines.Single(x => x.Cell.Row == 10).RangeAddress.LocalAddress);
+                Assert.AreEqual("A1:A8", slg.Sparklines.Single(x => x.Cell.Row == 10).RangeAddress.LocalAddress);
             }
         }
 

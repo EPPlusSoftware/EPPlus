@@ -68,7 +68,7 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
             Assert.AreEqual(ws.DataValidations.Count, ws.DataValidations.Select(x => x.Uid).Distinct().Count());
         }
 
-        #region Extend or separate rule
+        #region Extended rules
 
         [TestMethod]
         // Source below
@@ -78,22 +78,22 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
         [DataRow("B10", "$A$10=1", 3, 2, 10, "B3:B4,B12: $A$12=1")]
         [DataRow("B10", "SUM(10:10)>1", 3, 1, 10, "B3,B11: SUM(3:3)>1")]
         [DataRow("B10", "SUM(A:A)>A10", 3, 1, 10, "B3,B11: SUM(A:A)>A3")]
-        [DataRow("B10", "Sheet2!A10=1", 3, 2, 10, "B12: Sheet2!A10=1 | B3:B4: Sheet2!A3=1")]
+        [DataRow("B10", "Sheet2!A10=1", 3, 2, 10, "B3:B4,B12: Sheet2!A1=1")]
         [DataRow("B10", "Sheet2!$A$10=1", 3, 2, 10, "B3:B4,B12: Sheet2!$A$10=1")]
         // Source above
         [DataRow("B3", "$A3=1", 10, 2, 3, "B3,B10:B11: $A3=1")]
         [DataRow("B3", "B3>B2", 10, 1, 3, "B3,B10: B3>B2")]
-        // Source at the insert position
+        // Source at the insert position. The insert has changed the distance, as in Excel.
         [DataRow("B5", "$A5=1", 5, 1, 5, "B5:B6: $A5=1")]
-        [DataRow("B5", "B5>B4", 5, 1, 5, "B6: B6>B4 | B5: B5>B4")]
-        [DataRow("B5", "B5>B4", 5, 2, 5, "B7: B7>B4 | B5:B6: B5>B4")]
-        // The row above the source is above the insert, so the distance has changed
-        [DataRow("B10", "B10>B1", 3, 1, 10, "B11: B11>B1 | B3: B3>B1048570")]
+        [DataRow("B5", "B5>B4", 5, 1, 5, "B5:B6: B5>B3")]
+        [DataRow("B5", "B5>B4", 5, 2, 5, "B5:B7: B5>B2")]
+        // The reference would leave the worksheet, so the rule is not copied
+        [DataRow("B10", "B10>B1", 3, 1, 10, "B11: B11>B1")]
         // Several columns and areas
         [DataRow("B10:D10", "B10>$A10", 3, 1, 10, "B3:D3,B11:D11: B3>$A3")]
-        [DataRow("B10,D10", "B10>1", 3, 1, 10, "B3,B11,D11,D3: B3>1")]
+        [DataRow("B10,D10", "B10>1", 3, 1, 10, "B3,D3,B11,D11: B3>1")]
         [DataRow("B2,D10", "B2>$A2", 5, 1, 10, "B2,D11,D5: B2>$A2")]
-        [DataRow("B20,D10", "B10>1", 3, 1, 10, "B21,D11: B11>1 | D3: D3>1")]
+        [DataRow("B20,D10", "B10>1", 3, 1, 10, "D3,D11,B21: B3>1")]
         public void RulesTestTheirOwnRow(string address, string formula, int rowFrom, int rows, int copyFrom, string expected)
         {
             using (var p = NewPackage(out var ws))
@@ -132,43 +132,6 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
         #endregion
 
         #region Conditional formatting
-
-        [TestMethod]
-        public void SeparateRuleKeepsStyleAndFollowsItsSourceInPriority()
-        {
-            using (var p = NewPackage(out var ws))
-            {
-                var first = ws.ConditionalFormatting.AddGreaterThan(new ExcelAddress("Z1"));
-                first.Formula = "1";
-                var source = ws.ConditionalFormatting.AddExpression(new ExcelAddress("B5"));
-                source.Formula = "B5>B4";
-                source.StopIfTrue = true;
-                source.Style.Fill.BackgroundColor.Color = Color.Red;
-                var last = ws.ConditionalFormatting.AddGreaterThan(new ExcelAddress("Z2"));
-                last.Formula = "2";
-
-                ws.InsertRow(5, 1, 5, eRowCopySettings.ConditionalFormatting);
-
-                var copy = ws.ConditionalFormatting.Single(x => x.Address.Address == "B5");
-                Assert.AreEqual(Color.Red.ToArgb(), copy.Style.Fill.BackgroundColor.Color.Value.ToArgb());
-                Assert.IsTrue(copy.StopIfTrue);
-                CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, new[] { first.Priority, source.Priority, copy.Priority, last.Priority });
-
-                copy.Style.Fill.BackgroundColor.Color = Color.Blue;
-                Assert.AreEqual(Color.Red.ToArgb(), source.Style.Fill.BackgroundColor.Color.Value.ToArgb());
-
-                var next = ws.ConditionalFormatting.AddGreaterThan(new ExcelAddress("Z3"));
-                Assert.AreEqual(5, next.Priority);
-
-                next.Formula = "3";
-                using (var p2 = SaveAndLoad(p))
-                {
-                    var rules = p2.Workbook.Worksheets[0].ConditionalFormatting;
-                    Assert.AreEqual(5, rules.Count);
-                    Assert.AreEqual(Color.Blue.ToArgb(), rules.Single(x => x.Address.Address == "B5").Style.Fill.BackgroundColor.Color.Value.ToArgb());
-                }
-            }
-        }
 
         [TestMethod]
         public void BothFormulasOfBetweenAreMoved()
@@ -266,7 +229,7 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
         }
 
         [TestMethod]
-        public void TextRuleReferringToTheRowAboveIsSeparated()
+        public void TextRuleReferringToTheRowAboveIsExtended()
         {
             using (var p = NewPackage(out var ws))
             {
@@ -274,14 +237,14 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
 
                 ws.InsertRow(10, 1, 10, eRowCopySettings.ConditionalFormatting);
 
-                Assert.AreEqual("C11: LEFT(C11,LEN(C9))=C9 | C10: LEFT(C10,LEN(C9))=C9", Rules(ws));
+                Assert.AreEqual("C10:C11: LEFT(C10,LEN(C8))=C8", Rules(ws));
             }
         }
 
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
-        public void NotContainsTextRuleReferringToTheRowAboveIsSeparated(bool isLoaded)
+        public void NotContainsTextRuleReferringToTheRowAboveIsExtended(bool isLoaded)
         {
             using (var p = NewPackage(out var newWs))
             {
@@ -290,33 +253,15 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
                 {
                     var ws = isLoaded ? p2.Workbook.Worksheets[0] : newWs;
 
-                    ws.InsertRow(10, 1, 10, eRowCopySettings.ConditionalFormatting);    // Threw an exception when the rule was copied
+                    ws.InsertRow(10, 1, 10, eRowCopySettings.ConditionalFormatting);
 
-                    Assert.AreEqual("C11: ISERROR(SEARCH(C9,C11)) | C10: ISERROR(SEARCH(C9,C10))", Rules(ws));
+                    Assert.AreEqual("C10:C11: ISERROR(SEARCH(C8,C10))", Rules(ws));
                 }
             }
         }
 
-        /// <summary>
-        /// B20,D10 has no area that starts in its top-left cell, so the copy to D3 gets a rule of its own.
-        /// </summary>
         [TestMethod]
-        public void SeparatedDateRuleCanBeEvaluated()
-        {
-            using (var p = NewPackage(out var ws))
-            {
-                ws.ConditionalFormatting.AddToday(new ExcelAddress("B20,D10"));
-
-                ws.InsertRow(3, 1, 10, eRowCopySettings.ConditionalFormatting);
-
-                var copy = (ExcelConditionalFormattingRule)ws.ConditionalFormatting.Single(x => x.Address.Address == "D3");
-                ws.Cells["D3"].Value = DateTime.Today;
-                copy.ShouldApplyToCell(new ExcelAddress("D3"));    // Threw an exception, as the base formula was not copied
-            }
-        }
-
-        [TestMethod]
-        public void RulesComparingAllTheirCellsAreNeverSeparated()
+        public void RulesComparingAllTheirCellsAreExtended()
         {
             using (var p = NewPackage(out var ws))
             {
@@ -341,7 +286,7 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
         #region Data validation
 
         [TestMethod]
-        public void SeparateValidationsOfAllTypesKeepTheirSettings()
+        public void ValidationsOfAllTypesMoveTheirFormulas()
         {
             using (var p = NewPackage(out var ws))
             {
@@ -349,30 +294,16 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
                 var d = ws.DataValidations.AddDecimalValidation("B5"); d.Formula.Value = 1.5; d.Formula2.ExcelFormula = "B4"; d.Operator = ExcelDataValidationOperator.between;
                 var dt = ws.DataValidations.AddDateTimeValidation("C5"); dt.Formula.Value = new DateTime(2026, 1, 1); dt.Formula2.ExcelFormula = "C4"; dt.Operator = ExcelDataValidationOperator.between;
                 var t = ws.DataValidations.AddTimeValidation("D5"); t.Formula.ExcelFormula = "D4"; t.Formula2.ExcelFormula = "D3"; t.Operator = ExcelDataValidationOperator.between;
-                var l = ws.DataValidations.AddListValidation("E5"); l.Formula.ExcelFormula = "E3:E4"; l.HideDropDown = true;
+                var l = ws.DataValidations.AddListValidation("E5"); l.Formula.ExcelFormula = "E3:E4";
                 var len = ws.DataValidations.AddTextLengthValidation("F5"); len.Formula.ExcelFormula = "F4"; len.Operator = ExcelDataValidationOperator.lessThan;
-                i.Error = "Wrong"; i.ShowErrorMessage = true; i.ErrorStyle = ExcelDataValidationWarningStyle.warning; i.AllowBlank = true;
 
                 ws.InsertRow(5, 1, 5, eRowCopySettings.DataValidations);
 
-                Assert.AreEqual(12, ws.DataValidations.Count);
+                Assert.AreEqual(6, ws.DataValidations.Count);
                 AssertLookups(ws);
-                Assert.AreEqual("A6: A4; A6+9 | B6: ; B4 | C6: ; C4 | D6: D4; D3 | E6: E3:E4 | F6: F4 | A5: A4; A5+9 | B5: ; B4 | C5: ; C4 | D5: D4; D3 | E5: E3:E4 | F5: F4", Validations(ws));
-
-                Assert.AreEqual(true, ws.DataValidations.OfType<IExcelDataValidationList>().Single(x => x.Address.Address == "E5").HideDropDown);
-
-                using (var p2 = SaveAndLoad(p))
-                {
-                    var dvs = p2.Workbook.Worksheets[0].DataValidations;
-                    Assert.AreEqual(12, dvs.Count);
-                    ExcelDataValidation At(string a) => (ExcelDataValidation)dvs.Single(x => x.Address.Address == a);
-                    var i2 = (IExcelDataValidationInt)At("A5");
-                    Assert.AreEqual("Wrong", i2.Error);
-                    Assert.AreEqual(ExcelDataValidationWarningStyle.warning, i2.ErrorStyle);
-                    Assert.AreEqual(1.5, ((IExcelDataValidationDecimal)At("B5")).Formula.Value);
-                    Assert.AreEqual(new DateTime(2026, 1, 1), ((IExcelDataValidationDateTime)At("C5")).Formula.Value);
-                    Assert.AreEqual(eDataValidationType.TextLength, At("F5").ValidationType.Type);
-                }
+                Assert.AreEqual("A5:A6: A3; A5+9 | B5:B6: ; B3 | C5:C6: ; C3 | D5:D6: D3; D2 | E5:E6: E2:E3 | F5:F6: F3", Validations(ws));
+                Assert.AreEqual(1.5, d.Formula.Value);
+                Assert.AreEqual(new DateTime(2026, 1, 1), dt.Formula.Value);
             }
         }
 
@@ -386,7 +317,7 @@ namespace EPPlusTest.DataValidation.InsertRowOptions
 
                 ws.InsertRow(3, 1, 10, eRowCopySettings.DataValidations);
 
-                Assert.AreEqual("A1:A7: A1>0 | A11:C11: A11>$D11 | B3:C3: B3>$D3", Validations(ws));
+                Assert.AreEqual("A1:A7: A1>0 | B3:C3,A11:C11: A3>$D3", Validations(ws));
                 AssertLookups(ws);
             }
         }
