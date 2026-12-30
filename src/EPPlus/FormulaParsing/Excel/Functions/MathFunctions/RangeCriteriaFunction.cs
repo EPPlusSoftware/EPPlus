@@ -121,8 +121,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 if (IsNumericNotBool(expression))
                 {
                     var dblE = ConvertUtil.GetValueDouble(expression);
-                    var compResult = candidate.Value.CompareTo(dblE);
-                    return compResult == 0;
+                    return ExpressionEvaluator.CompareNumbers(candidate.Value, dblE) == 0;
                 }
             }
 

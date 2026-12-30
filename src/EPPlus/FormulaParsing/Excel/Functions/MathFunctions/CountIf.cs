@@ -52,7 +52,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         {
             return ConvertUtil.IsNumericOrDate(value, true, true)
                 && value is bool == criteria is bool
-                && ConvertUtil.GetValueDouble(value, false, false, true) == ConvertUtil.GetValueDouble(criteria, false, false, true);
+                && ExpressionEvaluator.CompareNumbers(ConvertUtil.GetValueDouble(value, false, false, true), ConvertUtil.GetValueDouble(criteria, false, false, true)) == 0;
         }
 
         public override int ArgumentMinLength => 2;

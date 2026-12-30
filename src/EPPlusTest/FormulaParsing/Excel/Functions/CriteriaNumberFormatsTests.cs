@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OfficeOpenXml;
 
@@ -95,6 +96,54 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions
         public void ShouldReadNumberFormats(string criteria, double expected)
         {
             AssertFormula("COUNTIF(A1:A7,\"" + criteria + "\")", expected);
+        }
+
+        [DataTestMethod]
+        [DataRow("1.1%", 0.011, 1)]
+        [DataRow("<>1.1%", 0.011, 0)]
+        [DataRow(">=1.1%", 0.011, 1)]
+        [DataRow(">1.1%", 0.011, 0)]
+        [DataRow("<1.1%", 0.011, 0)]
+        [DataRow("12.3%", 0.123, 1)]
+        [DataRow("-12.3%", -0.123, 1)]
+        [DataRow("(99.9%)", -0.999, 1)]
+        [DataRow("11E-1%", 0.011, 1)]
+        public void PercentageWithDecimalsShouldEqualNumber(string criteria, double value, double expected)
+        {
+            var culture = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                _sheet.Cells["G1"].Value = value;
+                AssertFormula("COUNTIF(G1,\"" + criteria + "\")", expected);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = culture;
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow("COUNTIF(G1:G3,1.1%)", 3)]
+        [DataRow("COUNTIF(G1:G3,1.1/100)", 3)]
+        [DataRow("COUNTIF(G1:G3,G2)", 3)]
+        [DataRow("COUNTIF(G1:G3,\"<>\"&G2)", 0)]
+        [DataRow("COUNTIF(G1:G3,\">\"&G1)", 0)]
+        [DataRow("COUNTIF(G1:G3,\">=\"&G2)", 3)]
+        [DataRow("COUNTIFS(G1:G3,G2)", 3)]
+        [DataRow("SUMIF(G4,0.3,B1)", 10)]
+        [DataRow("SUMIFS(B1:B3,G1:G3,G1)", 60)]
+        [DataRow("COUNTIF(G4,0.3)", 1)]
+        [DataRow("COUNTIF(G5,1)", 0)]
+        [DataRow("COUNTIF(G5,\">1\")", 1)]
+        public void NumbersShouldBeComparedWith15Digits(string formula, double expected)
+        {
+            _sheet.Cells["G1"].Value = 0.011;
+            _sheet.Cells["G2"].Formula = "1.1%";
+            _sheet.Cells["G3"].Formula = "1.1/100";
+            _sheet.Cells["G4"].Formula = "0.1+0.2";
+            _sheet.Cells["G5"].Value = 1.00000000000001;
+            AssertFormula(formula, expected);
         }
 
         [DataTestMethod]

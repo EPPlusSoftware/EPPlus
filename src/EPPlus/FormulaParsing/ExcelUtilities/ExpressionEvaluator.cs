@@ -335,10 +335,30 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
             var isEquals = operatorLength == 0 || expression[0] == '=';
             var isNotEqualTo = operatorLength == 2 && expression[1] == '>';
             if (!TryConvertToDouble(left, isEquals, out double value)) return isNotEqualTo;
-            if (isEquals) return value == criteria;
-            if (isNotEqualTo) return value != criteria;
-            if (value == criteria) return operatorLength == 2;
-            return expression[0] == (value > criteria ? '>' : '<');
+            var result = CompareNumbers(value, criteria);
+            if (isEquals) return result == 0;
+            if (isNotEqualTo) return result != 0;
+            if (result == 0) return operatorLength == 2;
+            return expression[0] == (result > 0 ? '>' : '<');
+        }
+
+        /// <summary>
+        /// Compares two numbers with 15 significant digits, as Excel does.
+        /// </summary>
+        internal static int CompareNumbers(double x, double y)
+        {
+            if (x == y) return 0;
+            if (Math.Abs(x - y) <= Math.Abs(y) * 2E-14)
+            {
+                x = RoundTo15Digits(x);
+                y = RoundTo15Digits(y);
+            }
+            return x.CompareTo(y);
+        }
+
+        private static double RoundTo15Digits(double value)
+        {
+            return double.Parse(value.ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
         }
 
         private static int GetComparisonOperatorLength(string expression)
