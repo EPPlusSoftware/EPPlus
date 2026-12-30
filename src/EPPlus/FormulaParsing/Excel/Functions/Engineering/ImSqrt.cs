@@ -31,35 +31,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var r = Math.Sqrt(real*real+imag*imag);
-            var angle = Math.Atan(imag/real);
-            var realPart = (Math.Sqrt(r) * Math.Cos(angle/2));
-
-            var imagPart = (Math.Sqrt(r) * Math.Sin(angle / 2));
-
-            var sign = (imagPart < 0) ? "-" : "+";
-            realPart = RoundingHelper.RoundToSignificantFig(realPart, 15);
-            imagPart = RoundingHelper.RoundToSignificantFig(imagPart, 15);
-            var result = string.Format("{0}{1}{2}{3}", realPart, sign, Math.Abs(imagPart), imaginarySuffix);
-            if (imagPart==1)
-            {
-                result = string.Format("{0}{1}{2}", realPart, sign, imaginarySuffix);
-                return CreateResult(result, DataType.String);
-            }
-            else if (imagPart == 0)
-            {
-                result = string.Format("{0}", realPart);
-                return CreateResult(result, DataType.String);
-            }
-            else 
-            {
-                return CreateResult(result, DataType.String);
-            }
-         }
+            var r = Math.Sqrt(Math.Sqrt(real * real + imag * imag));
+            var angle = Math.Atan2(imag, real) / 2;
+            return CreateComplexResult(r * Math.Cos(angle), r * Math.Sin(angle), imaginarySuffix);
+        }
     }
 }

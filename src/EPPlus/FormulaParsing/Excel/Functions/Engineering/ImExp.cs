@@ -30,19 +30,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
        
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var realPart = (Math.Cos(imag)*Math.Exp(real));
-            realPart = RoundingHelper.RoundToSignificantFig(realPart, 15);
-            var imagPart = (Math.Sin(imag)*Math.Exp(real));
-            imagPart = RoundingHelper.RoundToSignificantFig(imagPart, 15);
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = string.Format("{0:F12}{1}{2:F12}{3}",realPart, sign, Math.Abs(imagPart), imaginarySuffix);
-            return CreateResult(result, DataType.String);
+            var realPart = Math.Cos(imag) * Math.Exp(real);
+            var imagPart = Math.Sin(imag) * Math.Exp(real);
+            return CreateComplexResult(realPart, imagPart, imaginarySuffix);
         }
     }
 }
-  

@@ -35,26 +35,24 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
        public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var comp = ArgToString(arguments, 0);
-            var power = ArgToDecimal(arguments, 1, out ExcelErrorValue e1);
-            if (e1 != null) return CreateResult(e1.Type);
-            if (double.IsNaN(power))
-            {     
+            if (arguments[1].Value is bool)
+            {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
-            GetComplexNumbers(comp, out double real, out double imag, out string imaginarySuffix);
-
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var power = ArgToDecimal(arguments, 1, out ExcelErrorValue e1);
+            if (e1 != null) return CreateResult(e1.Type);
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
+            {
+                return CompileResult.GetErrorResult(error.Value);
+            }
+            if (real == 0d && imag == 0d && power <= 0d)
             {
                 return CompileResult.GetErrorResult(eErrorType.Num);
             }
-            var r = Math.Sqrt(Math.Pow(real, 2) + Math.Pow(imag, 2));
-            var angle = Math.Atan(imag / real);
-            var realPart = Math.Pow(r, power) * Math.Cos(power * angle);
-            var imagPart = Math.Pow(r, power) * Math.Sin(power * angle);
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
-            return CreateResult(result, DataType.String);
+            var r = Math.Pow(Math.Sqrt(real * real + imag * imag), power);
+            var angle = Math.Atan2(imag, real) * power;
+            return CreateComplexResult(r * Math.Cos(angle), r * Math.Sin(angle), imaginarySuffix);
         }
     }
 }

@@ -16,65 +16,25 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
     {
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var args = new List <string> ();
-            foreach(var arg in arguments)
+            var realPart = 1d;
+            var imagPart = 0d;
+            var imaginarySuffix = string.Empty;
+            foreach (var value in GetValues(arguments, true))
             {
-                if (arguments[0].IsExcelRange)
+                var error = GetComplexNumbers(value, out double real, out double imag, out string suffix);
+                if (error.HasValue)
                 {
-                    var range = arguments[0].ValueAsRangeInfo;
-                    foreach (var cell in range)
-                    {
-                        var cellValue = cell.Value;
-                        if (cellValue == null)
-                        {
-                            args.Add("0");
-                        }
-                        else
-                        {
-                            args.Add(cellValue.ToString());
-                        }
-                    }
+                    return CompileResult.GetErrorResult(error.Value);
                 }
-                else
-                {                    
-                    if(arg.DataType!=DataType.Empty)
-                    {
-                        args.Add(arg.Value.ToString());
-                    }
+                if (!TryCombineSuffixes(ref imaginarySuffix, suffix))
+                {
+                    return CompileResult.GetErrorResult(eErrorType.Value);
                 }
+                var previousReal = realPart;
+                realPart = previousReal * real - imagPart * imag;
+                imagPart = previousReal * imag + imagPart * real;
             }
-            var imSuffix = string.Empty;
-            ComplexNumber complexResult = default;
-            foreach (var argument in args) 
-            {
-                GetComplexNumbers(argument, out double real, out double imag, out string imaginarySuffix);
-                if (double.IsNaN(real) || double.IsNaN(imag))
-                {
-                    return CompileResult.GetErrorResult(eErrorType.Num);
-                }
-                if (!string.IsNullOrEmpty(imaginarySuffix))
-                {
-                    if (!string.IsNullOrEmpty(imSuffix) && imSuffix != imaginarySuffix)
-                    {
-                        return CompileResult.GetErrorResult(eErrorType.Value);
-                    }
-                    imSuffix = imaginarySuffix;
-                }
-
-                var complexNumber = new ComplexNumber(real, imag, imSuffix);
-                if(complexResult == default)
-                {
-                    complexResult = complexNumber;
-                }
-                else
-                {
-                    complexResult = complexResult.GetProduct(complexNumber);
-                }
-            }
-            var sign = (complexResult.Imaginary < 0) ? "-" : "+";
-            var result = CreateImaginaryString(complexResult.Real, complexResult.Imaginary, sign, imSuffix);
-
-            return CreateResult(result, DataType.String);
+            return CreateComplexResult(realPart, imagPart, imaginarySuffix);
         }
     }
 }

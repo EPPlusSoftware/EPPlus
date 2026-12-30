@@ -28,6 +28,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
+            if (arguments[0].Value is bool || arguments[1].Value is bool)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
             var real = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CreateResult(e1.Type);
             var img = ArgToDecimal(arguments, 1, out ExcelErrorValue e2);
@@ -36,15 +40,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
             if(arguments.Count > 2)
             {
                 suffix = ArgToString(arguments, 2);
+                if (string.IsNullOrEmpty(suffix)) suffix = "i";
                 if (suffix != "i" && suffix != "j") return CompileResult.GetErrorResult(eErrorType.Value);
             }
-            var result = real.ToString();
-            if(img > 0)
-            {
-                result += "+";
-            }
-            result += img.ToString() + suffix;
-            return CreateResult(result, DataType.String);
+            return CreateResult(ImFunctionBase.GetComplexText(real, img, suffix), DataType.String);
         }
     }
 }

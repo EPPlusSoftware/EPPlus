@@ -31,21 +31,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         public override string NamespacePrefix => "_xlfn.";
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
-            if (double.IsNaN(real) || double.IsNaN(imag))
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Num);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var realNumerator = 2*Math.Cos(real)*Math.Cosh(imag);
-            var realDenominator = Math.Cos(2 * real) + Math.Cosh(2 * imag);
-            var realPart = realNumerator / realDenominator;
-
-            var imagNumerator = 2 * Math.Sin(real) * Math.Sinh(imag);
-            var imagDenominator = Math.Cos(2 * real) + Math.Cosh(2 * imag);
-            var imagPart = imagNumerator / imagDenominator;
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imaginarySuffix);
-            return CreateResult(result, DataType.String);
+            var divisor = Math.Cos(2 * real) + Math.Cosh(2 * imag);
+            if (double.IsInfinity(divisor))
+            {
+                return CreateReciprocalResult(Math.Cos(real) * Math.Cosh(imag), -Math.Sin(real) * Math.Sinh(imag), imaginarySuffix);
+            }
+            var realPart = 2 * Math.Cos(real) * Math.Cosh(imag) / divisor;
+            var imagPart = 2 * Math.Sin(real) * Math.Sinh(imag) / divisor;
+            return CreateComplexResult(realPart, imagPart, imaginarySuffix);
         }
     }
 }

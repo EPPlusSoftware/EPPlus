@@ -15,6 +15,7 @@ using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -28,140 +29,230 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
     {
         public override int ArgumentMinLength => 1;
 
-        protected void GetComplexNumbers(object arg, out double real, out double imag, out string imaginarySuffix)
+        /// <summary>
+        /// Reads the real and the imaginary part of an argument.
+        /// </summary>
+        /// <returns>The error to return if <paramref name="arg"/> isn't a complex number, otherwise null</returns>
+        protected static eErrorType? GetComplexNumbers(object arg, out double real, out double imag, out string imaginarySuffix)
         {
-            if (arg is string formula)
+            real = 0d;
+            imag = 0d;
+            imaginarySuffix = string.Empty;
+            if (arg is bool)
             {
-                formula = formula.Trim();
-                var positions = formula.IndexOfAny(new char[] { '+', '-' },1);
-                if (positions >= 0)
-                {
-                    GetNumbersFromPosition(out real, out imag, out imaginarySuffix, formula, positions);
-                }
-                else
-                {
-                    if (formula.EndsWith("i") || formula.EndsWith("j"))
-                    {
-                        real = 0;
-                        GetImagString(formula, out imag, out imaginarySuffix);
-                    }
-                    else if(ConvertUtil.TryParseNumericString(formula, out real) == true)
-                    {
-                        imag = 0;
-                        imaginarySuffix = string.Empty;
-                    }
-                    else
-                    {
-                        real = double.NaN;
-                        imag = double.NaN;
-                        imaginarySuffix = string.Empty;
-                    }
-                }
+                return eErrorType.Value;
             }
-            else
+            if (arg is ExcelErrorValue error)
+            {
+                return error.Type;
+            }
+            if (!(arg is string text))
             {
                 real = ConvertUtil.GetValueDouble(arg);
-                imag = 0;
-                imaginarySuffix = string.Empty;
+                return null;
             }
-        }
 
-        private static void GetNumbersFromPosition(out double real, out double imag, out string imaginarySuffix, string formula, int position)
-        {
-            var realString = formula.Substring(0, position);
-            var imagString = formula.Substring(position);
-            if (ConvertUtil.TryParseNumericString(realString, out real) == false)
+            text = RemoveSpaces(text);
+            if (string.IsNullOrEmpty(text))
             {
-                real = double.NaN;
+                return eErrorType.Num;
             }
-
-            imagString = GetImagString(imagString, out imag, out imaginarySuffix);
-        }
-
-        private static string GetImagString(string imagString, out double imag, out string imaginarySuffix)
-        {
-            if (imagString.EndsWith("i") ||
-                imagString.EndsWith("j"))
+            var lastChar = text[text.Length - 1];
+            if (lastChar != 'i' && lastChar != 'j')
             {
-                if (imagString.Length > 1 && (imagString[1] == '+' || imagString[1] == '-'))
-                {
-                    var sign = imagString[0] == imagString[1] ? "+" : "-";
-                    imagString = sign + imagString.Substring(2);
-                }
-                if (ConvertUtil.TryParseNumericString(imagString.Substring(0, imagString.Length - 1), out imag) == false)
-                {
-
-                    if (imagString.Length > 1 && (imagString.Substring(1).Equals("i") || imagString.Substring(1).Equals("j")))
-                    {
-                        if (imagString.Substring(0, 1).Equals("-"))
-                        {
-                            imag = -1;
-                        }
-                        else
-                        {
-                            imag = 1;
-                        }
-                    }
-                    else if (imagString.Equals("i")||imagString.Equals("j")) {
-
-                        imag = 1;
-                    }
-                    else
-                    {
-                        imag = double.NaN;
-                    }
-                }
-                imaginarySuffix = imagString.Substring(imagString.Length - 1);
+                return ConvertUtil.TryParseNumericString(text, out real) ? null : (eErrorType?)eErrorType.Num;
             }
-            else
+
+            imaginarySuffix = lastChar.ToString();
+            var imagStart = GetImaginaryStart(text);
+            if (imagStart > 0 && !ConvertUtil.TryParseNumericString(text.Substring(0, imagStart), out real))
             {
-                imag = double.NaN;
-                imaginarySuffix = string.Empty;
+                return eErrorType.Num;
             }
-
-            return imagString;
+            return TryGetImaginaryPart(text.Substring(imagStart, text.Length - imagStart - 1), out imag) ? null : (eErrorType?)eErrorType.Num;
         }
 
         /// <summary>
-        /// Creates a string that represents an imaginary number.
+        /// Returns null if a space separates two digits, as in "1 2i".
         /// </summary>
-        /// <param name="realPart">The real part of the number</param>
-        /// <param name="imagPart">The imaginary part of the number</param>
-        /// <param name="sign">The sign used in the number</param>
-        /// <param name="imSuffix">Suffix (i or j)</param>
-        /// <returns>A string that represents an imaginary number.</returns>
-        protected object CreateImaginaryString(double realPart, double imagPart, string sign, string imSuffix)
+        private static string RemoveSpaces(string text)
         {
-            if (double.IsInfinity(realPart)|| double.IsNegativeInfinity(realPart)|| double.IsInfinity(imagPart) || double.IsNegativeInfinity(imagPart))
+            text = text.Trim();
+            if (text.IndexOf(' ') < 0) return text;
+            var sb = new StringBuilder(text.Length);
+            for (var i = 0; i < text.Length; i++)
             {
-                return ErrorValues.NumError;
+                if (text[i] != ' ')
+                {
+                    if (i > 0 && text[i - 1] == ' ' && char.IsDigit(text[i]) && char.IsDigit(sb[sb.Length - 1]))
+                    {
+                        return null;
+                    }
+                    sb.Append(text[i]);
+                }
             }
-            var result = string.Format("{0:G15}{1}{2:G15}{3}", realPart, sign, Math.Abs(imagPart), imSuffix);
-            if (imagPart == 1 || imagPart == -1)
-            {
-                result = string.Format("{0:G15}{1}{2}", realPart, sign, imSuffix);
-            }
-            else if (imagPart == 0)
-            {
-                result = string.Format("{0:G15}", realPart);
-            }
-            else if (realPart == 0)
-            {
-                result = string.Format("{0:G15}{1}", imagPart, imSuffix);
-            }
-            else if (double.IsNaN(imagPart)&& double.IsNaN(realPart)) 
-            {
-                result = "0";
-            }
-            return result;
+            return sb.ToString();
         }
 
-        protected List<string> GetUniquePrefixes(params string[] prefixes)
+        private static int GetImaginaryStart(string text)
         {
-            return prefixes
-                .Where(x => !string.IsNullOrEmpty(x))
-                .Distinct()
-                .ToList();
+            for (var i = text.Length - 2; i > 0; i--)
+            {
+                if (IsSign(text[i]) && text[i - 1] != 'E' && text[i - 1] != 'e')
+                {
+                    return IsSign(text[i - 1]) ? i - 1 : i;
+                }
+            }
+            return 0;
+        }
+
+        private static bool IsSign(char c)
+        {
+            return c == '+' || c == '-';
+        }
+
+        private static bool TryGetImaginaryPart(string text, out double imag)
+        {
+            var sign = 1d;
+            if (text.Length > 1 && IsSign(text[0]) && IsSign(text[1]))
+            {
+                sign = text[0] == '-' ? -1d : 1d;
+                text = text.Substring(1);
+            }
+            if (text.Length == 0 || text == "+" || text == "-")
+            {
+                imag = text == "-" ? -sign : sign;
+                return true;
+            }
+            if (!ConvertUtil.TryParseNumericString(text, out imag)) return false;
+            imag *= sign;
+            return true;
+        }
+
+        /// <summary>
+        /// Creates the result of a function that returns a complex number.
+        /// </summary>
+        /// <returns>The complex number as text, or #NUM! if any of the parts isn't a finite number</returns>
+        protected CompileResult CreateComplexResult(double real, double imag, string imaginarySuffix)
+        {
+            if (double.IsNaN(real) || double.IsInfinity(real) || double.IsNaN(imag) || double.IsInfinity(imag))
+            {
+                return CompileResult.GetErrorResult(eErrorType.Num);
+            }
+            return CreateResult(GetComplexText(real, imag, imaginarySuffix), DataType.String);
+        }
+
+        /// <summary>
+        /// Creates the result 1 / (real + imag i).
+        /// </summary>
+        protected CompileResult CreateReciprocalResult(double real, double imag, string imaginarySuffix)
+        {
+            if (double.IsInfinity(real) || double.IsInfinity(imag))
+            {
+                return CreateComplexResult(0d, 0d, imaginarySuffix);
+            }
+            // Divides by the larger part first, as the sum of the squares can be too large for a double.
+            if (Math.Abs(real) >= Math.Abs(imag))
+            {
+                var ratio = imag / real;
+                var divisor = real + imag * ratio;
+                return CreateComplexResult(1d / divisor, -ratio / divisor, imaginarySuffix);
+            }
+            else
+            {
+                var ratio = real / imag;
+                var divisor = real * ratio + imag;
+                return CreateComplexResult(ratio / divisor, -1d / divisor, imaginarySuffix);
+            }
+        }
+
+        internal static string GetComplexText(double real, double imag, string imaginarySuffix)
+        {
+            if (imag == 0d)
+            {
+                return GetNumberText(real);
+            }
+            var imagText = GetNumberText(Math.Abs(imag));
+            var result = (imagText == "1" ? string.Empty : imagText) + (string.IsNullOrEmpty(imaginarySuffix) ? "i" : imaginarySuffix);
+            if (real == 0d)
+            {
+                return imag < 0d ? "-" + result : result;
+            }
+            return GetNumberText(real) + (imag < 0d ? "-" : "+") + result;
+        }
+
+        /// <summary>
+        /// Returns the number with 15 digits. An exponent is only used if the number is longer than 21 characters without it.
+        /// </summary>
+        private static string GetNumberText(double number)
+        {
+            const int MaxLength = 21;
+            var text = Math.Abs(number).ToString("G15", CultureInfo.InvariantCulture);
+            var exponentIndex = text.IndexOf('E');
+            if (exponentIndex > 0)
+            {
+                var exponent = int.Parse(text.Substring(exponentIndex + 1), CultureInfo.InvariantCulture);
+                var digits = text.Substring(0, exponentIndex).Replace(".", string.Empty);
+                if (exponent > 0 && exponent < MaxLength)
+                {
+                    text = digits.PadRight(exponent + 1, '0');
+                }
+                else if (exponent < 0 && digits.Length - exponent + 1 <= MaxLength)
+                {
+                    text = "0." + new string('0', -exponent - 1) + digits;
+                }
+            }
+            var decimalSeparator = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+            if (decimalSeparator != ".")
+            {
+                text = text.Replace(".", decimalSeparator);
+            }
+            return number < 0d ? "-" + text : text;
+        }
+
+        /// <summary>
+        /// Returns the values of all arguments, including the cells in ranges.
+        /// </summary>
+        /// <param name="arguments">The function arguments</param>
+        /// <param name="includeBlanks">If true, blank arguments are returned as null and the blank cells in a range as a single null</param>
+        protected static IEnumerable<object> GetValues(IList<FunctionArgument> arguments, bool includeBlanks)
+        {
+            foreach (var argument in arguments)
+            {
+                if (argument.IsExcelRange)
+                {
+                    var range = argument.ValueAsRangeInfo;
+                    var cellCount = 0;
+                    foreach (var cell in range)
+                    {
+                        if (cell.Value != null)
+                        {
+                            cellCount++;
+                            yield return cell.Value;
+                        }
+                    }
+                    if (includeBlanks && cellCount < range.GetNCells())
+                    {
+                        yield return null;
+                    }
+                }
+                else if (argument.Value != null || includeBlanks)
+                {
+                    yield return argument.Value;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns false if one number uses i and the other j.
+        /// </summary>
+        protected static bool TryCombineSuffixes(ref string imaginarySuffix, string otherSuffix)
+        {
+            if (string.IsNullOrEmpty(imaginarySuffix))
+            {
+                imaginarySuffix = otherSuffix;
+            }
+            return string.IsNullOrEmpty(otherSuffix) || imaginarySuffix == otherSuffix;
         }
     }
 }

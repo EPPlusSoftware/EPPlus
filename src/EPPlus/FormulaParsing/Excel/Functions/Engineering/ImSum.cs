@@ -31,54 +31,22 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
         {
             var realPart = 0d;
             var imagPart = 0d;
-            var imSuffix = string.Empty;
-            var args = new List<string>();
-
-            foreach(var arg in arguments)
+            var imaginarySuffix = string.Empty;
+            foreach (var value in GetValues(arguments, false))
             {
-                if (arg.IsExcelRange)
+                var error = GetComplexNumbers(value, out double real, out double imag, out string suffix);
+                if (error.HasValue)
                 {
-                    foreach(var cell in arg.ValueAsRangeInfo)
-                    {
-                        if (cell.Value != null)
-                        {
-                            args.Add(cell.Value.ToString());
-                        }
-                    }
+                    return CompileResult.GetErrorResult(error.Value);
                 }
-                else if (arg.Value != null)
+                if (!TryCombineSuffixes(ref imaginarySuffix, suffix))
                 {
-                    args.Add(arg.Value.ToString());
-                }
-            }
-
-
-            foreach (var argument in args )
-            {
-                GetComplexNumbers(argument, out double real, out double imag, out string imaginarySuffix);
-                if (double.IsNaN(real) || double.IsNaN(imag))
-                {
-                    return CompileResult.GetErrorResult(eErrorType.Num);
-                }
-                if (!string.IsNullOrEmpty(imaginarySuffix))
-                {
-                    if (!string.IsNullOrEmpty(imSuffix) && imSuffix != imaginarySuffix)
-                    {
-                        return CompileResult.GetErrorResult(eErrorType.Value);
-                    }
-                    imSuffix = imaginarySuffix;
+                    return CompileResult.GetErrorResult(eErrorType.Value);
                 }
                 realPart += real;
                 imagPart += imag;
             }
-
-            if (imagPart == 0)
-            {
-                return CreateResult(realPart.ToString(), DataType.String);
-            }
-            var sign = (imagPart < 0) ? "-" : "+";
-            var result = CreateImaginaryString(realPart, imagPart, sign, imSuffix);
-            return CreateResult(result, DataType.String);
+            return CreateComplexResult(realPart, imagPart, imaginarySuffix);
         }
     }
 }

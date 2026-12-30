@@ -27,7 +27,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering
                 sheet.Cells["A1"].Formula = "IMAGINARY(\"3+4i\")";
                 sheet.Calculate();
                 var result = sheet.Cells["A1"].Value;
-                Assert.AreEqual("4", result);
+                Assert.AreEqual(4d, result);
 
             }
             Thread.CurrentThread.CurrentCulture = ci;
@@ -46,7 +46,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering
                 sheet.Cells["A1"].Formula = "IMAGINARY(\"0-j\")";
                 sheet.Calculate();
                 var result = sheet.Cells["A1"].Value;
-                Assert.AreEqual("-1", result);
+                Assert.AreEqual(-1d, result);
 
             }
             Thread.CurrentThread.CurrentCulture = ci;
@@ -65,7 +65,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering
                 sheet.Cells["A1"].Formula = "IMAGINARY(\"4\")";
                 sheet.Calculate();
                 var result = sheet.Cells["A1"].Value;
-                Assert.AreEqual("0", result);
+                Assert.AreEqual(0d, result);
 
             }
             Thread.CurrentThread.CurrentCulture = ci;
@@ -84,7 +84,7 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Engineering
                 sheet.Cells["A1"].Formula = "IMAGINARY(\"i\")";
                 sheet.Calculate();
                 var result = sheet.Cells["A1"].Value;
-                Assert.AreEqual("1", result);
+                Assert.AreEqual(1d, result);
 
             }
             Thread.CurrentThread.CurrentCulture = ci;

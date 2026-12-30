@@ -30,28 +30,21 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var arg1 = ArgToString(arguments, 0);
-            var arg2 = ArgToString(arguments, 1);
-
-            GetComplexNumbers(arg1, out double real, out double imag, out string imaginarySuffix);
-            GetComplexNumbers(arg2, out double real2, out double imag2, out string imaginarySuffix2);
-
-            var realPart = (real - real2);
-            var imagPart = (imag - imag2);
-            var sign = (imagPart < 0) ? "-" : "+";
-           
-            var usedPrefixes = GetUniquePrefixes(imaginarySuffix, imaginarySuffix2);
-            var imSuffix = string.Empty;
-            if (usedPrefixes.Count > 1)
+            var error = GetComplexNumbers(arguments[0].Value, out double real, out double imag, out string imaginarySuffix);
+            if (error.HasValue)
             {
-                return CompileResult.GetErrorResult(eErrorType.Value);
+                return CompileResult.GetErrorResult(error.Value);
             }
-            else if(usedPrefixes.Count == 1)
+            error = GetComplexNumbers(arguments[1].Value, out double real2, out double imag2, out string imaginarySuffix2);
+            if (error.HasValue)
             {
-                imSuffix = usedPrefixes[0];
+                return CompileResult.GetErrorResult(error.Value);
             }
-            var result = CreateImaginaryString(realPart, imagPart, sign, imSuffix);
-            return CreateResult(result, DataType.String);
+            if (!TryCombineSuffixes(ref imaginarySuffix, imaginarySuffix2))
+            {
+                return CompileResult.GetErrorResult(eErrorType.Num);
+            }
+            return CreateComplexResult(real - real2, imag - imag2, imaginarySuffix);
         }
     }
 }
