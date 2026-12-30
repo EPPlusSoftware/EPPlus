@@ -347,7 +347,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
             {
                 return double.NaN;
             }
-            if (precisionAndRoundingStrategy == PrecisionAndRoundingStrategy.Excel && result != double.NaN)
+            // MROUND in Excel keeps all digits of larger numbers.
+            if (precisionAndRoundingStrategy == PrecisionAndRoundingStrategy.Excel && System.Math.Abs(result) < 1E15)
             {
                 result = RoundingHelper.RoundToSignificantFig(result, NumberOfSignificantFigures);
             }

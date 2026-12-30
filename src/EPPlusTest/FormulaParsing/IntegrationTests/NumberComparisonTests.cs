@@ -26,6 +26,9 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests
             _sheet.Cells["C2"].Value = 0.6;
             _sheet.Cells["C3"].Value = 2;
             _sheet.Cells["D1"].Formula = "2^1023*1.1";
+            _sheet.Cells["D2"].Value = 3104456336297573;
+            _sheet.Cells["D3"].Value = 2905304330648.195;
+            _sheet.Cells["D4"].Value = 2012240246625.105;
         }
 
         [TestCleanup]
@@ -84,6 +87,17 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests
         [DataRow("COUNTIF(D1,2^1023*(1.1+2^-52))", 1d)]
         [DataRow("2^-1020*1.1=2^-1020*(1.1+2^-52)", true)]
         public void LargeAndSmallNumbersShouldBeCompared(string formula, object expected)
+        {
+            AssertFormula(formula, expected);
+        }
+
+        [DataTestMethod]
+        [DataRow("MROUND(D2,0.01)", 3104456336297573d)]
+        [DataRow("MROUND(D2,1)", 3104456336297573d)]
+        [DataRow("ROUND(D2,0)", 3104456336297570d)]
+        [DataRow("ROUNDDOWN(D3,2)", 2905304330648.19)]
+        [DataRow("CEILING(D4,0.01)", 2012240246625.11)]
+        public void LargeNumbersShouldBeRounded(string formula, object expected)
         {
             AssertFormula(formula, expected);
         }
