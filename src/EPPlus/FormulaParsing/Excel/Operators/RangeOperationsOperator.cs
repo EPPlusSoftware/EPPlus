@@ -36,25 +36,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
 
         internal static InMemoryRange Negate(IRangeInfo ri)
         {
+            // Always create a new range. The source can be cached or stored in a variable.
             InMemoryRange imr;
-            if (ri.IsInMemoryRange == false)
+            var source = ri as InMemoryRange;
+            var physicalRows = RangeHelper.GetPhysicalRows(ri);
+            var logicalRows = ri.Size.NumberOfRows;
+            if (physicalRows < logicalRows)
             {
-                var physicalRows = RangeHelper.GetPhysicalRows(ri);
-                var logicalRows = ri.Size.NumberOfRows;
-                if (physicalRows < logicalRows)
-                {
-                    imr = new InMemoryRange(
-                        new RangeDefinition(physicalRows, ri.Size.NumberOfCols),
-                        logicalRows);
-                }
-                else
-                {
-                    imr = new InMemoryRange(ri.Size);
-                }
+                var physicalDef = new RangeDefinition(physicalRows, ri.Size.NumberOfCols);
+                imr = source == null ? new InMemoryRange(physicalDef, logicalRows) : new InMemoryRange(source.Address, physicalDef, logicalRows);
             }
             else
             {
-                imr = (InMemoryRange)ri;
+                imr = source == null ? new InMemoryRange(ri.Size) : new InMemoryRange(source.Address, ri.Size);
             }
 
             int rows = imr.PhysicalRows;
@@ -62,7 +56,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             {
                 for (int r = 0; r < rows; r++)
                 {
-                    var d = ConvertUtil.GetValueDouble(ri.GetOffset(r, c), false, true, true);
+                    var v = ri.GetOffset(r, c);
+                    if (v is ExcelErrorValue)
+                    {
+                        imr.SetValue(r, c, v);
+                        continue;
+                    }
+                    var d = v == null ? 0d : ConvertUtil.GetValueDouble(v, false, true, true);
 
                     if (double.IsNaN(d))
                     {
@@ -79,7 +79,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             {
                 // Compute the negation of an empty cell: -(0) = 0
                 // Use the upstream default if one exists, otherwise null (= 0)
-                var srcDefault = imr.VirtualDefaultValue;
+                var srcDefault = source?.VirtualDefaultValue;
                 if (srcDefault == null)
                 {
                     srcDefault = 0d;
