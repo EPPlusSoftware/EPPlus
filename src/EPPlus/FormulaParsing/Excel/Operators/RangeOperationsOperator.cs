@@ -55,47 +55,26 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                 imr = source == null ? new InMemoryRange(ri.Size) : new InMemoryRange(source.Address, ri.Size);
             }
 
-            int rows = imr.PhysicalRows;
             for (int c = 0; c < ri.Size.NumberOfCols; c++)
             {
-                for (int r = 0; r < rows; r++)
+                for (int r = 0; r < imr.CalculatedRows; r++)
                 {
                     var v = ri.GetOffset(r, c);
                     if (v is ExcelErrorValue)
                     {
-                        imr.SetValue(r, c, v);
+                        imr.SetCalculatedValue(r, c, v);
                         continue;
                     }
                     var d = v == null ? 0d : ConvertUtil.GetValueDouble(v, false, true, true);
 
                     if (double.IsNaN(d))
                     {
-                        imr.SetValue(r, c, ErrorValues.ValueError);
+                        imr.SetCalculatedValue(r, c, ErrorValues.ValueError);
                     }
                     else
                     {
-                        imr.SetValue(r, c, 0d - d);
+                        imr.SetCalculatedValue(r, c, 0d - d);
                     }
-                }
-            }
-
-            if (imr.HasVirtualRows)
-            {
-                // Compute the negation of an empty cell: -(0) = 0
-                // Use the upstream default if one exists, otherwise null (= 0)
-                var srcDefault = source?.VirtualDefaultValue;
-                if (srcDefault == null)
-                {
-                    srcDefault = 0d;
-                }
-                var d = ConvertUtil.GetValueDouble(srcDefault, false, false);
-                if (double.IsNaN(d))
-                {
-                    imr.VirtualDefaultValue = ErrorValues.ValueError;
-                }
-                else
-                {
-                    imr.VirtualDefaultValue = d == 0d ? 0d : -d;
                 }
             }
 
@@ -107,9 +86,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             var width = Math.Max(l.Size.NumberOfCols, r.Size.NumberOfCols);
 
             int logicalHeight = Math.Max(l.Size.NumberOfRows, r.Size.NumberOfRows);
-            int physicalHeight = Math.Max(
-                RangeHelper.GetPhysicalRows(l),
-                RangeHelper.GetPhysicalRows(r));
+            int physicalHeight = RangeHelper.GetPhysicalRows(new[] { l, r }, logicalHeight);
 
             if (physicalHeight >= logicalHeight)
             {
@@ -141,11 +118,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
         {
             if (!error)
             {
-                resultRange.SetValue(row, col, value);
+                resultRange.SetCalculatedValue(row, col, value);
             }
             else
             {
-                resultRange.SetValue(row, col, ExcelErrorValue.Create(eErrorType.Value));
+                resultRange.SetCalculatedValue(row, col, ExcelErrorValue.Create(eErrorType.Value));
             }
         }
 
@@ -249,31 +226,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             }
         }
 
-        private static void SetVirtualDefault(
-            InMemoryRange resultRange,
-            CompileResult nullLeft,
-            CompileResult nullRight,
-            Operators op,
-            ParsingContext context)
-        {
-            if (!resultRange.HasVirtualRows) return;
-
-            var res = ApplyOperator(nullLeft, nullRight, op, out bool error, context);
-            if (error)
-            {
-                resultRange.VirtualDefaultValue = ExcelErrorValue.Create(eErrorType.Value);
-            }
-            else
-            {
-                var resultValue = res.ResultValue;
-                if (!(resultValue is bool) && ConvertUtil.IsNumeric(resultValue) && res.ResultNumeric == 0d)
-                {
-                    resultValue = 0d;
-                }
-                resultRange.VirtualDefaultValue = resultValue;
-            }
-        }
-
         public static InMemoryRange ApplySingleValueRight(
             CompileResult left, CompileResult right, Operators op, ParsingContext context)
         {
@@ -287,7 +239,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                 lr = context.ExcelDataProvider.GetRange(left.Address);
             }
             var resultRange = CreateRange(lr, InMemoryRange.Empty, lr.Address);
-            for (var row = 0; row < resultRange.PhysicalRows; row++)
+            for (var row = 0; row < resultRange.CalculatedRows; row++)
             {
                 for (var col = 0; col < resultRange.Size.NumberOfCols; col++)
                 {
@@ -296,10 +248,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                     SetValue(op, resultRange, row, col, lcr, right, context);
                 }
             }
-
-            // Compute default for virtual rows: null op scalar
-            SetVirtualDefault(resultRange,
-                CompileResultFactory.Create(null), right, op, context);
 
             return resultRange;
         }
@@ -317,7 +265,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                 rr = context.ExcelDataProvider.GetRange(right.Address);
             }
             var resultRange = CreateRange(InMemoryRange.Empty, rr, rr.Address);
-            for (var row = 0; row < resultRange.PhysicalRows; row++)
+            for (var row = 0; row < resultRange.CalculatedRows; row++)
             {
                 for (var col = 0; col < resultRange.Size.NumberOfCols; col++)
                 {
@@ -328,71 +276,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                 }
             }
 
-            // Compute default for virtual rows: scalar op null
-            SetVirtualDefault(resultRange,
-                left, CompileResultFactory.Create(null), op, context);
-
             return resultRange;
-        }
-
-        private static void SetVirtualDefaultForRanges(
-              InMemoryRange resultRange,
-              IRangeInfo lr,
-              IRangeInfo rr,
-              bool shouldUseSingleRow,
-              bool shouldUseSingleCell,
-              bool singleRowSingleCol,
-              Operators op,
-              ParsingContext context)
-        {
-            if (!resultRange.HasVirtualRows) return;
-
-            CompileResult virtualLeft, virtualRight;
-            if (shouldUseSingleRow)
-            {
-                if (lr.Size.NumberOfRows == 1)
-                {
-                    virtualLeft = CompileResultFactory.Create(GetCellValue(lr, 0, 0));
-                    virtualRight = CompileResultFactory.Create(null);
-                }
-                else
-                {
-                    virtualLeft = CompileResultFactory.Create(null);
-                    virtualRight = CompileResultFactory.Create(GetCellValue(rr, 0, 0));
-                }
-            }
-            else if (shouldUseSingleCell)
-            {
-                if (lr.Size.NumberOfCols == 1 && lr.Size.NumberOfRows == 1)
-                {
-                    virtualLeft = CompileResultFactory.Create(GetCellValue(lr, 0, 0));
-                    virtualRight = CompileResultFactory.Create(null);
-                }
-                else
-                {
-                    virtualLeft = CompileResultFactory.Create(null);
-                    virtualRight = CompileResultFactory.Create(GetCellValue(rr, 0, 0));
-                }
-            }
-            else if (singleRowSingleCol)
-            {
-                if (lr.Size.NumberOfRows == 1)
-                {
-                    virtualLeft = CompileResultFactory.Create(GetCellValue(lr, 0, 0));
-                    virtualRight = CompileResultFactory.Create(null);
-                }
-                else
-                {
-                    virtualLeft = CompileResultFactory.Create(null);
-                    virtualRight = CompileResultFactory.Create(GetCellValue(rr, 0, 0));
-                }
-            }
-            else
-            {
-                virtualLeft = CompileResultFactory.Create(null);
-                virtualRight = CompileResultFactory.Create(null);
-            }
-            SetVirtualDefault(resultRange, virtualLeft, virtualRight, op, context);
         }
 
         private static InMemoryRange ApplyRanges(CompileResult left, CompileResult right, Operators op, ParsingContext context, FormulaRangeAddress intersectAddress)
@@ -413,7 +297,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             var shouldUseSingleRow = ShouldUseSingleRow(lr.Size, rr.Size);
             var shouldUseSingleCell = ShouldUseSingleCell(lr.Size, rr.Size);
             var singleRowSingleCol = SingleRowSingleCol(lr.Size, rr.Size);
-            for (var row = 0; row < resultRange.PhysicalRows; row++)
+            for (var row = 0; row < resultRange.CalculatedRows; row++)
             {
                 for (var col = 0; col < resultRange.Size.NumberOfCols; col++)
                 {
@@ -479,7 +363,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                     }
                     else if (AddressIsNotAvailable(lr.Size, rr.Size, row, col))
                     {
-                        resultRange.SetValue(row, col, ExcelErrorValue.Create(eErrorType.NA));
+                        resultRange.SetCalculatedValue(row, col, ExcelErrorValue.Create(eErrorType.NA));
                     }
                     else
                     {
@@ -489,10 +373,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
                     }
                 }
             }
-
-            SetVirtualDefaultForRanges(resultRange, lr, rr,
-                shouldUseSingleRow, shouldUseSingleCell, singleRowSingleCol,
-                op, context);
 
             return resultRange;
         }

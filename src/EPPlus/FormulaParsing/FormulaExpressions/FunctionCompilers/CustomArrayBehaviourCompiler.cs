@@ -86,7 +86,6 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
             }
 
             short maxWidth = 0;
-            var maxPhysicalHeight = 0;
             var maxLogicalHeight = 0;
             foreach (var rangeArg in rangeArgs.Values)
             {
@@ -94,18 +93,13 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                 {
                     maxWidth = rangeArg.Size.NumberOfCols;
                 }
-
-                int physical = RangeHelper.GetPhysicalRows(rangeArg);
-                if (physical > maxPhysicalHeight)
-                {
-                    maxPhysicalHeight = physical;
-                }
                 if (rangeArg.Size.NumberOfRows > maxLogicalHeight)
                 {
                     maxLogicalHeight = rangeArg.Size.NumberOfRows;
                 }
             }
 
+            var maxPhysicalHeight = RangeHelper.GetPhysicalRows(rangeArgs.Values, maxLogicalHeight);
             InMemoryRange resultRange;
             if (maxPhysicalHeight < maxLogicalHeight)
             {
@@ -133,7 +127,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
             }
 
             var nArgs = children.Count();
-            for (var row = 0; row < resultRange.PhysicalRows; row++)
+            for (var row = 0; row < resultRange.CalculatedRows; row++)
             {
                 for (var col = 0; col < resultRange.Size.NumberOfCols; col++)
                 {
@@ -167,7 +161,7 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                                 }
                                 else
                                 {
-                                    resultRange.SetValue(row, col, ErrorValues.NAError);
+                                    resultRange.SetCalculatedValue(row, col, ErrorValues.NAError);
                                     isError = true;
                                     continue;
                                 }
@@ -188,10 +182,18 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                     }
                     if (!isError)
                     {
-                        var result = Function.ExecuteInternal(argList, context);
-                        //A cell in the result can only hold one value, so the first cell is used if the function returns a range.
-                        var value = result.Result is IRangeInfo ri ? ri.GetOffset(0, 0) : result.Result;
-                        resultRange.SetValue(row, col, value);
+                        object value;
+                        try
+                        {
+                            var result = Function.ExecuteInternal(argList, context);
+                            //A cell in the result can only hold one value, so the first cell is used if the function returns a range.
+                            value = result.Result is IRangeInfo ri ? ri.GetOffset(0, 0) : result.Result;
+                        }
+                        catch (ExcelErrorValueException e)
+                        {
+                            value = e.ErrorValue;
+                        }
+                        resultRange.SetCalculatedValue(row, col, value);
                     }
                 }
             }

@@ -149,7 +149,8 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         private int _colIx = -1;
         private int _rowIndex = 0;
         private readonly int _physicalRows;
-        private object _virtualDefaultValue;  // null means "no default" (backward compat)
+        private ICellInfo[] _virtualRow;
+        private int _enumeratedRows;
 
         private static InMemoryRange _empty = new InMemoryRange(new RangeDefinition(0, 0));
 
@@ -169,22 +170,81 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
 
 
         /// <summary>
-        /// The value returned for rows beyond PhysicalRows.
-        /// When null (default), virtual rows return null.
-        /// When set, virtual rows return this value instead.
-        /// </summary>
-        internal object VirtualDefaultValue
-        {
-            get { return _virtualDefaultValue; }
-            set { _virtualDefaultValue = value; }
-        }
-
-        /// <summary>
         /// True if the range has virtual (unstored) rows beyond PhysicalRows.
         /// </summary>
         internal bool HasVirtualRows
         {
             get { return Size.NumberOfRows > _physicalRows; }
+        }
+
+        /// <summary>
+        /// The number of rows to calculate. If the range has virtual rows, the last one is the row that all virtual rows share.
+        /// </summary>
+        internal int CalculatedRows
+        {
+            get { return HasVirtualRows ? _physicalRows + 1 : _physicalRows; }
+        }
+
+        /// <summary>
+        /// True if the virtual rows have values.
+        /// </summary>
+        internal bool HasVirtualValues
+        {
+            get { return HasVirtualRows && _virtualRow != null; }
+        }
+
+        /// <summary>
+        /// Sets a value in one of the <see cref="CalculatedRows"/>. The last of them is the row shared by all rows below the used range, if there are such rows.
+        /// </summary>
+        internal void SetCalculatedValue(int row, int col, object val)
+        {
+            if (row == _physicalRows)
+            {
+                SetVirtualValue(col, val);
+            }
+            else
+            {
+                SetValue(row, col, val);
+            }
+        }
+
+        /// <summary>
+        /// Returns the cells in the physical rows.
+        /// </summary>
+        internal IEnumerable<ICellInfo> GetPhysicalCells()
+        {
+            for (var row = 0; row < _physicalRows; row++)
+            {
+                for (var col = 0; col < Size.NumberOfCols; col++)
+                {
+                    yield return _cells[row, col] ?? new InMemoryCellInfo(null);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Returns the cells in the row that all virtual rows share.
+        /// </summary>
+        internal IEnumerable<ICellInfo> GetVirtualCells()
+        {
+            for (var col = 0; col < Size.NumberOfCols; col++)
+            {
+                yield return _virtualRow[col] ?? new InMemoryCellInfo(null);
+            }
+        }
+
+        private void SetVirtualValue(int col, object val)
+        {
+            if (_virtualRow == null)
+            {
+                _virtualRow = new ICellInfo[Size.NumberOfCols];
+            }
+            _virtualRow[col] = new InMemoryCellInfo(val);
+        }
+
+        private object GetVirtualValue(int col)
+        {
+            return _virtualRow?[col]?.Value;
         }
 
         /// <summary>
@@ -218,7 +278,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         /// <summary>
         /// If the range has no cells.
         /// </summary>
-        public bool IsEmpty => _cells.Length == 0;
+        public bool IsEmpty => _cells.Length == 0 && !HasVirtualValues;
         /// <summary>
         /// If the range is more than one cell.
         /// </summary>
@@ -256,7 +316,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         {
             get
             {
-                return _cells[_rowIndex, _colIx] ?? new InMemoryCellInfo(null);
+                return (_rowIndex < _physicalRows ? _cells[_rowIndex, _colIx] : _virtualRow[_colIx]) ?? new InMemoryCellInfo(null);
             }
         }
 
@@ -264,7 +324,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         {
             get
             {
-                return _cells[_rowIndex, _colIx] ?? new InMemoryCellInfo(null);
+                return (_rowIndex < _physicalRows ? _cells[_rowIndex, _colIx] : _virtualRow[_colIx]) ?? new InMemoryCellInfo(null);
             }
         }
         /// <summary>
@@ -287,6 +347,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         {
             _colIx = -1;
             _rowIndex = 0;
+            _enumeratedRows = HasVirtualValues ? Size.NumberOfRows : _physicalRows;
             return this;
         }
 
@@ -307,7 +368,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         public object GetOffset(int rowOffset, int colOffset)
         {
             if (rowOffset >= _physicalRows)
-                return _virtualDefaultValue;  // was: return null;
+                return GetVirtualValue(colOffset);
             var c = _cells[rowOffset, colOffset];
             return c == null ? null : c.Value;
         }
@@ -329,7 +390,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             if (rowOffsetStart >= _physicalRows)
             {
                 var emptyRange = new InMemoryRange(new RangeDefinition(0, nCols), logicalRows);
-                emptyRange._virtualDefaultValue = _virtualDefaultValue;  // propagate
+                CopyVirtualRow(emptyRange, colOffsetStart);
                 return emptyRange;
             }
 
@@ -340,7 +401,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             if (physicalRows < logicalRows)
             {
                 result = new InMemoryRange(new RangeDefinition(physicalRows, nCols), logicalRows);
-                result._virtualDefaultValue = _virtualDefaultValue;  // propagate
+                CopyVirtualRow(result, colOffsetStart);
             }
             else
             {
@@ -379,8 +440,8 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         public object GetValue(int row, int col)
         {
             int r = _address == null ? row : row - _address.FromRow;
-            if (r >= _physicalRows) return _virtualDefaultValue;
             int c = _address == null ? col : col - _address.FromCol;
+            if (r >= _physicalRows) return GetVirtualValue(c);
             var cell = _cells[r, c];
             if (cell == null) return null;
             return cell.Value;
@@ -395,10 +456,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         {
             if (row >= _physicalRows)
             {
-                // Return a virtual cell with the default value if set
-                if (_virtualDefaultValue != null)
-                    return new InMemoryCellInfo(_virtualDefaultValue);
-                return null;
+                return _virtualRow?[col];
             }
             var c = _cells[row, col];
             if (c == null) return null;
@@ -410,6 +468,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         /// <returns></returns>
         public bool MoveNext()
         {
+            if (_enumeratedRows == 0) return false;
             if (_colIx < Size.NumberOfCols - 1)
             {
                 _colIx++;
@@ -417,7 +476,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             }
             _colIx = 0;
             _rowIndex++;
-            if (_rowIndex >= _physicalRows) return false;
+            if (_rowIndex >= _enumeratedRows) return false;
             return true;
         }
         /// <summary>
@@ -433,7 +492,15 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         {
             _colIx = -1;
             _rowIndex = 0;
+            _enumeratedRows = HasVirtualValues ? Size.NumberOfRows : _physicalRows;
             return this;
+        }
+
+        private void CopyVirtualRow(InMemoryRange target, int fromCol)
+        {
+            if (_virtualRow == null) return;
+            target._virtualRow = new ICellInfo[target.Size.NumberOfCols];
+            Array.Copy(_virtualRow, fromCol, target._virtualRow, 0, target.Size.NumberOfCols);
         }
 
         internal static InMemoryRange CloneRange(IRangeInfo ri)
@@ -448,7 +515,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
 
             if (isVirtual)
             {
-                ret._virtualDefaultValue = ((InMemoryRange)ri)._virtualDefaultValue;
+                ((InMemoryRange)ri).CopyVirtualRow(ret, 0);
             }
 
             for (int r = 0; r < physRows; r++)

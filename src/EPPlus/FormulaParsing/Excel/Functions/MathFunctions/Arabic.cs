@@ -45,7 +45,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var romanString = ArgToString(arguments, 0);
+            var romanString = ArgToString(arguments, 0) ?? string.Empty;
             romanString = romanString.ToUpper().Trim();
             bool negativeRoman = false;
 

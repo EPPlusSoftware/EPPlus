@@ -10,6 +10,7 @@
  *************************************************************************************************
   07/07/2023         EPPlus Software AB       Initial release EPPlus 7
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Ranges;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.Excel.Operators;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
@@ -58,7 +59,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             }
             if (arg.Value is IRangeInfo ri)
             {
-                foreach (var c in ri)
+                var cells = RangeHelper.GetCells(ri, out IEnumerable<ICellInfo> virtualCells, out int virtualRowCount);
+                foreach (var c in cells)
                 {
                     if (c.Value is ExcelErrorValue ev)
                     {
@@ -66,6 +68,18 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         return double.NaN;
                     }
                     retVal += c.ValueDouble;
+                }
+                if (virtualRowCount > 0)
+                {
+                    foreach (var c in virtualCells)
+                    {
+                        if (c.Value is ExcelErrorValue ev)
+                        {
+                            errType = ev.Type;
+                            return double.NaN;
+                        }
+                        retVal += c.ValueDouble * virtualRowCount;
+                    }
                 }
             }
             else if(arg.DataType == DataType.ExcelError)

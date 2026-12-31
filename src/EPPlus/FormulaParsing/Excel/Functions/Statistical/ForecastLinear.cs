@@ -23,7 +23,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         Category = ExcelFunctionCategory.Statistical,
         EPPlusVersion = "6.0",
         Description = "Calculate, or predict, a future value by using existing values. The future value is a y-value for a given x-value.")]
-    internal class ForecastLinear : ExcelFunction
+    internal class ForecastLinear : NumericPairsFunctionBase
     {
         public override int ArgumentMinLength => 3;
 
@@ -34,11 +34,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var x = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
 
-            var arrayY = ArgsToDoubleEnumerable(arguments[1], context, out ExcelErrorValue e2).ToArray();
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            var arrayX = ArgsToDoubleEnumerable(arguments[2], context, out ExcelErrorValue e3).ToArray();
-            if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
-            if (arrayY.Count() != arrayX.Count()) return CompileResult.GetErrorResult(eErrorType.NA);
+            var error = GetNumericPairs(arguments[1], arguments[2], context, out IList<double> arrayY, out IList<double> arrayX);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             if (!arrayY.Any()) return CompileResult.GetErrorResult(eErrorType.NA);
             var result = Forecast.ForecastImpl(x, arrayY, arrayX);
             return CreateResult(result, DataType.Decimal);

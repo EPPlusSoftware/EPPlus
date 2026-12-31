@@ -24,26 +24,23 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         Category = ExcelFunctionCategory.Statistical,
         EPPlusVersion = "6.0",
         Description = "Calculates the point at which a line will intersect the y-axis by using existing x-values and y-values.")]
-    internal class Intercept : ExcelFunction
+    internal class Intercept : NumericPairsFunctionBase
     {
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var knownYs = ArgsToDoubleEnumerable(arguments[0], context, out ExcelErrorValue e1).ToArray();
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var knownXs = ArgsToDoubleEnumerable(arguments[1], context, out ExcelErrorValue e2).ToArray();
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            if (knownYs.Length != knownXs.Length) return CreateResult(eErrorType.NA);
+            var error = GetNumericPairs(arguments[0], arguments[1], context, out IList<double> knownYs, out IList<double> knownXs);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             if (!knownYs.Any()) return CreateResult(eErrorType.NA);
             var result = InterceptImpl(0, knownYs, knownXs);
             return CreateResult(result, DataType.Decimal);
         }
 
-        internal static double InterceptImpl(double x, double[] arrayY, double[] arrayX)
+        internal static double InterceptImpl(double x, IList<double> arrayY, IList<double> arrayX)
         {
             var avgY = arrayY.AverageKahan();
             var avgX = arrayX.AverageKahan();
-            var nItems = arrayY.Length;
+            var nItems = arrayY.Count;
             var upperEquationPart = 0d;
             var lowerEquationPart = 0d;
             for (var ix = 0; ix < nItems; ix++)

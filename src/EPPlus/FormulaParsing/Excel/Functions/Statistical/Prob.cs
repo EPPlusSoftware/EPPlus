@@ -60,7 +60,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 probRange = new List<double?> { a1b };
             }
 
-            if (xRange.Count != probRange.Count)
+            var hasSameSize = arguments[0].IsExcelRange && arguments[1].IsExcelRange
+                ? arguments[0].ValueAsRangeInfo.GetNCells() == arguments[1].ValueAsRangeInfo.GetNCells()
+                : xRange.Count == probRange.Count;
+            if (!hasSameSize)
             {
                 return CompileResult.GetErrorResult(eErrorType.NA);
             }
@@ -83,7 +86,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             }
 
             var result = 0d;
-            for (var i = 0; i < xRange.Count; i++)
+            for (var i = 0; i < Math.Min(xRange.Count, probRange.Count); i++)
             {
                 var x = xRange[i];
                 var prob = probRange[i];

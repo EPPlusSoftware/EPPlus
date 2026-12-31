@@ -31,7 +31,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         public override int ArgumentMinLength => 1;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var arg = arguments[0].Value;
+            var arg = arguments[0].Value ?? 0d;
             if (!IsNumeric(arg)) return new CompileResult(eErrorType.Value);
             var number = ConvertUtil.GetValueDouble(arg);
             if(number % 1 != 0)

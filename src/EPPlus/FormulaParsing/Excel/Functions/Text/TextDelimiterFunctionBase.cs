@@ -109,9 +109,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
 
         protected CompileResult ProcessText(IList<FunctionArgument> arguments)
         {
-            var text = ArgToString(arguments, 0);
+            var text = ArgToString(arguments, 0) ?? string.Empty;
             var delimiters = GetDelimiters(arguments);
             var instanceNum = GetInstanceNum(arguments);
+            if (arguments.Count > 2 && !arguments[2].IsOmitted && !delimiters.Any(x => string.IsNullOrEmpty(x)) && Math.Abs((double)instanceNum) > text.Length)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
             var matchMode = GetMatchMode(arguments, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var matchEnd = GetMatchEnd(arguments, out ExcelErrorValue e2);

@@ -19,78 +19,16 @@ using System.Text;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 {
-    internal abstract class SumxBase : ExcelFunction
+    internal abstract class SumxBase : NumericPairsFunctionBase
     {
-        private ParsingContext _context;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            _context = context;
-            var arg1 = arguments[0];
-            var arg2 = arguments[1];
-            CreateSets(arg1, arg2, out double[] set1, out double[] set2, out ExcelErrorValue e1);
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            if (set1.Length != set2.Length) return CreateResult(eErrorType.NA);
+            var error = GetNumericPairs(arguments[0], arguments[1], context, out IList<double> set1, out IList<double> set2);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             var result = Calculate(set1.ToArray(), set2.ToArray());
             return CreateResult(result, DataType.Decimal);
         }
 
         public abstract double Calculate(double[] set1, double[] set2);
-
-        private void CreateSets(FunctionArgument arg1, FunctionArgument arg2, out double[] set1, out double[] set2, out ExcelErrorValue error)
-        {
-            set1 = new double[0];
-            set2 = new double[0];
-            var list1 = CreateSet(arg1, out error);
-            if (error != null) return;
-            var list2 = CreateSet(arg2, out error);
-            if(error != null) return;
-            if(list1.Count == list2.Count)
-            {
-                var r1 = new List<double>();
-                var r2 = new List<double>();
-                for(var x = 0; x < list1.Count; x++)
-                {
-                    if(!double.IsNaN(list1[x]) && !double.IsNaN(list2[x]))
-                    {
-                        r1.Add(list1[x]);
-                        r2.Add(list2[x]);
-                    }
-                }
-                set1 = r1.ToArray();
-                set2 = r2.ToArray();
-            }
-            else
-            {
-                set1 = list1.ToArray();
-                set2 = list2.ToArray();
-            }
-        }
-
-        public List<double> CreateSet(FunctionArgument arg, out ExcelErrorValue error)
-        {
-            error = null;
-            List<double> result = new List<double>();
-            if (arg.IsExcelRange)
-            {
-                var r1 = arg.ValueAsRangeInfo;
-                for (var x = 0; x < r1.Count(); x++)
-                {
-                    var v = r1.ElementAt(x).Value;
-                    if (!IsNumeric(v))
-                    {
-                        result.Add(double.NaN);
-                    }
-                    else
-                    {
-                        result.Add(ConvertUtil.GetValueDouble(v));
-                    }
-                }
-            }
-            else
-            {
-                result = ArgsToDoubleEnumerable(arg, _context, out error).ToList();
-            }
-            return result;
-        }
     }
 }

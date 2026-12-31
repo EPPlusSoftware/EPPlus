@@ -44,6 +44,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 x.IgnoreErrors = IgnoreErrors;
                 x.IgnoreNestedSubtotalAggregate = IgnoreNestedSubtotalsAndAggregates;
                 x.IgnoreNonNumeric = true;
+                x.SkipRepeatedValues = true;
             }, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             if (!values.Any())

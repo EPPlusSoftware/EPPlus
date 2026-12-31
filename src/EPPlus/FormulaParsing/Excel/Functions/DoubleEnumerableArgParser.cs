@@ -10,6 +10,7 @@
  *************************************************************************************************
   03/10/2023         EPPlus Software AB       Initial release EPPlus 7
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Ranges;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using OfficeOpenXml.Utils.TypeConversion;
 using System;
@@ -44,19 +45,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
             {
                 if (arg.IsExcelRange)
                 {
-                    foreach (var cell in arg.ValueAsRangeInfo)
+                    var cells = RangeHelper.GetCells(arg.ValueAsRangeInfo, out IEnumerable<ICellInfo> virtualCells, out int virtualRowCount);
+                    AddCells(cells, 1, options, out error);
+                    if (error == null && virtualRowCount > 0)
                     {
-                        if (!options.IgnoreErrors && cell.IsExcelError) 
-                        {
-                            error = ExcelErrorValue.Parse(cell.Value.ToString());
-                            return;
-                        }
-                        if (!CellStateHelper.ShouldIgnore(options.IgnoreHiddenCells, options.IgnoreNonNumeric, cell, _context, options.IgnoreNestedSubtotalAggregate) && ConvertUtil.IsExcelNumeric(cell.Value))
-                        {
-                            var val = new ExcelDoubleCellValue(cell.ValueDouble, cell.Row, cell.Column);
-                            _result.Add(val);
-                        }
+                        AddCells(virtualCells, options.SkipRepeatedValues ? 1 : virtualRowCount, options, out error);
                     }
+                    if (error != null) return;
                 }
                 else if(arg.Value is IEnumerable<FunctionArgument> fArgs)
                 {
@@ -80,6 +75,32 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                         var val = new ExcelDoubleCellValue(ConvertUtil.GetValueDouble(arg.Value));
                         _result.Add(val);
                     }
+                }
+            }
+        }
+
+        private void AddCells(IEnumerable<ICellInfo> cells, int count, DoubleEnumerableParseOptions options, out ExcelErrorValue error)
+        {
+            error = null;
+            var firstIx = _result.Count;
+            foreach (var cell in cells)
+            {
+                if (!options.IgnoreErrors && cell.IsExcelError)
+                {
+                    error = ExcelErrorValue.Parse(cell.Value.ToString());
+                    return;
+                }
+                if (!CellStateHelper.ShouldIgnore(options.IgnoreHiddenCells, options.IgnoreNonNumeric, cell, _context, options.IgnoreNestedSubtotalAggregate) && ConvertUtil.IsExcelNumeric(cell.Value))
+                {
+                    _result.Add(cell.ValueDouble);
+                }
+            }
+            if (count > 1)
+            {
+                var values = _result.GetRange(firstIx, _result.Count - firstIx);
+                for (var i = 1; i < count; i++)
+                {
+                    _result.AddRange(values);
                 }
             }
         }

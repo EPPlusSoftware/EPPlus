@@ -10,6 +10,7 @@
  *************************************************************************************************
   01/27/2020         EPPlus Software AB       Initial release EPPlus 5
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Ranges;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -51,7 +52,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                 var cs = item.Value as IRangeInfo;
                 if (cs != null)
                 {
-                    foreach (var c in cs)
+                    var cells = RangeHelper.GetCells(cs, out IEnumerable<ICellInfo> virtualCells, out int virtualRowCount);
+                    foreach (var c in cells)
                     {
                         if(c is ExcelErrorValue ev)
                         {
@@ -61,6 +63,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
                         if (ShouldIgnore(c, context) == false && ConvertUtil.IsExcelNumeric(c.Value))
                         {
                             nItems++;
+                        }
+                    }
+                    if (virtualRowCount > 0)
+                    {
+                        foreach (var c in virtualCells)
+                        {
+                            if (ShouldIgnore(c, context) == false && ConvertUtil.IsExcelNumeric(c.Value))
+                            {
+                                nItems += virtualRowCount;
+                            }
                         }
                     }
                 }

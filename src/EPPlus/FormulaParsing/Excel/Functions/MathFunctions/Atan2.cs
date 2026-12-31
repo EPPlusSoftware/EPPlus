@@ -40,6 +40,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
             var arg2 = ArgToDecimal(arguments, 1, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
+            if (arg1 == 0d && arg2 == 0d) return CompileResult.GetErrorResult(eErrorType.Div0);
             // Had to switch order of the arguments to get the same result as in excel /MA
             return CreateResult(System.Math.Atan2(arg2, arg1), DataType.Decimal);
         }

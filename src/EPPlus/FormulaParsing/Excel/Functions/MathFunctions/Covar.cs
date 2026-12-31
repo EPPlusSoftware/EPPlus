@@ -24,16 +24,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         Category = ExcelFunctionCategory.Statistical,
         EPPlusVersion = "5.5",
         Description = "Returns covariance, the average of the products of deviations for each data point pair in two data sets.")]
-    internal class Covar : ExcelFunction
+    internal class Covar : NumericPairsFunctionBase
     {
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var array1 = ArgsToDoubleEnumerable(arguments.Take(1), context, out ExcelErrorValue e1);
-            if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var array2 = ArgsToDoubleEnumerable(arguments.Skip(1).Take(1), context, out ExcelErrorValue e2);
-            if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
-            if (array1.Count != array2.Count) return CreateResult(eErrorType.NA);
+            var error = GetNumericPairs(arguments[0], arguments[1], context, out IList<double> array1, out IList<double> array2);
+            if (error.HasValue) return CompileResult.GetErrorResult(error.Value);
             if (array1.Count == 0) return CreateResult(eErrorType.Div0);
             var avg1 = array1.AverageKahan();
             var avg2 = array2.AverageKahan();

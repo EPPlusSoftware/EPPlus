@@ -54,6 +54,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
             get; set;
         }
 
+        /// <summary>
+        /// If true, a value that is repeated in all rows below the used range is only returned once.
+        /// </summary>
+        internal bool SkipRepeatedValues
+        {
+            get; set;
+        }
+
         internal bool ConvertDirectArguments
         {
             get; set;

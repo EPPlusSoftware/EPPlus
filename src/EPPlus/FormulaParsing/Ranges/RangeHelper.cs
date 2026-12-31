@@ -13,6 +13,9 @@
 
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 
+using System;
+using System.Collections.Generic;
+
 namespace OfficeOpenXml.FormulaParsing.Ranges
 {
     /// <summary>
@@ -47,6 +50,48 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             }
 
             return range.Size.NumberOfRows;
+        }
+
+        /// <summary>
+        /// Returns the number of rows that must be stored when ranges are combined in a calculation.
+        /// </summary>
+        /// <param name="ranges">The ranges</param>
+        /// <param name="logicalRows">The number of rows in the highest range</param>
+        internal static int GetPhysicalRows(IEnumerable<IRangeInfo> ranges, int logicalRows)
+        {
+            var physicalRows = 0;
+            foreach (var range in ranges)
+            {
+                physicalRows = Math.Max(physicalRows, GetPhysicalRows(range));
+                var rows = range.Size.NumberOfRows;
+                if (rows > 1 && rows < logicalRows)
+                {
+                    //The rows below a smaller range are #N/A, so the rows inside it can't share a value with them.
+                    physicalRows = Math.Max(physicalRows, rows);
+                }
+            }
+            return physicalRows;
+        }
+
+        /// <summary>
+        /// Returns the cells to loop through in a range. The virtual rows of a calculated range all have the same values,
+        /// so they are returned as a single row together with the number of rows.
+        /// </summary>
+        /// <param name="range">The range</param>
+        /// <param name="virtualCells">The cells in one virtual row</param>
+        /// <param name="virtualRowCount">The number of virtual rows, 0 if there are none</param>
+        /// <returns>All other cells</returns>
+        internal static IEnumerable<ICellInfo> GetCells(IRangeInfo range, out IEnumerable<ICellInfo> virtualCells, out int virtualRowCount)
+        {
+            if (range is InMemoryRange imr && imr.HasVirtualValues)
+            {
+                virtualCells = imr.GetVirtualCells();
+                virtualRowCount = imr.Size.NumberOfRows - imr.PhysicalRows;
+                return imr.GetPhysicalCells();
+            }
+            virtualCells = null;
+            virtualRowCount = 0;
+            return range;
         }
 
         /// <summary>
