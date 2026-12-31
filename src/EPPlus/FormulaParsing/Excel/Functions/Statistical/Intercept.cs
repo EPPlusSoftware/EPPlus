@@ -24,7 +24,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         Category = ExcelFunctionCategory.Statistical,
         EPPlusVersion = "6.0",
         Description = "Calculates the point at which a line will intersect the y-axis by using existing x-values and y-values.")]
-    internal class Intercept : ExcelFunction
+    internal class Intercept : NumericPairsFunctionBase
     {
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)

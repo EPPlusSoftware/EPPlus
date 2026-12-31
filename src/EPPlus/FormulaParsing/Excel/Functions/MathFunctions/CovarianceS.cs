@@ -24,7 +24,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
         Category = ExcelFunctionCategory.Statistical,
         EPPlusVersion = "5.5",
         Description = "Returns covariance, the average of the products of deviations for each data point pair in two data sets.")]
-    internal class CovarianceS : ExcelFunction
+    internal class CovarianceS : NumericPairsFunctionBase
     {
         public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 2;

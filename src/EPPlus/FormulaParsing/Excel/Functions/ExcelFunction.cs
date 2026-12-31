@@ -16,7 +16,6 @@ using System.Collections.Generic;
 using System.Linq;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
 using System.Globalization;
-using OfficeOpenXml.FormulaParsing.ExcelUtilities;
 using OfficeOpenXml.FormulaParsing.Utilities;
 using OfficeOpenXml.FormulaParsing.Exceptions;
 using OfficeOpenXml.Compatibility;
@@ -706,31 +705,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                 throw new ExcelErrorValueException(error);
             }
             return result;
-        }
-
-        /// <summary>
-        /// Returns the numbers of two arguments as pairs. If both are ranges, a pair is skipped if any of its cells isn't a number.
-        /// </summary>
-        /// <returns>The error to return, #N/A if the arguments don't have the same number of cells, otherwise null</returns>
-        internal eErrorType? GetNumericPairs(FunctionArgument arg1, FunctionArgument arg2, ParsingContext context, out IList<double> list1, out IList<double> list2)
-        {
-            list1 = list2 = null;
-            if (arg1.ValueIsExcelError) return arg1.ValueAsExcelErrorValue.Type;
-            if (arg2.ValueIsExcelError) return arg2.ValueAsExcelErrorValue.Type;
-            if (arg1.IsOmitted || arg2.IsOmitted) return eErrorType.Value;
-            if (arg1.IsExcelRange && arg2.IsExcelRange)
-            {
-                return RangeFlattener.GetNumericPairs(arg1.ValueAsRangeInfo, arg2.ValueAsRangeInfo, out list1, out list2);
-            }
-            if (arg1.IsExcelRange && arg1.ValueAsRangeInfo.GetNCells() > 1 || arg2.IsExcelRange && arg2.ValueAsRangeInfo.GetNCells() > 1)
-            {
-                return eErrorType.NA;
-            }
-            list1 = ArgsToDoubleEnumerable(arg1, context, out ExcelErrorValue error);
-            if (error != null) return error.Type;
-            list2 = ArgsToDoubleEnumerable(arg2, context, out error);
-            if (error != null) return error.Type;
-            return list1.Count == list2.Count ? null : (eErrorType?)eErrorType.NA;
         }
 
         /// <summary>

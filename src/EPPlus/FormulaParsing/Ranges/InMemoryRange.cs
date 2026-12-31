@@ -194,7 +194,7 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
         }
 
         /// <summary>
-        /// Sets a value in one of the <see cref="CalculatedRows"/>.
+        /// Sets a value in one of the <see cref="CalculatedRows"/>. The last of them is the row shared by all rows below the used range, if there are such rows.
         /// </summary>
         internal void SetCalculatedValue(int row, int col, object val)
         {

@@ -68,7 +68,7 @@ namespace OfficeOpenXml.FormulaParsing.ExcelUtilities
         /// Returns the numbers of two ranges as pairs. A pair is skipped if any of its cells isn't a number.
         /// </summary>
         /// <returns>The first error in the ranges, #N/A if the ranges don't have the same number of cells, otherwise null</returns>
-        public static eErrorType? GetNumericPairs(IRangeInfo r1, IRangeInfo r2, out IList<double> list1, out IList<double> list2)
+        public static eErrorType? GetNumericPairsFromRanges(IRangeInfo r1, IRangeInfo r2, out IList<double> list1, out IList<double> list2)
         {
             list1 = new List<double>();
             list2 = new List<double>();

@@ -19,7 +19,7 @@ using System.Text;
 
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
 {
-    internal abstract class SumxBase : ExcelFunction
+    internal abstract class SumxBase : NumericPairsFunctionBase
     {
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
