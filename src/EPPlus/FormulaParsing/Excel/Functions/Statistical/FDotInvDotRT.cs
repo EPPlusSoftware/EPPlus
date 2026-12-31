@@ -67,7 +67,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
             if (probability == 0) return CompileResult.GetErrorResult(eErrorType.Num);
             double result;
-            if (probability < 0.5)
+            if (probability < 1E-6)
             {
                 var y = BetaHelper.IBetaInv(probability, degreeOfFreedom2 / 2d, degreeOfFreedom1 / 2d);
                 result = degreeOfFreedom2 * (1d - y) / (degreeOfFreedom1 * y);

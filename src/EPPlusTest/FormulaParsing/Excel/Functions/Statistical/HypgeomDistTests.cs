@@ -60,6 +60,8 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
         [DataRow("HYPGEOM.DIST(2,41,12,40,TRUE)", eErrorType.Num)]
         [DataRow("HYPGEOM.DIST(2,5,41,40,TRUE)", eErrorType.Num)]
         [DataRow("HYPGEOM.DIST(0,0,0,-1,TRUE)", eErrorType.Num)]
+        [DataRow("HYPGEOM.DIST(5,100,1000,2147483647,TRUE)", eErrorType.Num)]
+        [DataRow("HYPGEOMDIST(5,100,1000,2147483647)", eErrorType.Num)]
         [DataRow("HYPGEOM.DIST(2,5,12,40,\"x\")", eErrorType.Value)]
         [DataRow("HYPGEOMDIST(2,5,\"x\",40)", eErrorType.Value)]
         public void ShouldReturnErrorForInvalidArguments(string formula, eErrorType expected)

@@ -55,7 +55,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
             var cumulative = ArgToBool(arguments, 3);
 
-            if (numberS < 0 || numberS > trails || probabilityS < 0 || probabilityS > 1) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (numberS < 0 || numberS > trails || trails >= BinomHelper.MaxTrials || probabilityS < 0 || probabilityS > 1) return CompileResult.GetErrorResult(eErrorType.Num);
 
             var result = 0d;
             if (cumulative)

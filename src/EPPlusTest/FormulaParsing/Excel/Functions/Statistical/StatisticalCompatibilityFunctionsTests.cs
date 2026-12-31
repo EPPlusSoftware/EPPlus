@@ -56,6 +56,16 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
         [DataRow("FINV(0.999999,100,3)", 0.0840683258720842d)]
         [DataRow("BINOM.INV(100000,0.5,0.9)", 50203d)]
         [DataRow("BINOM.DIST(100,171,0.5,TRUE)", 0.989246728768375d)]
+        [DataRow("BINOM.DIST(159,160,0.9995,TRUE)", 0.0769021219119563d)]
+        [DataRow("BINOM.DIST(169,170,0.999,TRUE)", 0.156406939704864d)]
+        [DataRow("BINOM.DIST(10,1000,0.5,TRUE)", 2.48333879148972E-278d)]
+        [DataRow("BINOM.INV(160,0.9995,0.0001)", 158d)]
+        [DataRow("CRITBINOM(1000,0.5,0.999999999999)", 611d)]
+        [DataRow("CRITBINOM(170,0.3,0.999999999999999)", 101d)]
+        [DataRow("BINOM.INV(2147483646,0.000000001,0.5)", 2d)]
+        [DataRow("F.INV.RT(0.00000000000001,2,500)", 34.4068214558577d)]
+        [DataRow("F.INV.RT(0.000000000000000001,2,200)", 51.3561248436208d)]
+        [DataRow("F.INV.RT(0.000000000001,2,10000)", 27.7075092802159d)]
         [DataRow("BINOM.DIST(510,1000,0.5,FALSE)", 0.020656351649512d)]
         public void ShouldCalculateExtremeValues(string formula, double expected)
         {
@@ -76,6 +86,9 @@ namespace EPPlusTest.FormulaParsing.Excel.Functions.Statistical
         [DataRow("LOGNORMDIST(0,1,0.5)", eErrorType.Num)]
         [DataRow("LOGNORMDIST(3,1,0)", eErrorType.Num)]
         [DataRow("CRITBINOM(-1,0.3,0.9)", eErrorType.Num)]
+        [DataRow("BINOM.INV(2147483647,0.000000001,0.5)", eErrorType.Num)]
+        [DataRow("CRITBINOM(2147483647,0.000000001,0.5)", eErrorType.Num)]
+        [DataRow("BINOM.DIST(3,2147483647,0.000000001,TRUE)", eErrorType.Num)]
         [DataRow("CRITBINOM(20,0.3,1)", eErrorType.Num)]
         public void ShouldReturnErrorForInvalidArguments(string formula, eErrorType expected)
         {

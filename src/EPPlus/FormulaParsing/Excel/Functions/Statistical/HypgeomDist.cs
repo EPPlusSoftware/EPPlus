@@ -51,7 +51,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var sample = values[1];
             var successes = values[2];
             var population = values[3];
-            if (x < 0 || sample < 0 || successes < 0 || population < 0 || sample > population || successes > population)
+            if (x < 0 || sample < 0 || successes < 0 || population < 0 || sample > population || successes > population || population >= BinomHelper.MaxTrials)
             {
                 return CompileResult.GetErrorResult(eErrorType.Num);
             }
