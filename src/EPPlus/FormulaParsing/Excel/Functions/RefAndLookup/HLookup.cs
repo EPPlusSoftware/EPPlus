@@ -53,16 +53,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             }
             var index = -1;
 
-            if (lookupIndex > lookupRange.Size.NumberOfRows)
-            {
-                return CompileResult.GetErrorResult(eErrorType.Ref);
-            }
-
-            if (lookupIndex <= 0)
-            {
-                return CompileResult.GetErrorResult(eErrorType.Value);
-            }
-
             if (!rangeLookup)
             {
                 var scanner = new XlookupScanner(searchedValue, lookupRange, LookupSearchMode.StartingAtFirst, LookupMatchMode.ExactMatchWithWildcard, LookupRangeDirection.Horizontal);
@@ -80,6 +70,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                     return CreateResult(eErrorType.NA);
                 }
             }
+
+            if (lookupIndex > lookupRange.Size.NumberOfRows)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Ref);
+            }
+
+            if (lookupIndex <= 0)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
             return CompileResultFactory.Create(lookupRange.GetOffset(lookupIndex - 1, index));
         }
         public override void GetNewParameterAddress(IList<CompileResult> args, int index, ParsingContext ctx, ref Queue<FormulaRangeAddress> addresses)
@@ -92,7 +92,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                     try
                     {
                         var ix = (int)args[2].ResultNumeric - 1;
-                        if (ix < 0) return;
+                        if (ix < 0 || ix >= lookupRange.Size.NumberOfRows) ix = 0; //The first row is always searched.
                         if (addresses == null) addresses = new Queue<FormulaRangeAddress>();
                         if (ix < 2)
                         {

@@ -712,7 +712,7 @@ namespace OfficeOpenXml.FormulaParsing
             var needsClean = false;
             for (int i = 0; i < addresses.Length; i++)
             {
-                if (addresses[i].FromRow<1 || addresses[i].FromCol<1)
+                if (addresses[i].FromRow < 1 || addresses[i].FromCol < 1 || addresses[i].FromRow > ExcelPackage.MaxRows || addresses[i].FromCol > ExcelPackage.MaxColumns)
                 {
                     addresses[i] = null;
                     needsClean = true;
