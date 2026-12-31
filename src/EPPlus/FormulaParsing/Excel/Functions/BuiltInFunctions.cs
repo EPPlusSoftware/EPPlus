@@ -300,6 +300,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
             Functions["growth"] = new Growth();
 
             // Information
+            Functions["decimal"] = new DecimalFunction();
+            Functions["hypgeomdist"] = new HypgeomDist();
+            Functions["hypgeom.dist"] = new HypgeomDotDist();
+            Functions["tinv"] = new TInvLegacy();
+            Functions["finv"] = new FInv();
+            Functions["critbinom"] = new CritBinom();
+            Functions["f.dist.rt"] = new FDotDistDotRt();
+            Functions["lognormdist"] = new LogNormDist();
             Functions["base"] = new Base();
             Functions["isblank"] = new IsBlank();
             Functions["isnumber"] = new IsNumber();

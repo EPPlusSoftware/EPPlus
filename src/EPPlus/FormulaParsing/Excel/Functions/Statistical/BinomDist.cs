@@ -64,8 +64,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             }
             else
             {
-                var combin = MathHelper.Factorial(trails, trails - numberS) / MathHelper.Factorial(numberS);
-                result = combin * Math.Pow(probabilityS, numberS) * Math.Pow(1 - probabilityS, trails - numberS);
+                result = BinomHelper.Probability(numberS, trails, probabilityS);
             }
             return CreateResult(result, DataType.Decimal);
         }

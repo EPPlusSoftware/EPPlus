@@ -25,11 +25,19 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     [FunctionMetadata(
     Category = ExcelFunctionCategory.Statistical,
     EPPlusVersion = "7.0",
+    SupportsArrays = true,
     Description = "Returns two tailed inverse of Students T-distribution")]
     internal class TInv2t : ExcelFunction
     {
         public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 2;
+
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
+
+        public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
+        {
+            config.SetArrayParameterIndexes(0, 1);
+        }
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {

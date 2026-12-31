@@ -56,7 +56,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 al = (x * x - 3) / 6;
                 h = 2 / (1 / (2 * a - 1) + 1 / (2 * b - 1));
                 w = (x * System.Math.Sqrt(al + h) / h) - (1 / (2 * b - 1) - 1 / (2 * a - 1)) *
-                    (al + 5 / 6 - 2 / (3 * h));
+                    (al + 5d / 6 - 2 / (3 * h));
                 x = a / (a + b * System.Math.Exp(2 * w));
             }
             else
@@ -73,7 +73,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             }
             //afac = -jStat.gammaln(a) - jStat.gammaln(b) + jStat.gammaln(a + b);
             afac = -GammaHelper.LogGamma(a) - GammaHelper.LogGamma(b) + GammaHelper.LogGamma(a + b);
-            for (; j < 10; j++)
+            for (; j < 100; j++)
             {
                 if (x == 0 || x == 1)
                     return x;
