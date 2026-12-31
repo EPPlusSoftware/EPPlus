@@ -13,6 +13,7 @@
 
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
 
+using System;
 using System.Collections.Generic;
 
 namespace OfficeOpenXml.FormulaParsing.Ranges
@@ -49,6 +50,27 @@ namespace OfficeOpenXml.FormulaParsing.Ranges
             }
 
             return range.Size.NumberOfRows;
+        }
+
+        /// <summary>
+        /// Returns the number of rows that must be stored when ranges are combined in a calculation.
+        /// </summary>
+        /// <param name="ranges">The ranges</param>
+        /// <param name="logicalRows">The number of rows in the highest range</param>
+        internal static int GetPhysicalRows(IEnumerable<IRangeInfo> ranges, int logicalRows)
+        {
+            var physicalRows = 0;
+            foreach (var range in ranges)
+            {
+                physicalRows = Math.Max(physicalRows, GetPhysicalRows(range));
+                var rows = range.Size.NumberOfRows;
+                if (rows > 1 && rows < logicalRows)
+                {
+                    //The rows below a smaller range are #N/A, so the rows inside it can't share a value with them.
+                    physicalRows = Math.Max(physicalRows, rows);
+                }
+            }
+            return physicalRows;
         }
 
         /// <summary>

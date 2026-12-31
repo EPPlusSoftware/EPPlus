@@ -69,10 +69,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance.Implementations
         public static double Npv(double rate, IEnumerable<double> payments)
         {
             var retVal = 0d;
-            for (var x = 0; x < payments.Count(); x++)
+            var period = 0;
+            foreach (var payment in payments)
             {
-                var payment = payments.ElementAt(x);
-                retVal += payment * (1d / System.Math.Pow(1d + rate, x + 1));
+                period++;
+                retVal += payment * (1d / System.Math.Pow(1d + rate, period));
             }
             return retVal;
         }

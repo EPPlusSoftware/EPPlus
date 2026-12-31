@@ -82,6 +82,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
         private void AddCells(IEnumerable<ICellInfo> cells, int count, DoubleEnumerableParseOptions options, out ExcelErrorValue error)
         {
             error = null;
+            var firstIx = _result.Count;
             foreach (var cell in cells)
             {
                 if (!options.IgnoreErrors && cell.IsExcelError)
@@ -91,11 +92,15 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions
                 }
                 if (!CellStateHelper.ShouldIgnore(options.IgnoreHiddenCells, options.IgnoreNonNumeric, cell, _context, options.IgnoreNestedSubtotalAggregate) && ConvertUtil.IsExcelNumeric(cell.Value))
                 {
-                    var val = cell.ValueDouble;
-                    for (var i = 0; i < count; i++)
-                    {
-                        _result.Add(val);
-                    }
+                    _result.Add(cell.ValueDouble);
+                }
+            }
+            if (count > 1)
+            {
+                var values = _result.GetRange(firstIx, _result.Count - firstIx);
+                for (var i = 1; i < count; i++)
+                {
+                    _result.AddRange(values);
                 }
             }
         }

@@ -86,15 +86,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Operators
             var width = Math.Max(l.Size.NumberOfCols, r.Size.NumberOfCols);
 
             int logicalHeight = Math.Max(l.Size.NumberOfRows, r.Size.NumberOfRows);
-            int physicalHeight = Math.Max(
-                RangeHelper.GetPhysicalRows(l),
-                RangeHelper.GetPhysicalRows(r));
-            if (l.Size.NumberOfRows != r.Size.NumberOfRows)
-            {
-                //The rows below the smaller range are #N/A, so the rows inside it can't share a value with them.
-                var smaller = Math.Min(l.Size.NumberOfRows, r.Size.NumberOfRows);
-                if (smaller > 1) physicalHeight = Math.Max(physicalHeight, smaller);
-            }
+            int physicalHeight = RangeHelper.GetPhysicalRows(new[] { l, r }, logicalHeight);
 
             if (physicalHeight >= logicalHeight)
             {

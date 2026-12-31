@@ -10,6 +10,7 @@
  *************************************************************************************************
   03/10/2023         EPPlus Software AB       Initial release EPPlus 7
  *************************************************************************************************/
+using OfficeOpenXml.FormulaParsing.Exceptions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions;
 using OfficeOpenXml.FormulaParsing.Exceptions;
 using OfficeOpenXml.FormulaParsing.LexicalAnalysis;
@@ -86,7 +87,6 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
             }
 
             short maxWidth = 0;
-            var maxPhysicalHeight = 0;
             var maxLogicalHeight = 0;
             foreach (var rangeArg in rangeArgs.Values)
             {
@@ -94,18 +94,13 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                 {
                     maxWidth = rangeArg.Size.NumberOfCols;
                 }
-
-                int physical = RangeHelper.GetPhysicalRows(rangeArg);
-                if (physical > maxPhysicalHeight)
-                {
-                    maxPhysicalHeight = physical;
-                }
                 if (rangeArg.Size.NumberOfRows > maxLogicalHeight)
                 {
                     maxLogicalHeight = rangeArg.Size.NumberOfRows;
                 }
             }
 
+            var maxPhysicalHeight = RangeHelper.GetPhysicalRows(rangeArgs.Values, maxLogicalHeight);
             InMemoryRange resultRange;
             if (maxPhysicalHeight < maxLogicalHeight)
             {
@@ -188,9 +183,17 @@ namespace OfficeOpenXml.FormulaParsing.FormulaExpressions.FunctionCompilers
                     }
                     if (!isError)
                     {
-                        var result = Function.ExecuteInternal(argList, context);
-                        //A cell in the result can only hold one value, so the first cell is used if the function returns a range.
-                        var value = result.Result is IRangeInfo ri ? ri.GetOffset(0, 0) : result.Result;
+                        object value;
+                        try
+                        {
+                            var result = Function.ExecuteInternal(argList, context);
+                            //A cell in the result can only hold one value, so the first cell is used if the function returns a range.
+                            value = result.Result is IRangeInfo ri ? ri.GetOffset(0, 0) : result.Result;
+                        }
+                        catch (ExcelErrorValueException e)
+                        {
+                            value = e.ErrorValue;
+                        }
                         resultRange.SetCalculatedValue(row, col, value);
                     }
                 }

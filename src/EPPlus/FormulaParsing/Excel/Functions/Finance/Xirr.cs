@@ -31,7 +31,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Finance
         {
             var values = ArgsToDoubleEnumerable(arguments.ElementAt(0), context, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
-            var dates = ArgsToDoubleEnumerable(arguments.ElementAt(1), context, out ExcelErrorValue e2).Select(x => DateTime.FromOADate(x));
+            var dates = ArgsToDoubleEnumerable(arguments.ElementAt(1), context, out ExcelErrorValue e2).Select(x => DateTime.FromOADate(x)).ToList();
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
             var guess = 0.1;
             if(arguments.Count > 2)

@@ -52,7 +52,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
 
                 var cumulative = ArgToBool(arguments, 3);
-                if (stdev <= 0)
+                if (z <= 0 || stdev <= 0)
                 {
                     return CompileResult.GetErrorResult(eErrorType.Num);
                 }

@@ -36,7 +36,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            var text = ArgToString(arguments, 0);
+            var text = ArgToString(arguments, 0) ?? string.Empty;
             
             var startIx = ArgToInt(arguments, 1, out ExcelErrorValue e2);
             if (e2 != null) return CompileResult.GetErrorResult(e2.Type);
@@ -44,7 +44,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             var length = ArgToInt(arguments, 2, out ExcelErrorValue e3);
             if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
             
-            if(startIx<=0 && length < 0)
+            if(startIx <= 0 || length < 0)
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }

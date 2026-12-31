@@ -15,6 +15,15 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests
                 sheet.Cells[row, 1].Value = row;
                 sheet.Cells[row, 2].Value = row * 10;
             }
+            sheet.Cells["F1"].Value = "abc";
+            sheet.Cells["F2"].Value = "bcd";
+            sheet.Cells["F3"].Value = "cab";
+            sheet.Cells["P1"].Value = 0.2;
+            sheet.Cells["P2"].Value = 0.3;
+            sheet.Cells["P3"].Value = 0.5;
+            sheet.Cells["V1"].Value = "I";
+            sheet.Cells["V2"].Value = "V";
+            sheet.Cells["V3"].Value = "X";
             return package;
         }
 
@@ -111,6 +120,36 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests
                 sheet.Cells["H1"].Formula = formula;
                 sheet.Calculate();
                 Assert.AreEqual(ExcelErrorValue.Create(expected), sheet.Cells["H1"].Value);
+            }
+        }
+
+        [DataTestMethod]
+        [DataRow("SUMPRODUCT(--(MID(F1:F10,1,2)=\"ab\"))", 1d)]
+        [DataRow("SUM(--ISERROR(MID(\"abcdef\",A1:A10,1)))", 7d)]
+        [DataRow("SUM(IFERROR(LN(A1:A10),0))", 1.79175946922805d)]
+        [DataRow("COUNT(LOG10(A1:A10))", 3d)]
+        [DataRow("COUNT(COT(A1:A10))", 3d)]
+        [DataRow("COUNT(NORM.S.INV(P1:P10))", 3d)]
+        [DataRow("COUNT(LOGNORM.DIST(A1:A10,2,1,TRUE))", 3d)]
+        [DataRow("SUM(--ISNA(TEXTBEFORE(F1:F10,\"b\")))", 7d)]
+        [DataRow("SUM(--ISERROR(TEXTAFTER(F1:F10,\"b\",1,0,1)))", 7d)]
+        [DataRow("SUM(ARABIC(V1:V10))", 16d)]
+        [DataRow("SUM(EVEN(A1:A10))", 8d)]
+        [DataRow("SUM(ODD(A1:A10))", 14d)]
+        [DataRow("SUM(--ISERROR(ATAN2(A1:A10,A1:A10)))", 7d)]
+        [DataRow("SUM(--ISNA(EXACT(F1:F10,F1:F5)))", 5d)]
+        [DataRow("SUM(--ISNA(ATAN2(A1:A10+1,A1:A5)))", 5d)]
+        [DataRow("NPV(0.1,{1,2}+A1:B10)", 55.701075980452d)]
+        [DataRow("NPV(0.1,A1:B10+A1:B1)", 88.1336996747703d)]
+        public void ShouldCalculateFunctionsOnBlankRowsBelowUsedRange(string formula, double expected)
+        {
+            using (var package = CreatePackage())
+            {
+                var sheet = package.Workbook.Worksheets[0];
+                sheet.Cells["H1"].Formula = formula;
+                sheet.Calculate();
+                Assert.IsNotInstanceOfType(sheet.Cells["H1"].Value, typeof(ExcelErrorValue));
+                Assert.AreEqual(expected, sheet.Cells["H1"].GetValue<double>(), 1E-9);
             }
         }
 
