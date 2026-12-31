@@ -30,7 +30,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Engineering
        Description = "Returns the annual yield for a discounted security.")]
     internal class YieldDisc : ExcelFunction
     {
-        public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 4;
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
