@@ -56,7 +56,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 al = (x * x - 3) / 6;
                 h = 2 / (1 / (2 * a - 1) + 1 / (2 * b - 1));
                 w = (x * System.Math.Sqrt(al + h) / h) - (1 / (2 * b - 1) - 1 / (2 * a - 1)) *
-                    (al + 5 / 6 - 2 / (3 * h));
+                    (al + 5d / 6 - 2 / (3 * h));
                 x = a / (a + b * System.Math.Exp(2 * w));
             }
             else
@@ -73,10 +73,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             }
             //afac = -jStat.gammaln(a) - jStat.gammaln(b) + jStat.gammaln(a + b);
             afac = -GammaHelper.LogGamma(a) - GammaHelper.LogGamma(b) + GammaHelper.LogGamma(a + b);
-            for (; j < 10; j++)
+            for (; j < 20; j++)
             {
                 if (x == 0 || x == 1)
-                    return x;
+                    break;
                 err = IBeta(x, a, b) - p;
                 t = System.Math.Exp(a1 * System.Math.Log(x) + b1 * System.Math.Log(1 - x) + afac);
                 u = err / t;
@@ -88,7 +88,27 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 if (System.Math.Abs(t) < EPS * x && j > 0)
                     break;
             }
-            return x;
+            if (System.Math.Abs(IBeta(x, a, b) - p) <= 1E-9 * p)
+                return x;
+            return IBetaInvBisection(p, a, b);
+        }
+
+        private static double IBetaInvBisection(double p, double a, double b)
+        {
+            //Search on a logarithmic scale, as x can be very small.
+            var low = -745d;
+            var high = 0d;
+            for (var i = 0; i < 100; i++)
+            {
+                var middle = (low + high) / 2;
+                if (middle == low || middle == high)
+                    break;
+                if (IBeta(System.Math.Exp(middle), a, b) < p)
+                    low = middle;
+                else
+                    high = middle;
+            }
+            return System.Math.Exp((low + high) / 2);
         }
 
         /// <summary>

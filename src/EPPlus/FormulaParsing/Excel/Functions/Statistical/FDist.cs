@@ -25,12 +25,20 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     [FunctionMetadata(
     Category = ExcelFunctionCategory.Statistical,
     EPPlusVersion = "7.0",
+    SupportsArrays = true,
     Description = "Calculates the (right-tailed) F probability distribution.")]
     internal class FDist : ExcelFunction
     {
         public override int ArgumentMinLength => 3;
 
         public override string NamespacePrefix => "_xlfn.";
+
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
+
+        public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
+        {
+            config.SetArrayParameterIndexes(0, 1, 2);
+        }
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -47,8 +55,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             deg_freedom2 = Math.Floor(deg_freedom2);
 
             if (x < 0) return CreateResult(eErrorType.Num);
-            if (deg_freedom1 < 1 || deg_freedom2 < 1) return CreateResult(eErrorType.Num);
-            var result = 1d - FHelper.CumulativeDistributionFunction(x, deg_freedom1, deg_freedom2);
+            if (deg_freedom1 < 1 || deg_freedom2 < 1 || deg_freedom1 > 1E10 || deg_freedom2 > 1E10) return CreateResult(eErrorType.Num);
+            var result = FHelper.RightTailedDistributionFunction(x, deg_freedom1, deg_freedom2);
             return CreateResult(result, DataType.Decimal);
         }
     }

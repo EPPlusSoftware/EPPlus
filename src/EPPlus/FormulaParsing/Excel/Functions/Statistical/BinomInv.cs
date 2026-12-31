@@ -24,6 +24,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     [FunctionMetadata(
     Category = ExcelFunctionCategory.Statistical,
     EPPlusVersion = "7.0",
+    SupportsArrays = true,
     Description = "Returns the smallest value for which the cumulative binomial distribution is greater than or equal to a criterion value.")]
 
 
@@ -31,6 +32,13 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     {
         public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 3;
+
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
+
+        public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
+        {
+            config.SetArrayParameterIndexes(0, 1, 2);
+        }
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -46,18 +54,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var alpha = ArgToDecimal(arguments, 2, out ExcelErrorValue e3);
             if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
 
-            if (trails < 0 || probS <= 0 || probS >= 1 || alpha <= 0 || alpha >= 1) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (trails < 0 || trails >= BinomHelper.MaxTrials || probS <= 0 || probS >= 1 || alpha <= 0 || alpha >= 1) return CompileResult.GetErrorResult(eErrorType.Num);
 
-            var x = 0d;
-
-            while (x<=trails)
-            {
-                if (BinomHelper.CumulativeDistrubution(x, trails, probS)>=alpha)
-                {
-                    return CreateResult(x, DataType.Decimal);
-                }
-                x++;
-            }
+            var x = BinomHelper.InverseCumulativeDistribution(trails, probS, alpha);
             return CreateResult(x, DataType.Decimal);
         }
 

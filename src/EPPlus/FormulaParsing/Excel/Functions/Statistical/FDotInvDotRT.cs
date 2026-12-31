@@ -23,12 +23,20 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     [FunctionMetadata(
      Category = ExcelFunctionCategory.Statistical,
      EPPlusVersion = "7.0",
+    SupportsArrays = true,
      Description = "Returns the inverse of the (right-tailed) F probability distribution. If p = F.DIST.RT(x,...), then F.INV.RT(p,...) = x. The F distribution can be used in an F-test that compares the degree of variability in two data sets. For example, you can analyze income distributions in the United States and Canada to determine whether the two countries have a similar degree of income diversity.")]
     internal class FDotInvDotRT : ExcelFunction
     {
         public override int ArgumentMinLength => 3;
 
         public override string NamespacePrefix => "_xlfn.";
+
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
+
+        public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
+        {
+            config.SetArrayParameterIndexes(0, 1, 2);
+        }
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -57,7 +65,17 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 return CompileResult.GetErrorResult(eErrorType.Num);
             }
 
-            var result = degreeOfFreedom2 / (degreeOfFreedom1 * (1d / BetaHelper.IBetaInv(1d - probability, degreeOfFreedom1 / 2d, degreeOfFreedom2 / 2d) - 1d));
+            if (probability == 0) return CompileResult.GetErrorResult(eErrorType.Num);
+            double result;
+            if (probability < 1E-6)
+            {
+                var y = BetaHelper.IBetaInv(probability, degreeOfFreedom2 / 2d, degreeOfFreedom1 / 2d);
+                result = degreeOfFreedom2 * (1d - y) / (degreeOfFreedom1 * y);
+            }
+            else
+            {
+                result = degreeOfFreedom2 / (degreeOfFreedom1 * (1d / BetaHelper.IBetaInv(1d - probability, degreeOfFreedom1 / 2d, degreeOfFreedom2 / 2d) - 1d));
+            }
             return CreateResult(result, DataType.Decimal);
         }
     }

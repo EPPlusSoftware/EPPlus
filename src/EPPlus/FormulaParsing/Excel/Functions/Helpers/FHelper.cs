@@ -29,6 +29,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
             return BetaHelper.IBeta(df1 * x / (df1 * x + df2), df1 / 2, df2 / 2);
         }
 
+        public static double RightTailedDistributionFunction(double x, double df1, double df2)
+        {
+            return BetaHelper.IBeta(df2 / (df1 * x + df2), df2 / 2, df1 / 2);
+        }
+
         public static double GetProbability(double x, double df1, double df2, bool cumulative)
         {
             var fValue = (cumulative) ? FHelper.CumulativeDistributionFunction(x, df1, df2) : FHelper.ProbabilityDensityFunction(x, df1, df2);
