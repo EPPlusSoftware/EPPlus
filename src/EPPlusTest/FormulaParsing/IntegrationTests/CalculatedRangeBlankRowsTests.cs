@@ -133,6 +133,8 @@ namespace EPPlusTest.FormulaParsing.IntegrationTests
         [DataRow("COUNT(LOGNORM.DIST(A1:A10,2,1,TRUE))", 3d)]
         [DataRow("SUM(--ISNA(TEXTBEFORE(F1:F10,\"b\")))", 7d)]
         [DataRow("SUM(--ISERROR(TEXTAFTER(F1:F10,\"b\",1,0,1)))", 7d)]
+        [DataRow("SUM(--ISERROR(TEXTAFTER(F1:F10,\"\",1)))", 0d)]
+        [DataRow("SUM(--(TEXTAFTER(\"abc\",\"\",4)=\"abc\"))", 1d)]
         [DataRow("SUM(ARABIC(V1:V10))", 16d)]
         [DataRow("SUM(EVEN(A1:A10))", 8d)]
         [DataRow("SUM(ODD(A1:A10))", 14d)]

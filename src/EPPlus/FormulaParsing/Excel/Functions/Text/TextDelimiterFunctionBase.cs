@@ -112,7 +112,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
             var text = ArgToString(arguments, 0) ?? string.Empty;
             var delimiters = GetDelimiters(arguments);
             var instanceNum = GetInstanceNum(arguments);
-            if (arguments.Count > 2 && !arguments[2].IsOmitted && Math.Abs((double)instanceNum) > text.Length)
+            if (arguments.Count > 2 && !arguments[2].IsOmitted && !delimiters.Any(x => string.IsNullOrEmpty(x)) && Math.Abs((double)instanceNum) > text.Length)
             {
                 return CompileResult.GetErrorResult(eErrorType.Value);
             }
