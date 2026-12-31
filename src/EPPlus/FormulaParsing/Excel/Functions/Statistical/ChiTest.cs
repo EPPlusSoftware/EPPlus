@@ -30,5 +30,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
     internal class ChiTest:ChisqTest
     {
+        public override string NamespacePrefix => string.Empty;
     }   
 }

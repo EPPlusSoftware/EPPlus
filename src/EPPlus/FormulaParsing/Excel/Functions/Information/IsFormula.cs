@@ -23,6 +23,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Information
         Description = "Returns TRUE if the reference is to a cell containing a formula.")]
     internal class IsFormula : ExcelFunction
     {
+        public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 1;
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)

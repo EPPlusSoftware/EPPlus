@@ -23,6 +23,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Text
         Description = "Returns text from any specified value. It passes text values unchanged, and converts non-text values to text.")]
     internal class ValueToText : ExcelFunction
     {
+        public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 1;
 
         private const int ConciceFormat = 0;

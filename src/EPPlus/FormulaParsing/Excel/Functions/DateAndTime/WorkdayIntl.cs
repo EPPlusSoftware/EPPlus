@@ -28,7 +28,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.DateAndTime
         IntroducedInExcelVersion = "2010")]
     internal class WorkdayIntl : ExcelFunction
     {
-        public override string NamespacePrefix => "_xlfn.";
         public override int ArgumentMinLength => 2;
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
