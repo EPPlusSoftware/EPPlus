@@ -11,6 +11,7 @@
   12/07/2023         EPPlus Software AB           EPPlus v7
  *************************************************************************************************/
 
+using OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions;
 using OfficeOpenXml.FormulaParsing.Excel.Functions.Metadata;
 using OfficeOpenXml.FormulaParsing.FormulaExpressions;
@@ -22,12 +23,18 @@ using System.Text;
 namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 {
     [FunctionMetadata(
+    SupportsArrays = true,
     Category = ExcelFunctionCategory.Statistical,
     EPPlusVersion = "7.0",
     Description = "Returns the Poisson distribution. This function works the same as POISSON.DIST")]
     internal class Poisson : ExcelFunction
     {
         public override int ArgumentMinLength => 3;
+        public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
+        public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
+        {
+            config.SetArrayParameterIndexes(0, 1, 2);
+        }
 
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
@@ -44,25 +51,8 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 return CreateResult(eErrorType.Num);
             }
 
-            if (cumulative)
-            {
-                var meanDivFac = 0d;
-                for (var k = 0; k <= x; k++)
-                {
-                    var facResult = MathHelper.Factorial(k);
-                    var meanK = Math.Pow(mean, k);
-                    meanDivFac += meanK / facResult;
-                }
-
-                var result = Math.Exp(-mean) * meanDivFac;
-
-                return CreateResult(result, DataType.Decimal);
-            }
-            else
-            {
-                return CreateResult(Math.Pow(mean, x) * Math.Exp(-mean) / MathHelper.Factorial(x), DataType.Decimal);
-            }
+            var result = cumulative ? PoissonHelper.CumulativeDistribution(x, mean) : PoissonHelper.Probability(x, mean);
+            return CreateResult(result, DataType.Decimal);
         }
-
     }
 }

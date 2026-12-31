@@ -29,6 +29,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
         {
             if (x >= trails || probS == 0d) return 1d;
             if (probS == 1d) return 0d;
+            var variance = trails * probS * (1 - probS);
+            if (variance > SaddlePointHelper.MaxVarianceForSum)
+            {
+                return SaddlePointHelper.NormalApproximation(x, trails * probS, variance, (1 - 2 * probS) / Math.Sqrt(variance));
+            }
 
             //Sum the tail that doesn't include the mean, as the terms decrease from x.
             var sum = 0d;
@@ -49,6 +54,31 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 q = NextProbability(q, i + 1, trails, probS);
             }
             return 1d - sum;
+        }
+
+        /// <summary>
+        /// Probability of <paramref name="from"/> to <paramref name="to"/> successes.
+        /// </summary>
+        internal static double IntervalProbability(double from, double to, double trails, double probS)
+        {
+            //Start from the largest term, as the terms decrease in both directions.
+            var start = Math.Min(to, Math.Max(from, Math.Floor(trails * probS)));
+            var first = Probability(start, trails, probS);
+            if (probS == 0d || probS == 1d) return first;
+            var sum = first;
+            var p = first;
+            for (var i = start - 1; i >= from && p > sum * 1E-17; i--)
+            {
+                p = PreviousProbability(p, i, trails, probS);
+                sum += p;
+            }
+            p = first;
+            for (var i = start + 1; i <= to && p > sum * 1E-17; i++)
+            {
+                p = NextProbability(p, i, trails, probS);
+                sum += p;
+            }
+            return Math.Min(sum, 1d);
         }
 
         internal static double InverseCumulativeDistribution(double trails, double probS, double alpha)
@@ -107,8 +137,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                     return MathHelper.Factorial(trails, trails - x) / MathHelper.Factorial(x) * successes * failures;
                 }
             }
-            return Math.Exp(GammaHelper.LogGamma(trails + 1) - GammaHelper.LogGamma(x + 1) - GammaHelper.LogGamma(trails - x + 1)
-                + x * Math.Log(probS) + (trails - x) * Math.Log(1 - probS));
+            return SaddlePointHelper.Binomial(x, trails, probS, 1 - probS);
         }
 
         private static double NextProbability(double previous, double x, double trails, double probS)

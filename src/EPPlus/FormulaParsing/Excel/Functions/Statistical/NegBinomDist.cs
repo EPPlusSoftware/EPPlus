@@ -30,7 +30,9 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
 
     internal class NegBinomDist : ExcelFunction
     {
-        public override int ArgumentMinLength => 4;
+        public override int ArgumentMinLength => 3;
+
+        protected virtual bool HasCumulativeArgument => false;
         public override ExcelFunctionArrayBehaviour ArrayBehaviour => ExcelFunctionArrayBehaviour.Custom;
 
         public override void ConfigureArrayBehaviour(ArrayBehaviourConfig config)
@@ -39,7 +41,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
         }
         public override CompileResult Execute(IList<FunctionArgument> arguments, ParsingContext context)
         {
-            if (arguments.Count > 4) return CompileResult.GetErrorResult(eErrorType.Value);
+            if (arguments.Count != (HasCumulativeArgument ? 4 : 3)) return CompileResult.GetErrorResult(eErrorType.Value);
 
             var numF = ArgToDecimal(arguments, 0, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
@@ -52,27 +54,14 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             var probS = ArgToDecimal(arguments, 2, out ExcelErrorValue e3);
             if (e3 != null) return CompileResult.GetErrorResult(e3.Type);
             
-            var cumulative = ArgToBool(arguments, 3);
-            if (numF < 0 || numS < 1 || probS < 0 || probS > 1) return CompileResult.GetErrorResult(eErrorType.Num);
+            var cumulative = HasCumulativeArgument && ArgToBool(arguments, 3);
+            if (numF < 0 || numS < 1 || probS <= 0 || probS >= 1) return CompileResult.GetErrorResult(eErrorType.Num);
 
-            var result = 0d;
-            if (cumulative)
-            {
-                for (var i=0; i <= numF; i++)
-                {
-                    var denominator = numS - 1;
-                    var nominator = i + denominator;
-                    var combin = MathHelper.Factorial(nominator, nominator - denominator) / MathHelper.Factorial(denominator);
-                    result += combin * Math.Pow(probS, numS) * Math.Pow(1 - probS, i);
-                }
-            }
-            else
-            {
-                var denominator = numS - 1;
-                var nominator = numF + denominator;
-                var combin = MathHelper.Factorial(nominator, nominator - denominator) / MathHelper.Factorial(denominator);
-                result = combin * Math.Pow(probS, numS) * Math.Pow(1 - probS, numF);
-            }
+            //The probability of up to numF failures is a binomial distribution with the probability of a failure.
+            var trails = numF + numS;
+            var result = cumulative ?
+                BinomHelper.CumulativeDistrubution(numF, trails, 1 - probS) :
+                BinomHelper.Probability(numF, trails, 1 - probS) * numS / trails;
             return CreateResult(result, DataType.Decimal);
         }
     }

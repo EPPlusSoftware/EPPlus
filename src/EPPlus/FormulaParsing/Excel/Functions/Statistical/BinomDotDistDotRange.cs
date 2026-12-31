@@ -51,7 +51,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
             if(e3 != null) return CompileResult.GetErrorResult(e3.Type);
             numS = Math.Floor(numS);
             
-            if (trails < 0 || probS < 0 || probS > 1|| numS<0|| numS>trails) return CompileResult.GetErrorResult(eErrorType.Num);
+            if (trails < 0 || trails >= BinomHelper.MaxTrials || probS < 0 || probS > 1|| numS<0|| numS>trails) return CompileResult.GetErrorResult(eErrorType.Num);
 
             var result = 0d;
             if (arguments.Count > 3)
@@ -62,16 +62,11 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
                 numS2 = Math.Floor(numS2);
                 if (numS2 < numS || numS2 > trails) return CompileResult.GetErrorResult(eErrorType.Num);
 
-                for (int i = (int)numS; i <= numS2; i++)
-                {
-                    var combin = MathHelper.Factorial(trails, trails - i) / MathHelper.Factorial(i);
-                    result += combin * Math.Pow(probS, i) * Math.Pow(1 - probS, trails - i);
-                }
+                result = BinomHelper.IntervalProbability(numS, numS2, trails, probS);
             }
             else
             {
-                var combin = MathHelper.Factorial(trails, trails - numS) / MathHelper.Factorial(numS);
-                result = combin * Math.Pow(probS, numS) * Math.Pow(1 - probS, trails - numS);
+                result = BinomHelper.Probability(numS, trails, probS);
             }
             return CreateResult(result, DataType.Decimal);
         }
