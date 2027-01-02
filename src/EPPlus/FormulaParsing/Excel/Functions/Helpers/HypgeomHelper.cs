@@ -19,7 +19,10 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
         internal static double Probability(double x, double sample, double successes, double population)
         {
             if (x < Math.Max(0, sample + successes - population) || x > Math.Min(sample, successes)) return 0d;
-            return Math.Exp(LogCombinations(successes, x) + LogCombinations(population - successes, sample - x) - LogCombinations(population, sample));
+            if (sample == 0 || sample == population) return 1d;
+            var p = sample / population;
+            var q = (population - sample) / population;
+            return SaddlePointHelper.Binomial(x, successes, p, q) * SaddlePointHelper.Binomial(sample - x, population - successes, p, q) / SaddlePointHelper.Binomial(sample, population, p, q);
         }
 
         internal static double CumulativeDistribution(double x, double sample, double successes, double population)
@@ -49,11 +52,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Helpers
                 q *= (successes - k) * (sample - k) / ((k + 1) * (population - successes - sample + k + 1));
             }
             return 1d - sum;
-        }
-
-        private static double LogCombinations(double n, double k)
-        {
-            return GammaHelper.LogGamma(n + 1) - GammaHelper.LogGamma(k + 1) - GammaHelper.LogGamma(n - k + 1);
         }
     }
 }

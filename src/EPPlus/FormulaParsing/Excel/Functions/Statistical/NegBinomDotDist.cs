@@ -26,5 +26,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.Statistical
     internal class NegBinomDotDist : NegBinomDist
     {
         public override string NamespacePrefix => "_xlfn.";
+        public override int ArgumentMinLength => 4;
+        protected override bool HasCumulativeArgument => true;
     }
 }

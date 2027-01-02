@@ -161,6 +161,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.MathFunctions
             for (var x = number; x > devisor; x--)
             {
                 result *= x;
+                if (double.IsInfinity(result)) break;
             }
             return result;
         }
