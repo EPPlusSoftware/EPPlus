@@ -51,16 +51,6 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
             var lookupIndex = ArgToInt(arguments, 2, out ExcelErrorValue e1);
             if (e1 != null) return CompileResult.GetErrorResult(e1.Type);
 
-            if (lookupIndex > lookupRange.Size.NumberOfCols)
-            {
-                return CompileResult.GetErrorResult(eErrorType.Ref);
-            }
-
-            if (lookupIndex <= 0)
-            {
-                return CompileResult.GetErrorResult(eErrorType.Value);
-            }
-
             var rangeLookup = true;
             if (arguments.Count > 3)
             {
@@ -84,6 +74,16 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                     return CompileResult.GetErrorResult(eErrorType.NA);
                 }
             }
+
+            if (lookupIndex > lookupRange.Size.NumberOfCols)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Ref);
+            }
+
+            if (lookupIndex <= 0)
+            {
+                return CompileResult.GetErrorResult(eErrorType.Value);
+            }
             return CompileResultFactory.Create(lookupRange.GetOffset(index, lookupIndex - 1));
         }
         public override void GetNewParameterAddress(IList<CompileResult> args, int index, ParsingContext ctx, ref Queue<FormulaRangeAddress> addresses)
@@ -96,7 +96,7 @@ namespace OfficeOpenXml.FormulaParsing.Excel.Functions.RefAndLookup
                     try
                     {
                         var ix = (int)args[2].ResultNumeric - 1;
-                        if (ix < 0) return;
+                        if (ix < 0 || ix >= lookupRange.Size.NumberOfCols) ix = 0; //The first column is always searched.
                         if (addresses == null) addresses = new Queue<FormulaRangeAddress>();
                         if (ix < 2)
                         {
